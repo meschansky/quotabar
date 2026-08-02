@@ -324,6 +324,26 @@ def pick_switch_hint(forecasts_by_provider):
             f"{name} {f['label']} at {round(f['used_pct'])}%")
 
 
+def coach_line(f):
+    """One-line coach summary: what happens at this pace, and the pace itself."""
+    if f["state"] == "GATHERING":
+        return "gathering data…"
+    rate = f.get("rate") or 0.0
+    pace = "no meaningful burn" if rate < IDLE_RATE else f"{rate:.1f}%/h now"
+    if f.get("safe_rate") is not None:
+        pace += f" · safe ≤{f['safe_rate']:.1f}%/h"
+    if f["state"] == "SAFE" and f.get("spare_pct") is not None:
+        headline = f"lasts to reset with {round(f['spare_pct'])}% spare"
+    elif f["state"] == "UNSAFE" and f.get("lead_time"):
+        headline = (f"empty in ~{fmt_countdown(f['empty_in'])} — "
+                    f"{fmt_countdown(f['lead_time'])} before reset")
+    elif f.get("empty_in") is not None:
+        headline = f"empty in ~{fmt_countdown(f['empty_in'])}"
+    else:
+        headline = "on pace"
+    return f"{headline}  ·  {pace}"
+
+
 def notify(title, body):
     """Best-effort macOS notification; never breaks a tick."""
     try:
@@ -371,13 +391,17 @@ def run_provider(fn, cache, now):
 
 # ---------- rendering ----------
 
-def render(providers, now):
+def render(providers, now, forecasts=None, switch_hint=None):
     lines = []
     wp = worst_pct(providers)
     icon = menu_icon_base64()
     icon_param = f" templateImage={icon}" if icon else ""
+    unsafe = any(f["state"] == "UNSAFE"
+                 for fs in (forecasts or {}).values() for f in fs)
     if wp is None:
         lines.append(f"— |{icon_param} color=gray")
+    elif unsafe:
+        lines.append(f"{round(wp)}% ! |{icon_param} color=red")
     else:
         lines.append(f"{round(wp)}% |{icon_param} color={color_for(wp)}")
     lines.append("---")
@@ -385,16 +409,24 @@ def render(providers, now):
         if p["status"] in ("ok", "stale"):
             suffix = f"  ({p['detail']})" if p["status"] == "stale" else ""
             lines.append(f"{p['name']}{suffix} | size=13")
+            pf = {f["label"]: f for f in (forecasts or {}).get(p["name"], [])}
             for w in p["windows"]:
                 left = f"resets in {fmt_countdown(w['resets_at'] - now)}" if w.get("resets_at") else ""
                 pct = w["used_pct"]
                 lines.append(
                     f"-- {w['label']:<5} {bar(pct)} {round(pct)}%  {left} | "
                     f"font=Menlo color={color_for(pct)}")
+                f = pf.get(w["label"])
+                if f:
+                    tone = "red" if f["state"] == "UNSAFE" else "gray"
+                    lines.append(f"-- {coach_line(f)} | size=11 color={tone}")
             if p.get("detail") and p["status"] == "ok":
                 lines.append(f"-- {p['detail']} | color=gray size=11")
         else:
             lines.append(f"{p['name']} — {p['detail']} | color=gray size=12")
+    if switch_hint:
+        lines.append("---")
+        lines.append(f"{switch_hint} | color=#8ec5ff size=12")
     lines.append("---")
     panel = Path(__file__).resolve().parent / "llm_panel.py"
     lines.append(f"Open panel | bash={panel_python()} param1={panel} terminal=false")
@@ -604,7 +636,7 @@ def main():
     if "--json" in sys.argv:
         print(json.dumps(providers, indent=2))
     else:
-        print(render(providers, now))
+        print(render(providers, now, forecasts, switch_hint))
 
 
 if __name__ == "__main__":

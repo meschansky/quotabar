@@ -424,6 +424,54 @@ def test_prune_coach():
     assert set(cache["coach"]) == {"Claude:week:1785899000", "X:q:0"}
 
 
+def test_coach_line():
+    safe = {"state": "SAFE", "rate": 5.0, "spare_pct": 30.0, "empty_in": 10 * 3600,
+            "lead_time": None, "safe_rate": 12.5}
+    s = m.coach_line(safe)
+    assert "lasts to reset" in s and "30% spare" in s
+    assert "5.0%/h now" in s and "safe ≤12.5%/h" in s
+    unsafe = {"state": "UNSAFE", "rate": 30.0, "spare_pct": None,
+              "empty_in": 90 * 60, "lead_time": 40 * 60, "safe_rate": 8.0}
+    u = m.coach_line(unsafe)
+    assert "empty in ~1h 30m" in u and "40m before reset" in u
+    assert m.coach_line({"state": "GATHERING", "rate": None, "spare_pct": None,
+                         "empty_in": None, "lead_time": None,
+                         "safe_rate": None}) == "gathering data…"
+    idle = {"state": "SAFE", "rate": 0.0, "spare_pct": 60.0, "empty_in": None,
+            "lead_time": None, "safe_rate": 9.0}
+    assert "no meaningful burn" in m.coach_line(idle)
+
+
+def test_render_with_forecasts():
+    now = time.time()
+    provs = [
+        {"name": "Claude", "status": "ok", "detail": "", "windows": [
+            {"label": "5h", "used_pct": 93.0, "resets_at": now + 3600}]},
+        {"name": "Codex", "status": "ok", "detail": "", "windows": [
+            {"label": "week", "used_pct": 3.0, "resets_at": now + 86400}]},
+    ]
+    forecasts = {
+        "Claude": [{"label": "5h", "used_pct": 93.0, "state": "UNSAFE", "rate": 20.0,
+                    "empty_in": 21 * 60, "lead_time": 39 * 60, "spare_pct": None,
+                    "safe_rate": 7.0}],
+        "Codex": [{"label": "week", "used_pct": 3.0, "state": "SAFE", "rate": 0.5,
+                   "empty_in": None, "lead_time": None, "spare_pct": 85.0,
+                   "safe_rate": 4.0}],
+    }
+    hint = "Claude 5h nearly out — Codex week at 3%"
+    out = m.render(provs, now, forecasts, hint)
+    title = out.splitlines()[0]
+    assert title.startswith("93% !"), title
+    assert "color=red" in title
+    assert "empty in ~21m" in out and "39m before reset" in out
+    assert "lasts to reset" in out
+    assert hint in out
+    # without forecasts the output must be exactly the pre-coach rendering
+    plain = m.render(provs, now)
+    assert "!" not in plain.splitlines()[0]
+    assert "empty in" not in plain and hint not in plain
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):
