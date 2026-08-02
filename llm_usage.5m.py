@@ -175,8 +175,7 @@ def fetch_codex(cache):
             age = time.time() - iso_to_epoch(ts) if ts else 0
             detail = f"as of {fmt_countdown(age)} ago" if age > 3600 else ""
             return {"name": "Codex", "windows": windows, "status": "ok", "detail": detail}
-    return {"name": "Codex", "windows": [], "status": "error",
-            "detail": "no rate-limit snapshot in recent sessions"}
+    raise RuntimeError("no rate-limit snapshot in recent sessions")
 
 
 CLAUDE_CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
