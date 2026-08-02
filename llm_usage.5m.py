@@ -131,7 +131,54 @@ def render(providers, now):
 
 # ---------- providers (added in later tasks) ----------
 
-PROVIDERS = []
+CODEX_SESSIONS = Path.home() / ".codex" / "sessions"
+
+
+def _window_label(minutes):
+    if minutes == 10080:
+        return "week"
+    if minutes == 300:
+        return "5h"
+    return f"{minutes // 60}h" if minutes >= 60 else f"{minutes}m"
+
+
+def parse_codex_rate_limits(lines):
+    for line in reversed(lines):
+        try:
+            d = json.loads(line)
+            rl = d["payload"]["rate_limits"]
+        except Exception:
+            continue
+        windows = []
+        for key in ("primary", "secondary"):
+            w = rl.get(key)
+            if w and w.get("used_percent") is not None:
+                windows.append({"label": _window_label(w.get("window_minutes", 0)),
+                                "used_pct": float(w["used_percent"]),
+                                "resets_at": w.get("resets_at")})
+        if windows:
+            return windows, d.get("timestamp", "")
+    return None
+
+
+def fetch_codex(cache):
+    if not CODEX_SESSIONS.is_dir():
+        return {"name": "Codex", "windows": [], "status": "not_connected",
+                "detail": "codex CLI not found"}
+    files = sorted(CODEX_SESSIONS.glob("*/*/*/rollout-*.jsonl"),
+                   key=lambda p: p.stat().st_mtime, reverse=True)[:5]
+    for f in files:
+        parsed = parse_codex_rate_limits(f.read_text(errors="replace").splitlines())
+        if parsed:
+            windows, ts = parsed
+            age = time.time() - iso_to_epoch(ts) if ts else 0
+            detail = f"as of {fmt_countdown(age)} ago" if age > 3600 else ""
+            return {"name": "Codex", "windows": windows, "status": "ok", "detail": detail}
+    return {"name": "Codex", "windows": [], "status": "error",
+            "detail": "no rate-limit snapshot in recent sessions"}
+
+
+PROVIDERS = [fetch_codex]
 
 
 def main():

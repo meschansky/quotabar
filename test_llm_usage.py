@@ -69,6 +69,20 @@ def test_run_provider_stale_fallback():
     assert r2["status"] == "error" and "boom" in r2["detail"]
 
 
+def test_parse_codex_rate_limits():
+    line = json.dumps({
+        "timestamp": "2026-08-02T07:52:22.523Z", "type": "event_msg",
+        "payload": {"type": "token_count", "rate_limits": {
+            "primary": {"used_percent": 11.0, "window_minutes": 10080, "resets_at": 1786260686},
+            "secondary": {"used_percent": 44.5, "window_minutes": 300, "resets_at": 1786060686},
+        }, "info": {}}})
+    windows, ts = m.parse_codex_rate_limits(["not json", "{}", line])
+    assert ts == "2026-08-02T07:52:22.523Z"
+    assert {"label": "week", "used_pct": 11.0, "resets_at": 1786260686} in windows
+    assert {"label": "5h", "used_pct": 44.5, "resets_at": 1786060686} in windows
+    assert m.parse_codex_rate_limits(["{}"]) is None
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):
