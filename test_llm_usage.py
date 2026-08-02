@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Assert-based tests for llm_usage pure logic. Run: python3 test_llm_usage.py"""
-import base64, importlib.util, json, time
+import base64, importlib.util, json, tempfile, time
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location("llm_usage", Path(__file__).parent / "llm_usage.5m.py")
@@ -129,6 +129,77 @@ def test_count_gemini_today():
     ]
     assert m.count_gemini_today(logs, "2026-08-02") == 2
     assert m.count_gemini_today([], "2026-08-02") == 0
+
+
+def test_append_and_load_history():
+    with tempfile.TemporaryDirectory() as td:
+        orig = m.HISTORY_FILE
+        m.HISTORY_FILE = Path(td) / "history.jsonl"
+        try:
+            now = 1785000000.0
+            provs = [
+                {"name": "Claude", "status": "ok", "detail": "", "windows": [
+                    {"label": "5h", "used_pct": 40.0, "resets_at": now + 3600},
+                    {"label": "week", "used_pct": 12.0, "resets_at": now + 86400}]},
+                {"name": "Cursor", "status": "not_connected", "detail": "x", "windows": []},
+            ]
+            m.append_history(provs, now)
+            m.append_history(provs, now + 300)
+            rows = m.load_history()
+            assert len(rows) == 4, rows
+            assert rows[0] == {"ts": now, "provider": "Claude", "label": "5h",
+                               "used_pct": 40.0, "resets_at": now + 3600}
+            assert all(r["provider"] == "Claude" for r in rows)
+            got = m.samples_for(rows, "Claude", "5h")
+            assert [r["ts"] for r in got] == [now, now + 300]
+            assert m.samples_for(rows, "Grok", "week") == []
+        finally:
+            m.HISTORY_FILE = orig
+
+
+def test_load_history_skips_bad_lines():
+    with tempfile.TemporaryDirectory() as td:
+        orig = m.HISTORY_FILE
+        m.HISTORY_FILE = Path(td) / "history.jsonl"
+        try:
+            m.HISTORY_FILE.write_text(
+                '{"ts": 1.0, "provider": "A", "label": "5h", "used_pct": 1.0, "resets_at": null}\n'
+                'not json\n'
+                '{"nope": 1}\n')
+            rows = m.load_history()
+            assert len(rows) == 1 and rows[0]["provider"] == "A"
+            assert m.load_history() == rows
+        finally:
+            m.HISTORY_FILE = orig
+
+
+def test_maybe_prune_history():
+    with tempfile.TemporaryDirectory() as td:
+        orig = m.HISTORY_FILE
+        m.HISTORY_FILE = Path(td) / "history.jsonl"
+        try:
+            now = 1785000000.0
+            old = now - 20 * 86400
+            recent = now - 3600
+            lines = []
+            for ts in (old, recent):
+                lines.append(json.dumps({"ts": ts, "provider": "A", "label": "5h",
+                                         "used_pct": 5.0, "resets_at": None}))
+            m.HISTORY_FILE.write_text("\n".join(lines) + "\n")
+            cache = {}
+            m.maybe_prune_history(cache, now)
+            rows = m.load_history()
+            assert [r["ts"] for r in rows] == [recent]
+            assert cache["history_last_prune"] == now
+            # second call within a day is a no-op: rewrite file, prune must not touch it
+            m.HISTORY_FILE.write_text(json.dumps(
+                {"ts": old, "provider": "A", "label": "5h", "used_pct": 5.0,
+                 "resets_at": None}) + "\n")
+            m.maybe_prune_history(cache, now + 60)
+            assert len(m.load_history()) == 1
+            assert cache["history_last_prune"] == now
+        finally:
+            m.HISTORY_FILE = orig
 
 
 if __name__ == "__main__":

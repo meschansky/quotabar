@@ -16,6 +16,8 @@ from pathlib import Path
 
 CACHE_DIR = Path.home() / ".cache" / "llm-usage"
 CACHE_FILE = CACHE_DIR / "state.json"
+HISTORY_FILE = CACHE_DIR / "history.jsonl"
+HISTORY_KEEP_DAYS = 14
 MENUBAR_ICON = Path(__file__).resolve().parent / "assets" / "llm-usage-menubar-template.png"
 TIMEOUT = 8
 DASHBOARDS = [
@@ -104,6 +106,66 @@ def save_cache(cache):
     with os.fdopen(fd, "w") as f:
         f.write(json.dumps(cache))
     os.replace(tmp, CACHE_FILE)
+
+
+def append_history(providers, now):
+    """One JSONL line per window per tick. Best-effort; never breaks a tick."""
+    rows = [{"ts": now, "provider": p["name"], "label": w["label"],
+             "used_pct": w["used_pct"], "resets_at": w.get("resets_at")}
+            for p in providers if p["status"] in ("ok", "stale")
+            for w in p.get("windows", [])]
+    if not rows:
+        return
+    try:
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        with open(HISTORY_FILE, "a") as f:
+            for r in rows:
+                f.write(json.dumps(r) + "\n")
+    except OSError:
+        pass
+
+
+def load_history():
+    """All valid history rows, oldest first. Malformed lines are skipped."""
+    try:
+        lines = HISTORY_FILE.read_text(errors="replace").splitlines()
+    except OSError:
+        return []
+    rows = []
+    for line in lines:
+        try:
+            r = json.loads(line)
+            if {"ts", "provider", "label", "used_pct"} <= set(r):
+                rows.append(r)
+        except Exception:
+            continue
+    return rows
+
+
+def samples_for(history, provider, label):
+    """Rows for one window, oldest first."""
+    return sorted((r for r in history
+                   if r["provider"] == provider and r["label"] == label),
+                  key=lambda r: r["ts"])
+
+
+def maybe_prune_history(cache, now, keep_days=HISTORY_KEEP_DAYS):
+    """Drop rows older than keep_days. Rewrites at most once a day."""
+    last = cache.get("history_last_prune", 0)
+    if now - last < 86400:
+        return
+    cache["history_last_prune"] = now
+    rows = [r for r in load_history() if r["ts"] >= now - keep_days * 86400]
+    try:
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = HISTORY_FILE.with_suffix(".tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            for r in rows:
+                f.write(json.dumps(r) + "\n")
+        os.replace(tmp, HISTORY_FILE)
+    except OSError:
+        pass
 
 
 def run_provider(fn, cache, now):
@@ -335,6 +397,8 @@ def main():
     providers = [run_provider(fn, cache, now) for fn in PROVIDERS]
     providers.append({"name": "Cursor", "windows": [], "status": "not_connected",
                       "detail": "no CLI found"})
+    append_history(providers, now)
+    maybe_prune_history(cache, now)
     save_cache(cache)
     if "--json" in sys.argv:
         print(json.dumps(providers, indent=2))
