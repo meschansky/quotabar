@@ -223,8 +223,9 @@ def _claude_token(cache):
                        "refresh_token": creds.get("refreshToken", ""),
                        "client_id": CLAUDE_CLIENT_ID}).encode()
     try:
-        r = http_json("https://console.anthropic.com/v1/oauth/token",
-                      {"Content-Type": "application/json"}, data=body)
+        r = http_json("https://platform.claude.com/v1/oauth/token",
+                      {"Content-Type": "application/json",
+                       "User-Agent": "claude-cli/2.0 (external, cli)"}, data=body)
         cache["_claude_tok"] = {"tok": r["access_token"],
                                 "exp": time.time() + r.get("expires_in", 3600)}
         return r["access_token"]
