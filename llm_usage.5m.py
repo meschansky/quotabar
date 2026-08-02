@@ -195,10 +195,13 @@ def map_claude_usage(d):
 
 
 def _claude_creds():
-    out = subprocess.run(["security", "find-generic-password",
-                          "-s", "Claude Code-credentials", "-w"],
-                         capture_output=True, text=True)
-    src = out.stdout if out.returncode == 0 else None
+    try:
+        out = subprocess.run(["security", "find-generic-password",
+                              "-s", "Claude Code-credentials", "-w"],
+                             capture_output=True, text=True, timeout=5)
+        src = out.stdout if out.returncode == 0 else None
+    except subprocess.TimeoutExpired:
+        src = None
     if not src:
         try:
             src = (Path.home() / ".claude" / ".credentials.json").read_text()
