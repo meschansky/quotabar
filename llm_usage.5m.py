@@ -79,8 +79,11 @@ def load_cache():
 
 def save_cache(cache):
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    CACHE_FILE.write_text(json.dumps(cache))
-    os.chmod(CACHE_FILE, 0o600)
+    tmp = CACHE_FILE.with_suffix(".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(json.dumps(cache))
+    os.replace(tmp, CACHE_FILE)
 
 
 def run_provider(fn, cache, now):
@@ -178,7 +181,6 @@ def fetch_codex(cache):
     raise RuntimeError("no rate-limit snapshot in recent sessions")
 
 
-CLAUDE_CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
 CLAUDE_WINDOWS = [("five_hour", "5h"), ("seven_day", "week"), ("seven_day_opus", "opus")]
 
 
@@ -213,27 +215,14 @@ def _claude_creds():
         return None
 
 
+# No OAuth refresh here: Anthropic rotates refresh tokens, and consuming the CLI's would log it out. Stale cache covers expiry gaps.
 def _claude_token(cache):
-    tok = cache.get("_claude_tok")
-    if tok and tok["exp"] > time.time() + 60:
-        return tok["tok"]
     creds = _claude_creds()
     if not creds:
         raise RuntimeError("re-login: open Claude Code")
     if creds.get("expiresAt", 0) / 1000 > time.time() + 60:
         return creds["accessToken"]
-    body = json.dumps({"grant_type": "refresh_token",
-                       "refresh_token": creds.get("refreshToken", ""),
-                       "client_id": CLAUDE_CLIENT_ID}).encode()
-    try:
-        r = http_json("https://platform.claude.com/v1/oauth/token",
-                      {"Content-Type": "application/json",
-                       "User-Agent": "claude-cli/2.0 (external, cli)"}, data=body)
-        cache["_claude_tok"] = {"tok": r["access_token"],
-                                "exp": time.time() + r.get("expires_in", 3600)}
-        return r["access_token"]
-    except Exception:
-        raise RuntimeError("re-login: open Claude Code")
+    raise RuntimeError("re-login: open Claude Code")
 
 
 def fetch_claude(cache):
