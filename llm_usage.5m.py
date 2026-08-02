@@ -22,6 +22,12 @@ LOOKBACK_BY_LABEL = {"5h": 90 * 60, "week": 24 * 3600, "opus": 24 * 3600}
 DEFAULT_LOOKBACK = 6 * 3600
 TIGHT_MARGIN_SECONDS = 30 * 60
 RESET_ADVANCE_SECONDS = 60  # resets_at jitters sub-second between fetches
+RESET_MATCH_SECONDS = 300   # same period if reset times are within 5 minutes
+COACH_KEEP_SECONDS = 86400  # forget coach entries a day past their reset
+WARN_PCT = 90          # notify once when a window crosses this
+REARM_PCT = 85         # ...re-arm only after dropping below this (wobble guard)
+SWITCH_HOT_PCT = 85    # "this provider is nearly out"
+SWITCH_COOL_PCT = 40   # "...that one has room"
 IDLE_RATE = 0.05
 MENUBAR_ICON = Path(__file__).resolve().parent / "assets" / "llm-usage-menubar-template.png"
 TIMEOUT = 8
@@ -243,6 +249,108 @@ def forecast(window, samples, now, prev_state=None):
     elif f["state"] == "UNSAFE" and f["empty_in"] is not None:
         f["lead_time"] = reset_in - f["empty_in"]
     return f
+
+
+def coach_key(provider, f, coach=None):
+    """Key for one window-period. Matches an existing key whose reset time is
+    within RESET_MATCH_SECONDS — resets_at jitters between fetches, and any
+    fixed rounding would just move the boundary rather than remove it."""
+    prefix = f"{provider}:{f['label']}:"
+    target = float(f.get("resets_at") or 0)
+    for k in (coach or {}):
+        if not k.startswith(prefix):
+            continue
+        try:
+            existing = float(k[len(prefix):])
+        except ValueError:
+            continue
+        if abs(existing - target) <= RESET_MATCH_SECONDS:
+            return k
+    return f"{prefix}{int(target)}"
+
+
+def update_coach_state(cache, provider, f):
+    """Record state, return (fire_unsafe, fire_90) — True at most once per period."""
+    coach = cache.setdefault("coach", {})
+    entry = coach.setdefault(coach_key(provider, f, coach),
+                             {"state": None, "notified_unsafe": False,
+                              "notified_90": False})
+    pct, state = f["used_pct"], f["state"]
+    if state != "UNSAFE":
+        entry["notified_unsafe"] = False
+    if pct < REARM_PCT:
+        entry["notified_90"] = False
+    fire_unsafe = state == "UNSAFE" and not entry["notified_unsafe"]
+    fire_90 = pct >= WARN_PCT and not entry["notified_90"]
+    if fire_unsafe:
+        entry["notified_unsafe"] = True
+    if fire_90:
+        entry["notified_90"] = True
+    entry["state"] = state
+    return fire_unsafe, fire_90
+
+
+def prune_coach(cache, now):
+    """Drop coach entries whose period ended over a day ago."""
+    coach = cache.get("coach")
+    if not coach:
+        return
+    for k in list(coach):
+        try:
+            reset = float(k.rsplit(":", 1)[1])
+        except (IndexError, ValueError):
+            continue
+        if reset and now - reset > COACH_KEEP_SECONDS:
+            del coach[k]
+
+
+def pick_switch_hint(forecasts_by_provider):
+    """Suggest a provider with real measured headroom when the hottest is nearly out."""
+    hot = None
+    for name, fs in forecasts_by_provider.items():
+        for f in fs:
+            if f["state"] == "UNSAFE" or f["used_pct"] >= SWITCH_HOT_PCT:
+                if hot is None or f["used_pct"] > hot[1]["used_pct"]:
+                    hot = (name, f)
+    if hot is None:
+        return None
+    alts = [(name, f) for name, fs in forecasts_by_provider.items() if name != hot[0]
+            for f in fs
+            if f["used_pct"] < SWITCH_COOL_PCT and not f["label"].startswith("~")]
+    if not alts:
+        return None
+    name, f = min(alts, key=lambda c: c[1]["used_pct"])
+    return (f"{hot[0]} {hot[1]['label']} nearly out — "
+            f"{name} {f['label']} at {round(f['used_pct'])}%")
+
+
+def notify(title, body):
+    """Best-effort macOS notification; never breaks a tick."""
+    try:
+        safe = body.replace('"', "'")
+        subprocess.run(["/usr/bin/osascript", "-e",
+                        f'display notification "{safe}" with title "{title}"'],
+                       timeout=5, capture_output=True)
+    except Exception:
+        pass
+
+
+def build_forecasts(providers, cache, now):
+    """{provider_name: [forecast, ...]} for ok/stale providers, fired notifications included."""
+    history = load_history()
+    coach = cache.get("coach", {})
+    out = {}
+    for p in providers:
+        if p["status"] not in ("ok", "stale"):
+            continue
+        fs = []
+        for w in p.get("windows", []):
+            samples = samples_for(history, p["name"], w["label"])
+            prev = coach.get(coach_key(p["name"], w, coach), {})
+            fs.append(forecast(w, samples, now, prev.get("state")))
+        if fs:
+            out[p["name"]] = fs
+    return out
 
 
 def run_provider(fn, cache, now):
@@ -476,6 +584,22 @@ def main():
                       "detail": "no CLI found"})
     append_history(providers, now)
     maybe_prune_history(cache, now)
+
+    forecasts = build_forecasts(providers, cache, now)
+    switch_hint = pick_switch_hint(forecasts)
+    for name, fs in forecasts.items():
+        for f in fs:
+            fire_unsafe, fire_90 = update_coach_state(cache, name, f)
+            if fire_unsafe or fire_90:
+                body = f"{name} {f['label']} at {round(f['used_pct'])}%"
+                if f.get("lead_time"):
+                    body += f" — empty {fmt_countdown(f['lead_time'])} before reset"
+                if switch_hint:
+                    body += f". {switch_hint}"
+                notify("LLM Usage", body)
+    prune_coach(cache, now)
+    cache["forecast"] = forecasts
+    cache["switch_hint"] = switch_hint
     save_cache(cache)
     if "--json" in sys.argv:
         print(json.dumps(providers, indent=2))

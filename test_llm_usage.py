@@ -316,6 +316,114 @@ def test_samples_since_reset_ignores_resets_at_jitter():
     assert r is not None and r > 0
 
 
+def test_update_coach_state_fires_once_and_rearms():
+    cache = {}
+    reset = 1785691799.214648
+    f = {"label": "5h", "used_pct": 91.0, "state": "UNSAFE", "resets_at": reset}
+    assert m.update_coach_state(cache, "Claude", f) == (True, True)
+    key = "Claude:5h:1785691799"
+    assert key in cache["coach"]
+    # same condition on the next tick must NOT fire again
+    assert m.update_coach_state(cache, "Claude", f) == (False, False)
+    # jitter in resets_at must reuse the same key (int truncation)
+    # stay within the same second: reset is already .214648, so +0.9 would
+    # cross to the next int and falsely mint a new key (brief arithmetic slip)
+    f_jitter = dict(f, resets_at=reset + 0.5)
+    assert m.update_coach_state(cache, "Claude", f_jitter) == (False, False)
+    assert list(cache["coach"]) == [key]
+    # recovering below the lines re-arms both flags
+    m.update_coach_state(cache, "Claude", dict(f, state="SAFE", used_pct=40.0))
+    assert cache["coach"][key]["notified_unsafe"] is False
+    assert cache["coach"][key]["notified_90"] is False
+    assert m.update_coach_state(cache, "Claude", f) == (True, True)
+
+
+def test_update_coach_state_90_hysteresis_and_new_period():
+    cache = {}
+    reset = 1785691799.0
+    f90 = {"label": "5h", "used_pct": 90.0, "state": "TIGHT", "resets_at": reset}
+    assert m.update_coach_state(cache, "Claude", f90) == (False, True)
+    # wobble down to 87 stays armed-off (re-arm only below 85)
+    m.update_coach_state(cache, "Claude", dict(f90, used_pct=87.0))
+    assert m.update_coach_state(cache, "Claude", f90) == (False, False)
+    # below 85 re-arms
+    m.update_coach_state(cache, "Claude", dict(f90, used_pct=80.0))
+    assert m.update_coach_state(cache, "Claude", f90) == (False, True)
+    # a new period is a new key, so it fires again
+    assert m.update_coach_state(
+        cache, "Claude", dict(f90, resets_at=reset + 18000)) == (False, True)
+    assert len(cache["coach"]) == 2
+
+
+def test_update_coach_state_gathering_never_fires():
+    cache = {}
+    f = {"label": "5h", "used_pct": 10.0, "state": "GATHERING", "resets_at": None}
+    assert m.update_coach_state(cache, "Grok", f) == (False, False)
+
+
+def test_pick_switch_hint():
+    hot = {"label": "5h", "used_pct": 93.0, "state": "UNSAFE"}
+    warm = {"label": "week", "used_pct": 59.0, "state": "SAFE"}
+    cool = {"label": "week", "used_pct": 3.0, "state": "SAFE"}
+    mid = {"label": "week", "used_pct": 33.0, "state": "SAFE"}
+    hint = m.pick_switch_hint({"Claude": [hot, warm], "Codex": [cool], "Grok": [mid]})
+    assert hint == "Claude 5h nearly out — Codex week at 3%"
+    # nothing hot -> no hint
+    assert m.pick_switch_hint({"Claude": [warm], "Codex": [cool]}) is None
+    # hot but no idle alternative -> no hint
+    assert m.pick_switch_hint({"Claude": [hot], "Codex": [warm]}) is None
+    assert m.pick_switch_hint({}) is None
+
+
+def test_coach_key_survives_second_boundary_jitter():
+    f_a = {"label": "5h", "used_pct": 93.0, "state": "TIGHT", "resets_at": 1785691799.9}
+    key_a = m.coach_key("Claude", f_a)
+    coach = {key_a: {}}
+    # same period, jitter crossed a second AND a minute boundary
+    f_b = dict(f_a, resets_at=1785691800.1)
+    assert m.coach_key("Claude", f_b, coach) == key_a
+    f_c = dict(f_a, resets_at=1785691799.9 - 2.0)
+    assert m.coach_key("Claude", f_c, coach) == key_a
+    # a genuinely new period (5h later) is a different key
+    f_next = dict(f_a, resets_at=1785691799.9 + 5 * 3600)
+    assert m.coach_key("Claude", f_next, coach) != key_a
+    # a different window of the same provider never matches
+    assert m.coach_key("Claude", dict(f_a, label="week"), coach) != key_a
+    # no reset time still yields a stable key
+    assert m.coach_key("X", {"label": "q", "resets_at": None, "used_pct": 1.0}) \
+        == m.coach_key("X", {"label": "q", "resets_at": None, "used_pct": 2.0})
+
+
+def test_debounce_holds_across_boundary_jitter():
+    cache = {}
+    f = {"label": "5h", "used_pct": 91.0, "state": "UNSAFE", "resets_at": 1785691799.9}
+    assert m.update_coach_state(cache, "Claude", f) == (True, True)
+    assert m.update_coach_state(cache, "Claude", dict(f, resets_at=1785691800.1)) \
+        == (False, False)
+    assert len(cache["coach"]) == 1
+
+
+def test_pick_switch_hint_skips_approximate_windows():
+    hot = {"label": "5h", "used_pct": 93.0, "state": "UNSAFE"}
+    approx = {"label": "~day", "used_pct": 0.0, "state": "SAFE"}
+    real = {"label": "week", "used_pct": 3.0, "state": "SAFE"}
+    hint = m.pick_switch_hint({"Claude": [hot], "Gemini": [approx], "Codex": [real]})
+    assert hint == "Claude 5h nearly out — Codex week at 3%"
+    # only approximate alternatives available -> no hint at all
+    assert m.pick_switch_hint({"Claude": [hot], "Gemini": [approx]}) is None
+
+
+def test_prune_coach():
+    now = 1785900000.0
+    cache = {"coach": {
+        "Claude:5h:1785691800": {"state": "SAFE"},      # over a day past
+        "Claude:week:1785899000": {"state": "SAFE"},    # recent
+        "X:q:0": {"state": "SAFE"},                     # no reset time, kept
+    }}
+    m.prune_coach(cache, now)
+    assert set(cache["coach"]) == {"Claude:week:1785899000", "X:q:0"}
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):
