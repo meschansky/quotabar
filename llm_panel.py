@@ -4,27 +4,36 @@ system instructions, plugins, and skills. Launched from the SwiftBar widget.
 Read-only; Open buttons jump to the real files. Stdlib only."""
 import json
 import subprocess
+import sys
+import threading
 import time
 from pathlib import Path
 
 HOME = Path.home()
 CACHE_FILE = HOME / ".cache" / "llm-usage" / "state.json"
-APP_ICON = Path(__file__).resolve().parent / "assets" / "llm-usage-icon.png"
+HERE = Path(__file__).resolve().parent
+APP_ICON = HERE / "assets" / "llm-usage-icon.png"
+RAIL_ICON = HERE / "assets" / "llm-usage-icon-38.png"
+WIDGET = HERE / "llm_usage.5m.py"
 
 PROVIDERS = [
-    {"name": "Claude", "cache_key": "fetch_claude",
+    {"name": "Claude", "cache_key": "fetch_claude", "badge": "C", "color": "#d97757",
+     "dashboard": "https://claude.ai/settings/usage",
      "instructions": [HOME / ".claude" / "CLAUDE.md"],
      "plugins": [("Plugins", HOME / ".claude" / "plugins" / "cache", 2)],
      "skills": [HOME / ".claude" / "skills"]},
-    {"name": "Codex", "cache_key": "fetch_codex",
+    {"name": "Codex", "cache_key": "fetch_codex", "badge": "X", "color": "#10a37f",
+     "dashboard": "https://chatgpt.com/codex/settings/usage",
      "instructions": [HOME / ".codex" / "AGENTS.md"],
      "plugins": [],
      "skills": [HOME / ".codex" / "skills"]},
-    {"name": "Grok", "cache_key": "fetch_grok",
+    {"name": "Grok", "cache_key": "fetch_grok", "badge": "Gr", "color": "#63636d",
+     "dashboard": "https://grok.com",
      "instructions": [HOME / ".grok" / "GROK.md", HOME / ".grok" / "config.toml"],
      "plugins": [("Plugins", HOME / ".grok" / "installed-plugins", 1)],
      "skills": [HOME / ".grok" / "skills"]},
-    {"name": "Gemini", "cache_key": "fetch_gemini",
+    {"name": "Gemini", "cache_key": "fetch_gemini", "badge": "Ge", "color": "#4c8df6",
+     "dashboard": "https://aistudio.google.com",
      "instructions": [HOME / ".gemini" / "GEMINI.md"],
      "plugins": [("Extensions", HOME / ".gemini" / "extensions", 1)],
      "skills": []},
@@ -45,11 +54,6 @@ def fmt_countdown(seconds):
     if h:
         return f"{h}h {mn}m"
     return f"{mn}m"
-
-
-def bar(pct):
-    filled = round(min(max(pct, 0), 100) / 100 * 8)
-    return "▓" * filled + "░" * (8 - filled)
 
 
 def first_existing(paths):
@@ -124,20 +128,13 @@ def load_usage_cache():
         return {}
 
 
-def usage_lines(cache, cache_key):
+def windows_for(cache, cache_key):
     entry = cache.get(cache_key)
-    if not entry:
-        return ["no usage data yet — the menu bar widget populates it"]
-    now = time.time()
-    lines = []
-    for w in entry["data"].get("windows", []):
-        left = f" — resets in {fmt_countdown(w['resets_at'] - now)}" if w.get("resets_at") else ""
-        lines.append(f"{w['label']:<6} {bar(w['used_pct'])} {round(w['used_pct'])}%{left}")
-    detail = entry["data"].get("detail")
-    if detail:
-        lines.append(detail)
-    lines.append(f"cached {fmt_countdown(now - entry['ts'])} ago")
-    return lines or ["no windows reported"]
+    return entry["data"].get("windows", []) if entry else []
+
+
+def worst_pct(windows):
+    return max((w["used_pct"] for w in windows), default=None)
 
 
 def open_path(path):
@@ -145,119 +142,376 @@ def open_path(path):
     subprocess.Popen(cmd)
 
 
+def open_url(url):
+    subprocess.Popen(["open", url])
+
+
+# ---------- palette / gauge maths ----------
+
+BG, RAIL_BG, CARD, LINE = "#14161c", "#181b23", "#1b1e26", "#262a33"
+FG, SUB, ACCENT, TRACK = "#eceef2", "#8b8f99", "#35c4a8", "#262931"
+OK, WATCH, OVER = "#4cd964", "#ffb340", "#e8483f"
+THRESHOLD = 85.0
+SEGMENTS = 16
+# Cool -> warm ramp, one entry per segment: position alone tells you the zone.
+RAMP = ["#3b82f6", "#3b82f6", "#38a8e8", "#38a8e8", "#35c4a8", "#35c4a8",
+        "#4fc47f", "#4fc47f", "#f5c242", "#f5c242", "#f0913a", "#f0913a",
+        "#e8613c", "#e8613c", "#e8483f", "#e8483f"]
+# Row accents for skill/plugin bullets, same family as the ramp.
+DOTS = ["#35c4a8", "#3aa9c9", "#3b82f6", "#4fc47f", "#f5c242", "#f0913a"]
+
+
+def blend(a, b, t):
+    """Mix hex color a into b by fraction t (tkinter has no alpha)."""
+    pa, pb = (int(a[i:i + 2], 16) for i in (1, 3, 5)), (int(b[i:i + 2], 16) for i in (1, 3, 5))
+    return "#" + "".join(f"{round(x * t + y * (1 - t)):02x}" for x, y in zip(pa, pb))
+
+
+def gauge_segments(pct):
+    """Fill colors for the 16 gauge segments; the fractional one is dimmed."""
+    filled = min(max(pct, 0), 100) / 100 * SEGMENTS
+    out = []
+    for i in range(SEGMENTS):
+        if i + 1 <= filled:
+            out.append(RAMP[i])
+        elif i < filled:
+            out.append(blend(RAMP[i], TRACK, filled - i))
+        else:
+            out.append(TRACK)
+    return out
+
+
+def dot_color(pct):
+    if pct is None:
+        return "#4a4e58"
+    return OK if pct < 60 else (WATCH if pct < THRESHOLD else OVER)
+
+
+def status_pill(windows):
+    """(text, fg, bg) summarising the tightest window. 85% is the danger line."""
+    if not windows:
+        return "no usage data yet", SUB, "#20232b"
+    w = max(windows, key=lambda w: w["used_pct"])
+    pct = w["used_pct"]
+    if pct >= THRESHOLD:
+        word, fg, bg = "critical", "#ff6b60", "#2c1d1f"
+    elif pct >= 60:
+        word, fg, bg = "watch", WATCH, "#2a2318"
+    else:
+        word, fg, bg = "healthy", OK, "#18261c"
+    return f"{w['label']} at {round(pct)}% — {word}", fg, bg
+
+
+def other_providers(cache, cache_key):
+    """[(index, provider, worst_pct|None)] for every provider but the selected one."""
+    return [(i, p, worst_pct(windows_for(cache, p["cache_key"])))
+            for i, p in enumerate(PROVIDERS) if p["cache_key"] != cache_key]
+
+
+def cache_age(cache):
+    ts = [e["ts"] for e in cache.values() if isinstance(e, dict) and "ts" in e]
+    return time.time() - max(ts) if ts else None
+
+
 # ---------- UI ----------
 
-BG, FG, SUB, ACCENT = "#1e1e1e", "#e8e8e8", "#9a9a9a", "#4a9eff"
-MONO = ("Menlo", 12)
-BODY = ("Helvetica", 13)
-H1 = ("Helvetica", 15, "bold")
+F = "Helvetica Neue"
+TITLE = (F, 27, "bold")
+H2 = (F, 13, "bold")
+BODY = (F, 12)
+BODY_B = (F, 12, "bold")
+SMALL = (F, 11)
+SMALL_B = (F, 11, "bold")
+TINY_B = (F, 10, "bold")
+BIG = (F, 40, "bold")
+MONO = ("Menlo", 11)
 
 
-def main():
+def _round_rect(c, x0, y0, x1, y1, r, **kw):
+    """Rounded rectangle on a Canvas — smoothed polygon, the only way in Tk."""
+    pts = [x0 + r, y0, x1 - r, y0, x1, y0, x1, y0 + r, x1, y1 - r, x1, y1,
+           x1 - r, y1, x0 + r, y1, x0, y1, x0, y1 - r, x0, y0 + r, x0, y0]
+    return c.create_polygon(pts, smooth=True, **kw)
+
+
+def main(smoke=False):
+    """smoke=True builds every provider's view once and exits — used by the tests."""
     import tkinter as tk
+
+    state = {"idx": 0, "cache": load_usage_cache(), "busy": False}
+    scrollers = []
 
     root = tk.Tk()
     root.title("LLM Control Panel")
     root.geometry("920x640")
+    root.minsize(820, 560)
     root.configure(bg=BG)
-    try:
-        app_icon = tk.PhotoImage(file=str(app_icon_path()))
-        root.iconphoto(True, app_icon)
-    except tk.TclError:
-        app_icon = None
+    images = {}
+    for key, path in (("app", APP_ICON), ("rail", RAIL_ICON)):
+        try:
+            images[key] = tk.PhotoImage(file=str(path))
+        except tk.TclError:
+            pass
+    if "app" in images:
+        root.iconphoto(True, images["app"])
 
-    sidebar = tk.Listbox(root, width=16, bg="#252525", fg=FG, font=BODY,
-                         borderwidth=0, highlightthickness=0,
-                         selectbackground=ACCENT, exportselection=False)
-    sidebar.pack(side="left", fill="y", padx=(8, 0), pady=8)
-    for p in PROVIDERS:
-        sidebar.insert("end", f"  {p['name']}")
+    def chip(parent, text, command, fg=FG, bg="#232732", hover="#2e3340", font=SMALL_B):
+        lbl = tk.Label(parent, text=text, bg=bg, fg=fg, font=font,
+                       padx=11, pady=4, cursor="pointinghand")
+        lbl.bind("<Button-1>", lambda e: command())
+        lbl.bind("<Enter>", lambda e: lbl.configure(bg=hover))
+        lbl.bind("<Leave>", lambda e: lbl.configure(bg=bg))
+        return lbl
 
-    canvas = tk.Canvas(root, bg=BG, borderwidth=0, highlightthickness=0)
-    scroll = tk.Scrollbar(root, orient="vertical", command=canvas.yview)
-    content = tk.Frame(canvas, bg=BG)
-    content_id = canvas.create_window((0, 0), window=content, anchor="nw")
-    canvas.configure(yscrollcommand=scroll.set)
-    scroll.pack(side="right", fill="y")
-    canvas.pack(side="left", fill="both", expand=True, padx=8, pady=8)
-    content.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
-    canvas.bind("<Configure>", lambda e: canvas.itemconfigure(content_id, width=e.width))
+    def card(parent, title, action_text=None, action=None):
+        f = tk.Frame(parent, bg=CARD, highlightbackground=LINE, highlightthickness=1)
+        hdr = tk.Frame(f, bg=CARD)
+        hdr.pack(fill="x", padx=16, pady=(11, 0))
+        tk.Label(hdr, text=title, font=H2, bg=CARD, fg=FG).pack(side="left")
+        if action_text:
+            a = tk.Label(hdr, text=action_text, font=SMALL_B, bg=CARD, fg=ACCENT,
+                         cursor="pointinghand" if action else "")
+            a.pack(side="right")
+            if action:
+                a.bind("<Button-1>", lambda e: action())
+        return f
 
-    def add_header(text, path=None):
-        row = tk.Frame(content, bg=BG)
-        row.pack(fill="x", pady=(14, 2), padx=6)
-        tk.Label(row, text=text, font=H1, bg=BG, fg=FG).pack(side="left")
-        if path is not None:
-            tk.Button(row, text="Open", font=BODY, highlightbackground=BG,
-                      command=lambda p=path: open_path(p)).pack(side="right")
-            tk.Label(row, text=str(path).replace(str(HOME), "~"), font=BODY,
-                     bg=BG, fg=SUB).pack(side="right", padx=8)
+    def scroller(parent):
+        c = tk.Canvas(parent, bg=CARD, highlightthickness=0)
+        inner = tk.Frame(c, bg=CARD)
+        wid = c.create_window((0, 0), window=inner, anchor="nw")
+        c.pack(fill="both", expand=True, padx=8, pady=(4, 10))
+        inner.bind("<Configure>", lambda e: c.configure(scrollregion=c.bbox("all")))
+        c.bind("<Configure>", lambda e: c.itemconfigure(wid, width=e.width))
+        scrollers.append(c)
+        return inner
 
-    def add_row(name, desc, path):
-        row = tk.Frame(content, bg=BG)
-        row.pack(fill="x", padx=18, pady=1)
-        tk.Button(row, text="Open", font=BODY, highlightbackground=BG,
-                  command=lambda p=path: open_path(p)).pack(side="right")
-        label = name if not desc else f"{name} — {desc}"
-        tk.Label(row, text=label, font=BODY, bg=BG, fg=FG, anchor="w",
-                 justify="left", wraplength=640).pack(side="left", fill="x")
+    def on_wheel(e):
+        w = root.winfo_containing(e.x_root, e.y_root)
+        while w is not None:
+            if w in scrollers:
+                w.yview_scroll(-1 if e.delta > 0 else 1, "units")
+                return
+            w = w.master
+    root.bind_all("<MouseWheel>", on_wheel)
 
-    def add_note(text):
-        tk.Label(content, text=text, font=BODY, bg=BG, fg=SUB,
-                 anchor="w").pack(fill="x", padx=18, pady=1)
+    # ----- left rail -----
+    rail = tk.Canvas(root, width=84, bg=RAIL_BG, highlightthickness=0)
+    rail.pack(side="left", fill="y")
+    body = tk.Frame(root, bg=BG)
+    body.pack(side="left", fill="both", expand=True, padx=(22, 26), pady=(18, 16))
 
-    def show_provider(idx):
-        for child in content.winfo_children():
+    def draw_rail():
+        rail.delete("all")
+        if "rail" in images:
+            rail.create_image(42, 16, image=images["rail"], anchor="n")
+        y = 74
+        for i, p in enumerate(PROVIDERS):
+            sel, tag = i == state["idx"], f"tile{i}"
+            _round_rect(rail, 20, y, 64, y + 44, 13,
+                        fill=p["color"] if sel else "#22262f", outline="", tags=tag)
+            rail.create_text(42, y + 22, text=p["badge"], font=(F, 15, "bold"),
+                             fill="#ffffff" if sel else SUB, tags=tag)
+            rail.create_oval(58, y + 38, 70, y + 50, width=2.5, outline=RAIL_BG, tags=tag,
+                             fill=dot_color(worst_pct(windows_for(state["cache"], p["cache_key"]))))
+            rail.tag_bind(tag, "<Button-1>", lambda e, i=i: select(i))
+            y += 54
+
+    def draw_gauge(c, pct):
+        c.delete("all")
+        w = c.winfo_width()
+        if w < 40:
+            return
+        top, h, gap = 15, 14, 3
+        seg = (w - gap * (SEGMENTS - 1)) / SEGMENTS
+        for i, col in enumerate(gauge_segments(pct)):
+            x = i * (seg + gap)
+            _round_rect(c, x, top, x + seg, top + h, 4, fill=col, outline="")
+        mx = w * THRESHOLD / 100
+        c.create_line(mx, top - 5, mx, top + h + 5, fill="#b8342d", width=2)
+        c.create_text(mx, top - 9, text="85%", fill="#c94b42", font=(F, 9, "bold"))
+
+    def gauge_card(parent, w):
+        f = tk.Frame(parent, bg=CARD, highlightbackground=LINE, highlightthickness=1)
+        top = tk.Frame(f, bg=CARD)
+        top.pack(fill="x", padx=18, pady=(13, 0))
+        tk.Label(top, text=f"{w['label'].upper()} WINDOW", font=SMALL_B,
+                 bg=CARD, fg=SUB).pack(side="left")
+        if w.get("resets_at"):
+            row = tk.Frame(top, bg=CARD)
+            row.pack(side="right")
+            tk.Label(row, text=fmt_countdown(w["resets_at"] - time.time()), font=SMALL_B,
+                     bg=CARD, fg=FG).pack(side="right")
+            tk.Label(row, text="resets in ", font=SMALL, bg=CARD, fg=SUB).pack(side="right")
+        big = tk.Frame(f, bg=CARD)
+        big.pack(fill="x", padx=18)
+        tk.Label(big, text=f"{round(w['used_pct'])}", font=BIG, bg=CARD, fg=FG).pack(side="left")
+        tk.Label(big, text="%", font=(F, 20, "bold"), bg=CARD,
+                 fg=SUB).pack(side="left", anchor="s", pady=(0, 9))
+        g = tk.Canvas(f, height=34, bg=CARD, highlightthickness=0)
+        g.pack(fill="x", padx=18, pady=(0, 14))
+        g.bind("<Configure>", lambda e, c=g, v=w["used_pct"]: draw_gauge(c, v))
+        return f
+
+    def bullet_row(parent, i, name, desc, path):
+        row = tk.Frame(parent, bg=CARD)
+        row.pack(fill="x", pady=1)
+        tk.Frame(row, bg=DOTS[i % len(DOTS)], width=8, height=8).pack(side="left", padx=(8, 11))
+        chip(row, "Open", lambda p=path: open_path(p), fg="#c6cad3",
+             bg="#232732", font=SMALL_B).pack(side="right", padx=(8, 4))
+        txt = tk.Frame(row, bg=CARD)
+        txt.pack(side="left", fill="x", expand=True)
+        tk.Label(txt, text=name, font=BODY_B, bg=CARD, fg=FG, anchor="w").pack(fill="x")
+        if desc:
+            tk.Label(txt, text=desc, font=SMALL, bg=CARD, fg=SUB,
+                     anchor="w").pack(fill="x")
+
+    def others_strip(parent, p, cache):
+        strip = tk.Frame(parent, bg="#191c24", highlightbackground=LINE, highlightthickness=1)
+        tk.Label(strip, text="OTHERS", font=TINY_B, bg="#191c24",
+                 fg="#6e727c").pack(side="left", padx=(16, 20), pady=11)
+        age = cache_age(cache)
+        tk.Label(strip, text=f"⟳ {fmt_countdown(age)} ago" if age else "⟳ never",
+                 font=SMALL, bg="#191c24", fg="#6e727c").pack(side="right", padx=16)
+        for idx, other, pct in other_providers(cache, p["cache_key"]):
+            item = tk.Frame(strip, bg="#191c24", cursor="pointinghand")
+            item.pack(side="left", padx=(0, 20))
+            badge = tk.Label(item, text=other["badge"], font=(F, 9, "bold"),
+                             bg=other["color"], fg="#ffffff", width=2)
+            badge.pack(side="left", padx=(0, 7))
+            tk.Label(item, text=other["name"], font=BODY_B, bg="#191c24",
+                     fg=FG).pack(side="left", padx=(0, 8))
+            col = dot_color(pct)
+            mini = tk.Canvas(item, width=52, height=5, bg="#191c24", highlightthickness=0)
+            mini.pack(side="left", padx=(0, 8))
+            mini.create_rectangle(0, 0, 52, 5, fill="#282c36", outline="")
+            if pct is not None:
+                mini.create_rectangle(0, 0, 52 * min(pct, 100) / 100, 5, fill=col, outline="")
+            tk.Label(item, text=f"{round(pct)}%" if pct is not None else "—",
+                     font=BODY_B, bg="#191c24", fg=col).pack(side="left")
+            for w in (item, badge, mini, *item.winfo_children()):
+                w.bind("<Button-1>", lambda e, i=idx: select(i))
+        return strip
+
+    # ----- main pane -----
+    def render():
+        for child in body.winfo_children():
             child.destroy()
-        p = PROVIDERS[idx]
-        cache = load_usage_cache()
+        scrollers.clear()
+        p = PROVIDERS[state["idx"]]
+        cache = state["cache"]
+        windows = windows_for(cache, p["cache_key"])
 
-        add_header("Usage")
-        for line in usage_lines(cache, p["cache_key"]):
-            tk.Label(content, text=line, font=MONO, bg=BG, fg=FG,
-                     anchor="w").pack(fill="x", padx=18)
+        head = tk.Frame(body, bg=BG)
+        head.pack(fill="x")
+        tk.Label(head, text=p["name"], font=TITLE, bg=BG, fg=FG).pack(side="left")
+        text, fg, pill_bg = status_pill(windows)
+        tk.Label(head, text=text, font=SMALL_B, bg=pill_bg, fg=fg,
+                 padx=10, pady=4).pack(side="left", padx=12)
+        chip(head, "Dashboard ↗", lambda: open_url(p["dashboard"]),
+             fg="#8ec5ff", bg="#1d2734", hover="#243347").pack(side="right")
+        chip(head, "⟳ Refreshing…" if state["busy"] else "⟳ Refresh",
+             refresh).pack(side="right", padx=(0, 8))
 
-        ins = first_existing(p["instructions"])
-        if ins:
-            add_header("Instructions", ins)
-            box = tk.Text(content, height=14, font=MONO, bg="#252525", fg=FG,
-                          borderwidth=0, highlightthickness=0, wrap="word")
-            try:
-                box.insert("1.0", ins.read_text(errors="replace"))
-            except OSError:
-                box.insert("1.0", f"couldn't read {ins.name}")
-            box.configure(state="disabled")
-            box.pack(fill="x", padx=18, pady=(2, 0))
+        gauges = tk.Frame(body, bg=BG)
+        gauges.pack(fill="x", pady=(14, 0))
+        gauges.columnconfigure((0, 1), weight=1, uniform="g")
+        if windows:
+            for n, w in enumerate(windows):
+                gauge_card(gauges, w).grid(
+                    row=n // 2, column=n % 2, sticky="ew",
+                    padx=(0, 7) if n % 2 == 0 else (7, 0),
+                    pady=(14, 0) if n > 1 else (0, 0))
         else:
-            add_header("Instructions")
-            add_note("no instructions file found")
+            note = tk.Frame(gauges, bg=CARD, highlightbackground=LINE, highlightthickness=1)
+            note.grid(row=0, column=0, columnspan=2, sticky="ew")
+            tk.Label(note, text="no usage data yet — the menu bar widget populates it",
+                     font=BODY, bg=CARD, fg=SUB).pack(padx=18, pady=22)
+
+        mid = tk.Frame(body, bg=BG)
+        mid.pack(fill="both", expand=True, pady=(14, 0))
+        mid.columnconfigure(0, weight=115, uniform="m")
+        mid.columnconfigure(1, weight=100, uniform="m")
+        mid.rowconfigure(0, weight=1)
+
+        skills_root = p["skills"][0] if p["skills"] else None
+        skills = list_skills(skills_root) if skills_root else []
+        label = str(skills_root).replace(str(HOME), "~") + " ↗" if skills_root else "none"
+        sc = card(mid, "Skills", label,
+                  (lambda: open_path(skills_root)) if skills_root else None)
+        sc.grid(row=0, column=0, sticky="nsew", padx=(0, 7))
+        inner = scroller(sc)
+        if skills:
+            for i, (name, desc, path) in enumerate(skills):
+                bullet_row(inner, i, name, desc, path)
+        else:
+            tk.Label(inner, text="none found", font=BODY, bg=CARD, fg=SUB,
+                     anchor="w").pack(fill="x", padx=8, pady=4)
+
+        right = tk.Frame(mid, bg=BG)
+        right.grid(row=0, column=1, sticky="nsew", padx=(7, 0))
+        ins = first_existing(p["instructions"])
+        ic = card(right, "Instructions", (ins.name + " ↗") if ins else "not found",
+                  (lambda: open_path(ins)) if ins else None)
+        ic.pack(fill="both", expand=True)
+        box = tk.Text(ic, bg=CARD, fg="#9aa0ab", font=MONO, borderwidth=0,
+                      highlightthickness=0, wrap="word", padx=14, pady=4, height=6)
+        try:
+            box.insert("1.0", ins.read_text(errors="replace") if ins else
+                       "no instructions file found")
+        except OSError:
+            box.insert("1.0", f"couldn't read {ins.name}")
+        box.configure(state="disabled")
+        box.pack(fill="both", expand=True, pady=(2, 10))
 
         for section_label, plug_root, depth in p["plugins"]:
-            add_header(section_label, plug_root if plug_root.is_dir() else None)
-            plugins = list_plugins(plug_root, depth)
-            if plugins:
-                for name, path in plugins:
-                    add_row(name, "", path)
+            plugs = list_plugins(plug_root, depth)
+            pc = card(right, section_label, f"{len(plugs)} installed ↗",
+                      (lambda r=plug_root: open_path(r)) if plug_root.is_dir() else None)
+            pc.pack(fill="both", expand=True, pady=(14, 0))
+            pinner = scroller(pc)
+            if plugs:
+                for i, (name, path) in enumerate(plugs):
+                    bullet_row(pinner, i, name, "", path)
             else:
-                add_note("none found")
+                tk.Label(pinner, text="none found", font=BODY, bg=CARD, fg=SUB,
+                         anchor="w").pack(fill="x", padx=8, pady=4)
 
-        for skills_root in p["skills"]:
-            add_header("Skills", skills_root if skills_root.is_dir() else None)
-            skills = list_skills(skills_root)
-            if skills:
-                for name, desc, path in skills:
-                    add_row(name, desc, path)
-            else:
-                add_note("none found")
-        if not p["skills"]:
-            add_header("Skills")
-            add_note("no skills directory for this CLI")
-        canvas.yview_moveto(0)
+        others_strip(body, p, cache).pack(fill="x", pady=(14, 0))
 
-    sidebar.bind("<<ListboxSelect>>",
-                 lambda e: sidebar.curselection() and show_provider(sidebar.curselection()[0]))
-    sidebar.selection_set(0)
-    show_provider(0)
+    def select(i):
+        state["idx"] = i
+        draw_rail()
+        render()
+
+    def refresh():
+        if state["busy"]:
+            return
+        state["busy"] = True
+        render()
+
+        def done():
+            state["busy"] = False
+            state["cache"] = load_usage_cache()
+            draw_rail()
+            render()
+
+        def work():
+            try:
+                subprocess.run([sys.executable, str(WIDGET)],
+                               capture_output=True, timeout=60)
+            except Exception:
+                pass
+            root.after(0, done)
+        threading.Thread(target=work, daemon=True).start()
+
+    draw_rail()
+    render()
+    if smoke:
+        for i in range(len(PROVIDERS)):
+            select(i)   # no root.update(): Apple's stock Tk 8.5 hangs pumping events headlessly
+        root.destroy()
+        return
     root.mainloop()
 
 

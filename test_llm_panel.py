@@ -74,19 +74,67 @@ def test_first_existing():
 
 
 def test_app_icon_path():
-    icon = m.app_icon_path()
-    assert icon.name == "llm-usage-icon.png"
-    assert icon.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    for icon in (m.app_icon_path(), m.RAIL_ICON):
+        assert icon.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
 
 
-def test_usage_lines():
+def test_blend():
+    assert m.blend("#000000", "#ffffff", 0) == "#ffffff"
+    assert m.blend("#000000", "#ffffff", 1) == "#000000"
+    assert m.blend("#000000", "#ffffff", 0.5) == "#808080"
+
+
+def test_gauge_segments():
+    empty = m.gauge_segments(0)
+    assert empty == [m.TRACK] * m.SEGMENTS
+    assert m.gauge_segments(100) == m.RAMP
+    segs = m.gauge_segments(72)          # 72% of 16 = 11.52 segments
+    assert segs[:11] == m.RAMP[:11]
+    assert segs[11] not in (m.RAMP[11], m.TRACK)   # partial segment is dimmed
+    assert segs[12:] == [m.TRACK] * 4
+    assert m.gauge_segments(-5) == [m.TRACK] * m.SEGMENTS
+    assert m.gauge_segments(150) == m.RAMP
+
+
+def test_dot_color():
+    assert m.dot_color(None) not in (m.OK, m.WATCH, m.OVER)
+    assert m.dot_color(59.9) == m.OK
+    assert m.dot_color(60) == m.WATCH
+    assert m.dot_color(84.9) == m.WATCH
+    assert m.dot_color(85) == m.OVER          # 85% is the danger line
+
+
+def test_status_pill():
+    w = [{"label": "5h", "used_pct": 38.0}, {"label": "week", "used_pct": 72.0}]
+    text, fg, _ = m.status_pill(w)
+    assert text == "week at 72% — watch" and fg == m.WATCH
+    assert m.status_pill([{"label": "5h", "used_pct": 91.0}])[0] == "5h at 91% — critical"
+    assert m.status_pill([{"label": "5h", "used_pct": 12.0}])[0] == "5h at 12% — healthy"
+    assert m.status_pill([])[0] == "no usage data yet"
+
+
+def test_windows_and_others():
     now = time.time()
-    cache = {"fetch_claude": {"ts": now - 120, "data": {
-        "name": "Claude", "status": "ok", "detail": "",
-        "windows": [{"label": "week", "used_pct": 54.0, "resets_at": now + 2 * 86400 + 4 * 3600 + 30}]}}}
-    lines = m.usage_lines(cache, "fetch_claude")
-    assert any("week" in l and "54%" in l and "2d 4h" in l for l in lines)
-    assert m.usage_lines({}, "fetch_grok") == ["no usage data yet — the menu bar widget populates it"]
+    cache = {"fetch_claude": {"ts": now - 240, "data": {
+        "windows": [{"label": "week", "used_pct": 54.0, "resets_at": now + 86400}]}}}
+    assert m.worst_pct(m.windows_for(cache, "fetch_claude")) == 54.0
+    assert m.windows_for(cache, "fetch_grok") == []
+    others = m.other_providers(cache, "fetch_claude")
+    assert [p["name"] for _, p, _ in others] == ["Codex", "Grok", "Gemini"]
+    assert all(pct is None for _, _, pct in others)
+    assert m.other_providers(cache, "fetch_codex")[0][2] == 54.0
+    assert 235 < m.cache_age(cache) < 245
+    assert m.cache_age({}) is None
+
+
+def test_ui_smoke():
+    """Build the real window for every provider — catches layout/attribute errors."""
+    try:
+        import tkinter  # noqa: F401
+    except ImportError:
+        print("   (skipped: this python has no tkinter)")
+        return
+    m.main(smoke=True)
 
 
 if __name__ == "__main__":

@@ -32,9 +32,12 @@ percentage beside it.
 ## Control panel
 
 Click **Open panel** in the dropdown for a native window showing, per CLI:
-usage, the system instructions file (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
-Grok's `config.toml`), installed plugins, and skills with descriptions —
-each with an Open button that jumps to the real file. Read-only.
+usage as segmented gauges (with the 85% danger line marked), the system
+instructions file (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, Grok's
+`config.toml`), installed plugins, and skills with descriptions — each with
+an Open button that jumps to the real file. Read-only apart from **Refresh**,
+which re-runs the widget. The icon rail switches CLI; the strip along the
+bottom keeps the other CLIs' worst window in view.
 
 The panel needs a Python with tkinter; the widget picks python.org
 3.14/3.13 if installed, else Apple's `/usr/bin/python3`.
