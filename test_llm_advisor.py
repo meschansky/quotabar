@@ -87,6 +87,70 @@ def test_long_gap_is_not_counted_as_work():
     assert len(m.active_intervals(s2)) == 1
 
 
+def test_capacity_hours():
+    w = {"label": "5h", "used_pct": 40.0, "resets_at": None}
+    assert abs(m.capacity_hours(w, 10.0) - 6.0) < 1e-9
+    assert m.capacity_hours(w, None) is None
+    assert m.capacity_hours(w, 0.0) is None
+    assert m.capacity_hours({"label": "5h", "used_pct": 100.0}, 10.0) == 0.0
+
+
+def test_window_ready_both_routes():
+    now = 1_000_000.0
+    # route 1: plenty of quota outright (6h capacity, 2h task)
+    w = {"label": "week", "used_pct": 40.0, "resets_at": now + 100 * HOUR}
+    assert m.window_ready(w, 10.0, now, 2.0) is True
+    assert m.window_ready(w, 10.0, now, 9.0) is False
+    # route 2: only 1h of quota left, but the window resets in 30 min
+    w2 = {"label": "5h", "used_pct": 90.0, "resets_at": now + 0.5 * HOUR}
+    assert m.window_ready(w2, 10.0, now, 8.0) is True
+    # unknown rate -> unknown readiness
+    assert m.window_ready(w, None, now, 1.0) is None
+
+
+def test_provider_capacity_and_readiness_take_the_tightest_window():
+    now = 1_000_000.0
+    windows = [{"label": "5h", "used_pct": 90.0, "resets_at": now + 100 * HOUR},
+               {"label": "week", "used_pct": 20.0, "resets_at": now + 100 * HOUR}]
+    rates = {"5h": 10.0, "week": 10.0}
+    assert abs(m.provider_capacity(windows, rates, now) - 1.0) < 1e-9
+    sizes = {"quick fix": 0.5, "feature": 2.0, "long run": 6.0}
+    r = m.provider_readiness(windows, rates, now, sizes)
+    assert r == {"quick fix": True, "feature": False, "long run": False}
+    assert m.provider_readiness(windows, rates, now, None) == {}
+
+
+def test_rank_providers_and_lines():
+    ranked = m.rank_providers({"Claude": (1.0, False), "Codex": (9.0, False),
+                               "Gemini": (99.0, True), "Grok": (6.0, False)})
+    assert [r["name"] for r in ranked] == ["Gemini", "Codex", "Grok", "Claude"]
+    assert ranked[0]["approx"] is True
+    line = m.recommend_line(ranked)
+    assert line.startswith("Use Gemini now") and "fallback Codex" in line
+    assert "approx" in line
+    assert m.recommend_line([]) is None
+    assert m.rank_providers({"X": (None, False)}) == []
+    assert m.readiness_line({"quick fix": True, "feature": False}) == \
+        "Ready for: quick fix ✓ · feature ✗"
+    assert m.readiness_line({}) is None
+
+
+def test_pace_note():
+    assert m.pace_note({"rate": 10.0, "safe_rate": 5.0}) == "100% over safe pace"
+    assert m.pace_note({"rate": 4.0, "safe_rate": 5.0}) == "well within pace"
+    assert m.pace_note({"rate": 5.0, "safe_rate": 5.0}) == "at safe pace"
+    assert m.pace_note({"rate": None, "safe_rate": 5.0}) == ""
+    assert m.pace_note({"rate": 5.0, "safe_rate": None}) == ""
+
+
+def test_fmt_hours():
+    assert m.fmt_hours(None) == "—"
+    assert m.fmt_hours(0.4) == "24m"
+    assert m.fmt_hours(2.0) == "2h"
+    assert m.fmt_hours(2.5) == "2h 30m"
+    assert m.fmt_hours(200.0) == "8d+"
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):
