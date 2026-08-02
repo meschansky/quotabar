@@ -4,6 +4,7 @@
 """SwiftBar plugin: usage-limit percentages for LLM subscriptions.
 Standalone: ./llm_usage.5m.py  |  machine-readable: ./llm_usage.5m.py --json
 """
+import base64
 import json
 import os
 import subprocess
@@ -15,6 +16,7 @@ from pathlib import Path
 
 CACHE_DIR = Path.home() / ".cache" / "llm-usage"
 CACHE_FILE = CACHE_DIR / "state.json"
+MENUBAR_ICON = Path(__file__).resolve().parent / "assets" / "llm-usage-menubar-template.png"
 TIMEOUT = 8
 DASHBOARDS = [
     ("Claude", "https://claude.ai/settings/usage"),
@@ -67,6 +69,13 @@ def worst_pct(providers):
             for w in p["windows"]]
     return max(pcts) if pcts else None
 
+
+def menu_icon_base64():
+    try:
+        return base64.b64encode(MENUBAR_ICON.read_bytes()).decode("ascii")
+    except OSError:
+        return None
+
 # ---------- cache ----------
 
 def load_cache():
@@ -106,10 +115,12 @@ def run_provider(fn, cache, now):
 def render(providers, now):
     lines = []
     wp = worst_pct(providers)
+    icon = menu_icon_base64()
+    icon_param = f" templateImage={icon}" if icon else ""
     if wp is None:
-        lines.append("⚡ — | color=gray")
+        lines.append(f"— |{icon_param} color=gray")
     else:
-        lines.append(f"⚡ {round(wp)}% | color={color_for(wp)}")
+        lines.append(f"{round(wp)}% |{icon_param} color={color_for(wp)}")
     lines.append("---")
     for p in providers:
         if p["status"] in ("ok", "stale"):
@@ -321,6 +332,6 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as e:  # SwiftBar must always get valid output
-        print("⚡ err | color=red")
+        print("AI err | color=red")
         print("---")
         print(str(e)[:200])

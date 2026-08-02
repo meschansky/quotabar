@@ -1,3 +1,5 @@
+<img src="assets/llm-usage-icon.png" alt="LLM Usage icon" width="112">
+
 # LLM Usage — menu bar widget
 
 SwiftBar plugin showing usage-limit percentages and reset countdowns for
@@ -10,6 +12,10 @@ providers' own usage endpoints.
 2. `ln -sf "$(pwd)/llm_usage.5m.py" "<plugin folder>/llm_usage.5m.py"`
 
 Refreshes every 5 min (rename `5m` in the filename to change).
+
+The full-color mark is used by the native control-panel window. The menu-bar
+title uses its matching monochrome version and shows the highest active quota
+percentage beside it.
 
 ## Rows
 - **Claude** — 5h / week windows from the account's usage endpoint.

@@ -9,6 +9,7 @@ from pathlib import Path
 
 HOME = Path.home()
 CACHE_FILE = HOME / ".cache" / "llm-usage" / "state.json"
+APP_ICON = Path(__file__).resolve().parent / "assets" / "llm-usage-icon.png"
 
 PROVIDERS = [
     {"name": "Claude", "cache_key": "fetch_claude",
@@ -56,6 +57,10 @@ def first_existing(paths):
         if Path(p).exists():
             return Path(p)
     return None
+
+
+def app_icon_path():
+    return APP_ICON
 
 
 def skill_description(path):
@@ -155,6 +160,11 @@ def main():
     root.title("LLM Control Panel")
     root.geometry("920x640")
     root.configure(bg=BG)
+    try:
+        app_icon = tk.PhotoImage(file=str(app_icon_path()))
+        root.iconphoto(True, app_icon)
+    except tk.TclError:
+        app_icon = None
 
     sidebar = tk.Listbox(root, width=16, bg="#252525", fg=FG, font=BODY,
                          borderwidth=0, highlightthickness=0,

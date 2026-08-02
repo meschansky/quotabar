@@ -73,6 +73,12 @@ def test_first_existing():
         assert m.first_existing([Path(td) / "no.md"]) is None
 
 
+def test_app_icon_path():
+    icon = m.app_icon_path()
+    assert icon.name == "llm-usage-icon.png"
+    assert icon.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+
+
 def test_usage_lines():
     now = time.time()
     cache = {"fetch_claude": {"ts": now - 120, "data": {
