@@ -138,3 +138,118 @@ def usage_lines(cache, cache_key):
 def open_path(path):
     cmd = ["open", "-t", str(path)] if Path(path).is_file() else ["open", str(path)]
     subprocess.Popen(cmd)
+
+
+# ---------- UI ----------
+
+BG, FG, SUB, ACCENT = "#1e1e1e", "#e8e8e8", "#9a9a9a", "#4a9eff"
+MONO = ("Menlo", 12)
+BODY = ("Helvetica", 13)
+H1 = ("Helvetica", 15, "bold")
+
+
+def main():
+    import tkinter as tk
+
+    root = tk.Tk()
+    root.title("LLM Control Panel")
+    root.geometry("920x640")
+    root.configure(bg=BG)
+
+    sidebar = tk.Listbox(root, width=16, bg="#252525", fg=FG, font=BODY,
+                         borderwidth=0, highlightthickness=0,
+                         selectbackground=ACCENT, exportselection=False)
+    sidebar.pack(side="left", fill="y", padx=(8, 0), pady=8)
+    for p in PROVIDERS:
+        sidebar.insert("end", f"  {p['name']}")
+
+    canvas = tk.Canvas(root, bg=BG, borderwidth=0, highlightthickness=0)
+    scroll = tk.Scrollbar(root, orient="vertical", command=canvas.yview)
+    content = tk.Frame(canvas, bg=BG)
+    content_id = canvas.create_window((0, 0), window=content, anchor="nw")
+    canvas.configure(yscrollcommand=scroll.set)
+    scroll.pack(side="right", fill="y")
+    canvas.pack(side="left", fill="both", expand=True, padx=8, pady=8)
+    content.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+    canvas.bind("<Configure>", lambda e: canvas.itemconfigure(content_id, width=e.width))
+
+    def add_header(text, path=None):
+        row = tk.Frame(content, bg=BG)
+        row.pack(fill="x", pady=(14, 2), padx=6)
+        tk.Label(row, text=text, font=H1, bg=BG, fg=FG).pack(side="left")
+        if path is not None:
+            tk.Button(row, text="Open", font=BODY, highlightbackground=BG,
+                      command=lambda p=path: open_path(p)).pack(side="right")
+            tk.Label(row, text=str(path).replace(str(HOME), "~"), font=BODY,
+                     bg=BG, fg=SUB).pack(side="right", padx=8)
+
+    def add_row(name, desc, path):
+        row = tk.Frame(content, bg=BG)
+        row.pack(fill="x", padx=18, pady=1)
+        tk.Button(row, text="Open", font=BODY, highlightbackground=BG,
+                  command=lambda p=path: open_path(p)).pack(side="right")
+        label = name if not desc else f"{name} — {desc}"
+        tk.Label(row, text=label, font=BODY, bg=BG, fg=FG, anchor="w",
+                 justify="left", wraplength=640).pack(side="left", fill="x")
+
+    def add_note(text):
+        tk.Label(content, text=text, font=BODY, bg=BG, fg=SUB,
+                 anchor="w").pack(fill="x", padx=18, pady=1)
+
+    def show_provider(idx):
+        for child in content.winfo_children():
+            child.destroy()
+        p = PROVIDERS[idx]
+        cache = load_usage_cache()
+
+        add_header("Usage")
+        for line in usage_lines(cache, p["cache_key"]):
+            tk.Label(content, text=line, font=MONO, bg=BG, fg=FG,
+                     anchor="w").pack(fill="x", padx=18)
+
+        ins = first_existing(p["instructions"])
+        if ins:
+            add_header("Instructions", ins)
+            box = tk.Text(content, height=14, font=MONO, bg="#252525", fg=FG,
+                          borderwidth=0, highlightthickness=0, wrap="word")
+            try:
+                box.insert("1.0", ins.read_text(errors="replace"))
+            except OSError:
+                box.insert("1.0", f"couldn't read {ins.name}")
+            box.configure(state="disabled")
+            box.pack(fill="x", padx=18, pady=(2, 0))
+        else:
+            add_header("Instructions")
+            add_note("no instructions file found")
+
+        for section_label, plug_root, depth in p["plugins"]:
+            add_header(section_label, plug_root if plug_root.is_dir() else None)
+            plugins = list_plugins(plug_root, depth)
+            if plugins:
+                for name, path in plugins:
+                    add_row(name, "", path)
+            else:
+                add_note("none found")
+
+        for skills_root in p["skills"]:
+            add_header("Skills", skills_root if skills_root.is_dir() else None)
+            skills = list_skills(skills_root)
+            if skills:
+                for name, desc, path in skills:
+                    add_row(name, desc, path)
+            else:
+                add_note("none found")
+        if not p["skills"]:
+            add_header("Skills")
+            add_note("no skills directory for this CLI")
+        canvas.yview_moveto(0)
+
+    sidebar.bind("<<ListboxSelect>>",
+                 lambda e: sidebar.curselection() and show_provider(sidebar.curselection()[0]))
+    sidebar.selection_set(0)
+    show_provider(0)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
