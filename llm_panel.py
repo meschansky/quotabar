@@ -277,10 +277,15 @@ def main(smoke=False):
         return f
 
     def scroller(parent):
-        c = tk.Canvas(parent, bg=CARD, highlightthickness=0)
+        holder = tk.Frame(parent, bg=CARD)
+        holder.pack(fill="both", expand=True, padx=8, pady=(4, 10))
+        c = tk.Canvas(holder, bg=CARD, highlightthickness=0)
+        sb = tk.Scrollbar(holder, orient="vertical", command=c.yview, width=11)
+        c.configure(yscrollcommand=sb.set)
+        sb.pack(side="right", fill="y")
+        c.pack(side="left", fill="both", expand=True)
         inner = tk.Frame(c, bg=CARD)
         wid = c.create_window((0, 0), window=inner, anchor="nw")
-        c.pack(fill="both", expand=True, padx=8, pady=(4, 10))
         inner.bind("<Configure>", lambda e: c.configure(scrollregion=c.bbox("all")))
         c.bind("<Configure>", lambda e: c.itemconfigure(wid, width=e.width))
         scrollers.append(c)
@@ -454,15 +459,20 @@ def main(smoke=False):
         ic = card(right, "Instructions", (ins.name + " ↗") if ins else "not found",
                   (lambda: open_path(ins)) if ins else None)
         ic.pack(fill="both", expand=True)
-        box = tk.Text(ic, bg=CARD, fg="#9aa0ab", font=MONO, borderwidth=0,
+        boxwrap = tk.Frame(ic, bg=CARD)
+        boxwrap.pack(fill="both", expand=True, pady=(2, 10))
+        box = tk.Text(boxwrap, bg=CARD, fg="#9aa0ab", font=MONO, borderwidth=0,
                       highlightthickness=0, wrap="word", padx=14, pady=4, height=6)
+        bsb = tk.Scrollbar(boxwrap, orient="vertical", command=box.yview, width=11)
+        box.configure(yscrollcommand=bsb.set)
+        bsb.pack(side="right", fill="y")
+        box.pack(side="left", fill="both", expand=True)
         try:
             box.insert("1.0", ins.read_text(errors="replace") if ins else
                        "no instructions file found")
         except OSError:
             box.insert("1.0", f"couldn't read {ins.name}")
         box.configure(state="disabled")
-        box.pack(fill="both", expand=True, pady=(2, 10))
 
         for section_label, plug_root, depth in p["plugins"]:
             plugs = list_plugins(plug_root, depth)
