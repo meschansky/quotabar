@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+# <bitbar.title>LLM Usage</bitbar.title>
+# <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
+"""SwiftBar plugin: usage-limit percentages for LLM subscriptions.
+Standalone: ./llm_usage.5m.py  |  machine-readable: ./llm_usage.5m.py --json
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+CACHE_DIR = Path.home() / ".cache" / "llm-usage"
+CACHE_FILE = CACHE_DIR / "state.json"
+TIMEOUT = 8
+DASHBOARDS = [
+    ("Claude", "https://claude.ai/settings/usage"),
+    ("Codex", "https://chatgpt.com/codex/settings/usage"),
+    ("Grok", "https://grok.com"),
+    ("Gemini", "https://aistudio.google.com"),
+]
+
+# ---------- generic helpers ----------
+
+def http_json(url, headers, data=None, method=None):
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        return json.load(r)
+
+
+def fmt_countdown(seconds):
+    s = int(seconds)
+    if s <= 0:
+        return "now"
+    d, s = divmod(s, 86400)
+    h, s = divmod(s, 3600)
+    mn = s // 60
+    if d:
+        return f"{d}d {h}h"
+    if h:
+        return f"{h}h {mn}m"
+    return f"{mn}m"
+
+
+def color_for(pct):
+    if pct < 60:
+        return "green"
+    if pct <= 85:
+        return "orange"
+    return "red"
+
+
+def bar(pct):
+    filled = round(min(max(pct, 0), 100) / 100 * 8)
+    return "▓" * filled + "░" * (8 - filled)
+
+
+def iso_to_epoch(s):
+    return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+
+
+def worst_pct(providers):
+    pcts = [w["used_pct"] for p in providers if p["status"] in ("ok", "stale")
+            for w in p["windows"]]
+    return max(pcts) if pcts else None
+
+# ---------- cache ----------
+
+def load_cache():
+    try:
+        return json.loads(CACHE_FILE.read_text())
+    except Exception:
+        return {}
+
+
+def save_cache(cache):
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    CACHE_FILE.write_text(json.dumps(cache))
+    os.chmod(CACHE_FILE, 0o600)
+
+
+def run_provider(fn, cache, now):
+    try:
+        result = fn(cache)
+        if result["status"] == "ok":
+            cache[fn.__name__] = {"data": result, "ts": now}
+        return result
+    except Exception as e:
+        entry = cache.get(fn.__name__)
+        if entry:
+            r = dict(entry["data"])
+            r["status"] = "stale"
+            r["detail"] = f"stale {fmt_countdown(now - entry['ts'])}"
+            return r
+        name = fn.__name__.replace("fetch_", "").title()
+        return {"name": name, "windows": [], "status": "error", "detail": str(e)[:120]}
+
+# ---------- rendering ----------
+
+def render(providers, now):
+    lines = []
+    wp = worst_pct(providers)
+    if wp is None:
+        lines.append("⚡ — | color=gray")
+    else:
+        lines.append(f"⚡ {round(wp)}% | color={color_for(wp)}")
+    lines.append("---")
+    for p in providers:
+        if p["status"] in ("ok", "stale"):
+            suffix = f"  ({p['detail']})" if p["status"] == "stale" else ""
+            lines.append(f"{p['name']}{suffix} | size=13")
+            for w in p["windows"]:
+                left = f"resets in {fmt_countdown(w['resets_at'] - now)}" if w.get("resets_at") else ""
+                pct = w["used_pct"]
+                lines.append(
+                    f"-- {w['label']:<5} {bar(pct)} {round(pct)}%  {left} | "
+                    f"font=Menlo color={color_for(pct)}")
+            if p.get("detail") and p["status"] == "ok":
+                lines.append(f"-- {p['detail']} | color=gray size=11")
+        else:
+            lines.append(f"{p['name']} — {p['detail']} | color=gray size=12")
+    lines.append("---")
+    lines.append("Refresh now | refresh=true")
+    lines.append("Open dashboards")
+    for name, url in DASHBOARDS:
+        lines.append(f"-- {name} | href={url}")
+    return "\n".join(lines)
+
+# ---------- providers (added in later tasks) ----------
+
+PROVIDERS = []
+
+
+def main():
+    now = time.time()
+    cache = load_cache()
+    providers = [run_provider(fn, cache, now) for fn in PROVIDERS]
+    providers.append({"name": "Cursor", "windows": [], "status": "not_connected",
+                      "detail": "no CLI found"})
+    save_cache(cache)
+    if "--json" in sys.argv:
+        print(json.dumps(providers, indent=2))
+    else:
+        print(render(providers, now))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:  # SwiftBar must always get valid output
+        print("⚡ err | color=red")
+        print("---")
+        print(str(e)[:200])

@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Assert-based tests for llm_usage pure logic. Run: python3 test_llm_usage.py"""
+import importlib.util, json, time
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location("llm_usage", Path(__file__).parent / "llm_usage.5m.py")
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+
+
+def test_fmt_countdown():
+    assert m.fmt_countdown(12 * 60) == "12m"
+    assert m.fmt_countdown(3 * 3600 + 12 * 60) == "3h 12m"
+    assert m.fmt_countdown(2 * 86400 + 4 * 3600) == "2d 4h"
+    assert m.fmt_countdown(-5) == "now"
+
+
+def test_color_for():
+    assert m.color_for(59.9) == "green"
+    assert m.color_for(60) == "orange"
+    assert m.color_for(85) == "orange"
+    assert m.color_for(85.1) == "red"
+
+
+def test_bar():
+    assert m.bar(0) == "░" * 8
+    assert m.bar(100) == "▓" * 8
+    assert m.bar(50) == "▓" * 4 + "░" * 4
+
+
+def test_worst_pct():
+    provs = [
+        {"name": "A", "status": "ok", "windows": [{"label": "5h", "used_pct": 40, "resets_at": None}]},
+        {"name": "B", "status": "stale", "windows": [{"label": "wk", "used_pct": 78, "resets_at": None}]},
+        {"name": "C", "status": "error", "windows": [{"label": "wk", "used_pct": 99, "resets_at": None}]},
+    ]
+    assert m.worst_pct(provs) == 78
+    assert m.worst_pct([provs[2]]) is None
+
+
+def test_render_smoke():
+    now = time.time()
+    provs = [
+        {"name": "Codex", "status": "ok", "detail": "",
+         "windows": [{"label": "week", "used_pct": 11.0, "resets_at": now + 3600}]},
+        {"name": "Cursor", "status": "not_connected", "detail": "no CLI found", "windows": []},
+    ]
+    out = m.render(provs, now)
+    assert out.splitlines()[0].startswith("⚡ 11%")
+    assert "---" in out
+    assert "Codex" in out and "Cursor" in out
+    assert "no CLI found" in out
+    assert "Refresh now" in out
+
+
+def test_run_provider_stale_fallback():
+    now = time.time()
+    good = {"name": "X", "status": "ok", "detail": "",
+            "windows": [{"label": "5h", "used_pct": 5, "resets_at": None}]}
+
+    def fetch_x(cache):
+        raise RuntimeError("boom")
+
+    cache = {"fetch_x": {"data": good, "ts": now - 600}}
+    r = m.run_provider(fetch_x, cache, now)
+    assert r["status"] == "stale" and r["windows"][0]["used_pct"] == 5
+    assert "10m" in r["detail"]
+    r2 = m.run_provider(fetch_x, {}, now)
+    assert r2["status"] == "error" and "boom" in r2["detail"]
+
+
+if __name__ == "__main__":
+    for name, fn in sorted(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            fn()
+            print("ok", name)
+    print("all tests passed")
