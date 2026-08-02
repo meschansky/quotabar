@@ -472,6 +472,34 @@ def test_render_with_forecasts():
     assert "empty in" not in plain and hint not in plain
 
 
+def test_pick_switch_hint_skips_providers_with_any_hot_window():
+    hot = {"label": "5h", "used_pct": 96.0, "state": "UNSAFE"}
+    codex_hot = {"label": "5h", "used_pct": 90.0, "state": "TIGHT"}
+    codex_cool = {"label": "week", "used_pct": 3.0, "state": "SAFE"}
+    grok_cool = {"label": "week", "used_pct": 33.0, "state": "SAFE"}
+    # Codex has a hot window -> not a safe place to send anyone
+    assert m.pick_switch_hint({"Claude": [hot],
+                               "Codex": [codex_hot, codex_cool]}) is None
+    # ...but Grok, entirely cool, is fine
+    hint = m.pick_switch_hint({"Claude": [hot],
+                               "Codex": [codex_hot, codex_cool],
+                               "Grok": [grok_cool]})
+    assert hint == "Claude 5h nearly out — Grok week at 33%"
+
+
+def test_forecast_never_reports_negative_lead_time():
+    now = 1785000000.0
+    reset = now + 3 * 3600
+    w = {"label": "5h", "used_pct": 50.0, "resets_at": reset}
+    # empties AFTER the reset, but hysteresis keeps the sticky UNSAFE state
+    slow = _samples([(now - 3600, 34.0), (now, 50.0)], resets_at=reset)
+    f = m.forecast(w, slow, now, "UNSAFE")
+    assert f["state"] == "UNSAFE"
+    assert f["lead_time"] is None
+    assert "before reset" not in m.coach_line(f)
+    assert "empty in ~" in m.coach_line(f)
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):

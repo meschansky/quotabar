@@ -189,6 +189,27 @@ def test_coach_parts():
         assert len(m.coach_parts(f)[0]) <= 42, m.coach_parts(f)[0]
 
 
+def test_status_pill_ranks_by_state_then_pct():
+    windows = [{"label": "5h", "used_pct": 80.0, "resets_at": 1785000000.0},
+               {"label": "week", "used_pct": 60.0, "resets_at": 1785600000.0}]
+    fs = [{"label": "5h", "used_pct": 80.0, "state": "SAFE", "rate": 1.0,
+           "empty_in": None, "lead_time": None, "spare_pct": 5.0, "safe_rate": 9.0},
+          {"label": "week", "used_pct": 60.0, "state": "UNSAFE", "rate": 40.0,
+           "empty_in": 3600, "lead_time": 1800, "spare_pct": None, "safe_rate": 2.0}]
+    text, _, _ = m.status_pill(windows, fs)
+    assert text.startswith("week") and "won't last" in text
+
+
+def test_status_pill_without_reset_time():
+    windows = [{"label": "quota", "used_pct": 55.0, "resets_at": None}]
+    fs = [{"label": "quota", "used_pct": 55.0, "state": "TIGHT", "rate": 3.0,
+           "empty_in": 5 * 3600, "lead_time": None, "spare_pct": None,
+           "safe_rate": None}]
+    text, _, _ = m.status_pill(windows, fs)
+    assert "reset" not in text
+    assert "burning steadily" in text
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):

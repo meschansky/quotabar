@@ -152,6 +152,7 @@ BG, RAIL_BG, CARD, LINE = "#14161c", "#181b23", "#1b1e26", "#262a33"
 FG, SUB, ACCENT, TRACK = "#eceef2", "#8b8f99", "#35c4a8", "#262931"
 OK, WATCH, OVER = "#4cd964", "#ffb340", "#e8483f"
 THRESHOLD = 85.0
+STATE_RANK = {"UNSAFE": 3, "TIGHT": 2}
 SEGMENTS = 16
 # Cool -> warm ramp, one entry per segment: position alone tells you the zone.
 RAMP = ["#3b82f6", "#3b82f6", "#38a8e8", "#38a8e8", "#35c4a8", "#35c4a8",
@@ -191,14 +192,17 @@ def status_pill(windows, forecasts=None):
     """(text, fg, bg) summarising the tightest window. Forecast wins when known."""
     if not windows:
         return "no usage data yet", SUB, "#20232b"
-    w = max(windows, key=lambda w: w["used_pct"])
+    fmap = {x.get("label"): x for x in (forecasts or [])}
+    w = max(windows, key=lambda w: (STATE_RANK.get(
+        (fmap.get(w["label"]) or {}).get("state"), 0), w["used_pct"]))
     pct = w["used_pct"]
-    f = next((x for x in (forecasts or []) if x.get("label") == w["label"]), None)
+    f = fmap.get(w["label"])
     state = f.get("state") if f else None
     if state == "UNSAFE":
         return f"{w['label']} won't last to reset — ease off", "#ff6b60", "#2c1d1f"
     if state == "TIGHT":
-        return f"{w['label']} at {round(pct)}% — tight to reset", WATCH, "#2a2318"
+        word = "tight to reset" if w.get("resets_at") else "burning steadily"
+        return f"{w['label']} at {round(pct)}% — {word}", WATCH, "#2a2318"
     if state == "SAFE":
         return f"{w['label']} at {round(pct)}% — on pace", OK, "#18261c"
     if pct >= THRESHOLD:

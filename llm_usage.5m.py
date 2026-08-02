@@ -247,7 +247,8 @@ def forecast(window, samples, now, prev_state=None):
     if f["state"] == "SAFE":
         f["spare_pct"] = max(0.0, 100.0 - pct - rate * max(reset_in, 0) / 3600)
     elif f["state"] == "UNSAFE" and f["empty_in"] is not None:
-        f["lead_time"] = reset_in - f["empty_in"]
+        lead = reset_in - f["empty_in"]
+        f["lead_time"] = lead if lead > 0 else None
     return f
 
 
@@ -314,7 +315,11 @@ def pick_switch_hint(forecasts_by_provider):
                     hot = (name, f)
     if hot is None:
         return None
-    alts = [(name, f) for name, fs in forecasts_by_provider.items() if name != hot[0]
+    hot_names = {name for name, fs in forecasts_by_provider.items()
+                 if any(f["state"] == "UNSAFE" or f["used_pct"] >= SWITCH_HOT_PCT
+                        for f in fs)}
+    alts = [(name, f) for name, fs in forecasts_by_provider.items()
+            if name not in hot_names
             for f in fs
             if f["used_pct"] < SWITCH_COOL_PCT and not f["label"].startswith("~")]
     if not alts:
