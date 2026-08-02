@@ -20,6 +20,7 @@ HISTORY_FILE = CACHE_DIR / "history.jsonl"
 HISTORY_KEEP_DAYS = 14
 LOOKBACK_BY_LABEL = {"5h": 90 * 60, "week": 24 * 3600, "opus": 24 * 3600}
 DEFAULT_LOOKBACK = 6 * 3600
+MIN_SPAN_SECONDS = 15 * 60  # a slope measured over less than this is noise
 TIGHT_MARGIN_SECONDS = 30 * 60
 RESET_ADVANCE_SECONDS = 60  # resets_at jitters sub-second between fetches
 RESET_MATCH_SECONDS = 300   # same period if reset times are within 5 minutes
@@ -204,9 +205,10 @@ def burn_rate(samples, now, label):
     if len(recent) < 2:
         recent = segment[-2:]
     lo, hi = recent[0], recent[-1]
-    dt_hours = (hi["ts"] - lo["ts"]) / 3600
-    if dt_hours <= 0:  # ponytail: wall-clock, not monotonic; skew reads as unknown
-        return None
+    span = hi["ts"] - lo["ts"]
+    if span < MIN_SPAN_SECONDS:  # too short to be a slope; also covers clock skew
+        return None              # ponytail: wall-clock, not monotonic
+    dt_hours = span / 3600
     return max((hi["used_pct"] - lo["used_pct"]) / dt_hours, 0.0)
 
 

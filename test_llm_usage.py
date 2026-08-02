@@ -500,6 +500,31 @@ def test_forecast_never_reports_negative_lead_time():
     assert "empty in ~" in m.coach_line(f)
 
 
+def test_burn_rate_needs_a_minimum_span():
+    now = 1785000000.0
+    # 3% over 2.6 minutes: real numbers, meaningless slope
+    tiny = _samples([(now - 156.0, 0.0), (now, 3.0)])
+    assert m.burn_rate(tiny, now, "5h") is None
+    # 15 minutes is enough
+    ok = _samples([(now - 900.0, 0.0), (now, 3.0)])
+    r = m.burn_rate(ok, now, "5h")
+    assert r is not None and abs(r - 12.0) < 0.01
+
+
+def test_forecast_gathers_until_span_is_meaningful():
+    now = 1785000000.0
+    reset = now + 4.9 * 3600
+    w = {"label": "5h", "used_pct": 3.0, "resets_at": reset}
+    fresh = _samples([(now - 156.0, 0.0), (now, 3.0)], resets_at=reset)
+    f = m.forecast(w, fresh, now)
+    assert f["state"] == "GATHERING", f
+    assert f["rate"] is None
+    assert m.coach_line(f) == "gathering data…"
+    # and a freshly-reset window must never fire a notification
+    cache = {}
+    assert m.update_coach_state(cache, "Claude", f) == (False, False)
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):
