@@ -11,7 +11,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 CACHE_DIR = Path.home() / ".cache" / "llm-usage"
@@ -330,9 +330,9 @@ def fetch_gemini(cache):
             logs.append(json.loads(f.read_text()))
         except Exception:
             continue
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    today = datetime.now().astimezone().strftime("%Y-%m-%d")
     n = count_gemini_today(logs, today)
-    midnight = datetime.now(timezone.utc).replace(hour=23, minute=59, second=59)
+    midnight = (datetime.now().astimezone() + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
     return {"name": "Gemini", "status": "ok",
             "detail": f"~{n}/{GEMINI_DAILY_CAP} reqs today (approx)",
             "windows": [{"label": "~day", "used_pct": min(100.0, n / GEMINI_DAILY_CAP * 100),
