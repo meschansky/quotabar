@@ -1,0 +1,65 @@
+name: LLMUsage
+options:
+  bundleIdPrefix: com.biswajitbastia
+  deploymentTarget:
+    macOS: "13.0"
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.9.2
+settings:
+  base:
+    SWIFT_VERSION: 6.0
+    SWIFT_STRICT_CONCURRENCY: complete
+    MACOSX_DEPLOYMENT_TARGET: 13.0
+targets:
+  LLMUsage:
+    type: application
+    platform: macOS
+    sources: [LLMUsage]
+    configFiles:
+      Debug: Config/Debug.xcconfig
+      Release: Config/Release.xcconfig
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.biswajitbastia.LLMUsage
+        PRODUCT_NAME: LLM Usage
+        # The product is "LLM Usage.app"; the Swift module stays LLMUsage so
+        # `@testable import LLMUsage` resolves.
+        PRODUCT_MODULE_NAME: LLMUsage
+        GENERATE_INFOPLIST_FILE: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: Config/LLMUsage.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        INFOPLIST_KEY_LSUIElement: YES
+        INFOPLIST_KEY_CFBundleDisplayName: LLM Usage
+    dependencies:
+      - package: Sparkle
+        product: Sparkle
+      - sdk: libsqlite3.tbd
+    scheme:
+      testTargets:
+        - LLMUsageTests
+        - LLMUsageUITests
+  LLMUsageTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [LLMUsageTests]
+    settings:
+      base:
+        # PRODUCT_NAME is "LLM Usage", but XcodeGen derives TEST_HOST from the
+        # target name (LLMUsage), so both paths must be stated explicitly.
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/LLM Usage.app/Contents/MacOS/LLM Usage"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: LLMUsage
+  LLMUsageUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [LLMUsageUITests]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: LLMUsage
