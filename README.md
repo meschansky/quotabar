@@ -42,6 +42,36 @@ bottom keeps the other CLIs' worst window in view.
 The panel needs a Python with tkinter; the widget picks python.org
 3.14/3.13 if installed, else Apple's `/usr/bin/python3`.
 
+## Usage coach
+
+Every tick appends each window's reading to `~/.cache/llm-usage/history.jsonl`
+(14-day retention). From that history the widget derives a burn rate and
+answers the question a raw percentage can't:
+
+```
+5h   ▓▓▓▓▓▓▓▓ 95%  resets in 45m
+lasts to reset with 0% spare  ·  6.5%/h now · safe ≤6.5%/h
+```
+
+- **SAFE** — pace holds to reset; shows the percentage you'd have spare.
+- **TIGHT** — marginal either way.
+- **UNSAFE** — forecast to run dry before reset; shows how long before
+  (`empty in ~40m — 39m before reset`). The menu bar title turns red with `!`.
+
+A macOS notification fires when a window turns UNSAFE or crosses 90%, at most
+once per reset period — it re-arms automatically after each reset, or after
+usage recovers below 85%. Notifications are best-effort: if SwiftBar lacks
+Notification permission, or Focus is on, only the menu bar shows the warning.
+
+When one provider is nearly out and another has real headroom, both the
+dropdown and the notification carry a switch hint —
+`Claude 5h nearly out — Codex week at 3%`. Gemini is never suggested as the
+alternative, since its numbers are approximations rather than a real quota.
+
+Rates need two readings, so everything reads "gathering data…" for the first
+~10 minutes after install.
+
 ## Dev
 - `./llm_usage.5m.py` — prints menu text; `--json` for raw data.
-- `python3 test_llm_usage.py` — offline unit tests.
+- `python3 test_llm_usage.py` — offline unit tests (widget + coach).
+- `python3 test_llm_panel.py` — offline unit tests (panel).
