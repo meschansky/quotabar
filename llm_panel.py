@@ -242,6 +242,36 @@ def advisor_strip_text(cache, provider_name):
     return a.get("recommend") or "", detail
 
 
+VERDICT_COLOURS = {"cancel": "#ff6b60", "downgrade": WATCH, "keep": OK,
+                   "upgrade": "#8ec5ff", "unknown": SUB}
+
+
+def subscription_summary(row):
+    """(VERDICT, colour, one-line detail) for one subscription report row."""
+    v = row.get("verdict", "unknown")
+    colour = VERDICT_COLOURS.get(v, SUB)
+    cost = row.get("monthly_cost")
+    cur = row.get("currency") or ""
+    price = f"{cost} {cur}".strip() if cost is not None else None
+    if v == "unknown":
+        return "UNKNOWN", colour, (
+            f"{row.get('periods', 0)} full period(s) recorded — needs more data")
+    peak, avg = row.get("peak"), row.get("avg")
+    base = (f"peak {round(peak)}% · avg {round(avg)}% over "
+            f"{row['periods']} periods") if peak is not None else "no periods yet"
+    if v == "cancel":
+        extra = f" — cancelling saves {price}/mo" if price else " — barely used"
+        return "CANCEL", colour, base + extra
+    if v == "downgrade":
+        extra = f" — currently {price}/mo, a cheaper tier likely fits" if price \
+            else " — a cheaper tier likely fits"
+        return "DOWNGRADE", colour, base + extra
+    if v == "upgrade":
+        return "UPGRADE", colour, base + " — you hit the ceiling"
+    extra = f" — {price}/mo looks right" if price else " — well matched"
+    return "KEEP", colour, base + extra
+
+
 def coach_parts(f):
     """(headline, pace) — split so each fits a narrow gauge card."""
     if f.get("state") == "GATHERING":
@@ -389,6 +419,13 @@ def main(smoke=False):
                              fill=dot_color(worst_pct(windows_for(state["cache"], p["cache_key"]))))
             rail.tag_bind(tag, "<Button-1>", lambda e, i=i: select(i))
             y += 54
+        ridx = len(PROVIDERS)
+        sel = state["idx"] == ridx
+        _round_rect(rail, 20, y, 64, y + 44, 13,
+                    fill="#35c4a8" if sel else "#22262f", outline="", tags="tilereport")
+        rail.create_text(42, y + 22, text="$", font=(F, 17, "bold"),
+                         fill="#ffffff" if sel else SUB, tags="tilereport")
+        rail.tag_bind("tilereport", "<Button-1>", lambda e: select(ridx))
 
     def draw_gauge(c, pct):
         c.delete("all")
@@ -485,10 +522,43 @@ def main(smoke=False):
         return strip
 
     # ----- main pane -----
+    def render_report():
+        cache = state["cache"]
+        head = tk.Frame(body, bg=BG)
+        head.pack(fill="x")
+        tk.Label(head, text="Subscriptions", font=TITLE, bg=BG, fg=FG).pack(side="left")
+        chip(head, "⟳ Refreshing…" if state["busy"] else "⟳ Refresh",
+             refresh).pack(side="right")
+        rows = advisor_block(cache).get("subscriptions") or []
+        if not rows:
+            tk.Label(body, text="No completed billing periods recorded yet — "
+                                "this fills in as each window resets.",
+                     font=BODY, bg=BG, fg=SUB, anchor="w").pack(fill="x", pady=(18, 0))
+            return
+        for row in rows:
+            label, colour, detail = subscription_summary(row)
+            card_f = tk.Frame(body, bg=CARD, highlightbackground=LINE,
+                              highlightthickness=1)
+            card_f.pack(fill="x", pady=(14, 0))
+            top = tk.Frame(card_f, bg=CARD)
+            top.pack(fill="x", padx=16, pady=(12, 0))
+            tk.Label(top, text=row["provider"], font=BODY_B, bg=CARD,
+                     fg=FG).pack(side="left")
+            tk.Label(top, text=label, font=SMALL_B, bg=CARD, fg=colour).pack(side="right")
+            tk.Label(card_f, text=detail, font=SMALL, bg=CARD, fg=SUB, anchor="w",
+                     wraplength=620, justify="left").pack(fill="x", padx=16, pady=(2, 12))
+        plans = HOME / ".config" / "llm-usage" / "plans.json"
+        if not plans.exists():
+            tk.Label(body, text=f"Add plan prices in {plans} to see savings.",
+                     font=SMALL, bg=BG, fg=SUB, anchor="w").pack(fill="x", pady=(16, 0))
+
     def render():
         for child in body.winfo_children():
             child.destroy()
         scrollers.clear()
+        if state["idx"] >= len(PROVIDERS):
+            render_report()
+            return
         p = PROVIDERS[state["idx"]]
         cache = state["cache"]
         windows = windows_for(cache, p["cache_key"])

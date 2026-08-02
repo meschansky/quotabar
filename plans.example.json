@@ -1,0 +1,6 @@
+{
+  "Claude": {"plan": "Max 5x", "monthly_cost": 100, "currency": "USD"},
+  "Codex": {"plan": "ChatGPT Plus", "monthly_cost": 20, "currency": "USD"},
+  "Grok": {"plan": "SuperGrok", "monthly_cost": 30, "currency": "USD"},
+  "Gemini": {"plan": "Google AI Pro", "monthly_cost": 20, "currency": "USD"}
+}

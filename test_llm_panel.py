@@ -235,6 +235,26 @@ def test_advisor_block_and_strip():
     assert m.advisor_strip_text({}, "Claude") == ("", "")
 
 
+def test_subscription_summary():
+    label, colour, detail = m.subscription_summary(
+        {"provider": "Grok", "label": "week", "periods": 4, "peak": 6.0, "avg": 4.0,
+         "verdict": "cancel", "plan": "SuperGrok", "monthly_cost": 30,
+         "currency": "USD", "saving": 30})
+    assert label == "CANCEL"
+    assert "30" in detail and "USD" in detail
+    assert colour
+    label2, _, detail2 = m.subscription_summary(
+        {"provider": "Claude", "label": "week", "periods": 1, "peak": 50.0, "avg": 50.0,
+         "verdict": "unknown", "plan": None, "monthly_cost": None,
+         "currency": None, "saving": None})
+    assert label2 == "UNKNOWN" and "more data" in detail2.lower()
+    label3, _, detail3 = m.subscription_summary(
+        {"provider": "Codex", "label": "week", "periods": 3, "peak": 30.0, "avg": 20.0,
+         "verdict": "downgrade", "plan": "Pro", "monthly_cost": 200,
+         "currency": "USD", "saving": None})
+    assert label3 == "DOWNGRADE" and "200" in detail3
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):

@@ -76,6 +76,33 @@ alternative, since its numbers are approximations rather than a real quota.
 Rates need two readings, so everything reads "gathering data…" for the first
 ~10 minutes after install.
 
+## Capacity advisor
+
+The advisor learns, from your own logged history, how fast you burn quota
+while actually working and how long your sessions usually run. From that it
+answers two questions the raw percentages can't:
+
+- **Which provider now** — `Use Codex now (≈9h) · fallback Grok (≈6h)`,
+  ranked by hours of *your* typical work each still has.
+- **Can I finish this** — `Ready for: quick fix ✓ · feature ✓ · long run ✗`.
+  A task fits if the quota covers it, or if the window refills before you'd
+  run out. Task sizes are your own p25/p50/p90 session lengths.
+
+Both appear in the dropdown and on each provider in the panel. Until there is
+enough history (8 rising samples, 5 sessions) they are simply omitted.
+
+### Subscription report
+
+The `$` tile in the panel rail shows one row per provider: peak and average
+utilization across completed billing periods, and a verdict — **cancel**
+(peak under 10%), **downgrade** (under 40%), **upgrade** (hit 95%+), or
+**keep**. Period peaks are kept indefinitely, so the verdict sharpens over
+months even though raw samples expire after 14 days.
+
+To see money instead of just percentages, copy `plans.example.json` to
+`~/.config/llm-usage/plans.json` and put in what you actually pay. Nothing is
+guessed and no prices are fetched; without the file you get utilization only.
+
 ## Dev
 - `./llm_usage.5m.py` — prints menu text; `--json` for raw data.
 - `python3 test_llm_usage.py` — offline unit tests (widget + coach).
