@@ -137,6 +137,58 @@ def test_ui_smoke():
     m.main(smoke=True)
 
 
+def test_forecasts_for():
+    cache = {"forecast": {"Claude": [{"label": "5h", "state": "UNSAFE", "used_pct": 93.0}]}}
+    assert m.forecasts_for(cache, "Claude")[0]["label"] == "5h"
+    assert m.forecasts_for(cache, "Codex") == []
+    assert m.forecasts_for({}, "Claude") == []
+
+
+def test_status_pill_prefers_forecast():
+    windows = [{"label": "5h", "used_pct": 62.0, "resets_at": None}]
+    # no forecasts -> existing threshold wording (62% is "watch")
+    text, _, _ = m.status_pill(windows)
+    assert text == "5h at 62% — watch"
+    # UNSAFE forecast overrides the threshold verdict
+    fs = [{"label": "5h", "used_pct": 62.0, "state": "UNSAFE", "rate": 40.0,
+           "empty_in": 3600, "lead_time": 1800, "spare_pct": None, "safe_rate": 10.0}]
+    text2, _, _ = m.status_pill(windows, fs)
+    assert "won't last" in text2 and "5h" in text2
+    # SAFE forecast at a high pct still reads as on-pace
+    hot = [{"label": "5h", "used_pct": 93.0, "resets_at": None}]
+    fs_safe = [{"label": "5h", "used_pct": 93.0, "state": "SAFE", "rate": 1.0,
+                "empty_in": None, "lead_time": None, "spare_pct": 3.0, "safe_rate": 7.0}]
+    text3, _, _ = m.status_pill(hot, fs_safe)
+    assert "on pace" in text3
+    # GATHERING falls back to threshold wording
+    fs_gath = [{"label": "5h", "used_pct": 62.0, "state": "GATHERING", "rate": None,
+                "empty_in": None, "lead_time": None, "spare_pct": None, "safe_rate": None}]
+    assert m.status_pill(windows, fs_gath)[0] == "5h at 62% — watch"
+    assert m.status_pill([])[0] == "no usage data yet"
+
+
+def test_coach_parts():
+    safe = {"state": "SAFE", "rate": 5.0, "spare_pct": 30.0, "empty_in": None,
+            "lead_time": None, "safe_rate": 12.5}
+    head, pace = m.coach_parts(safe)
+    assert head == "lasts to reset with 30% spare"
+    assert pace == "5.0%/h now · safe ≤12.5%/h"
+    unsafe = {"state": "UNSAFE", "rate": 30.0, "spare_pct": None,
+              "empty_in": 90 * 60, "lead_time": 40 * 60, "safe_rate": 8.0}
+    head_u, pace_u = m.coach_parts(unsafe)
+    assert head_u == "empty in ~1h 30m — 40m before reset"
+    assert pace_u == "30.0%/h now · safe ≤8.0%/h"
+    assert m.coach_parts({"state": "GATHERING", "rate": None, "spare_pct": None,
+                          "empty_in": None, "lead_time": None,
+                          "safe_rate": None}) == ("gathering data…", "")
+    idle = {"state": "SAFE", "rate": 0.0, "spare_pct": 60.0, "empty_in": None,
+            "lead_time": None, "safe_rate": 9.0}
+    assert m.coach_parts(idle)[1].startswith("no meaningful burn")
+    # every headline must stay short enough for a gauge card
+    for f in (safe, unsafe, idle):
+        assert len(m.coach_parts(f)[0]) <= 42, m.coach_parts(f)[0]
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):

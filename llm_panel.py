@@ -187,12 +187,20 @@ def dot_color(pct):
     return OK if pct < 60 else (WATCH if pct < THRESHOLD else OVER)
 
 
-def status_pill(windows):
-    """(text, fg, bg) summarising the tightest window. 85% is the danger line."""
+def status_pill(windows, forecasts=None):
+    """(text, fg, bg) summarising the tightest window. Forecast wins when known."""
     if not windows:
         return "no usage data yet", SUB, "#20232b"
     w = max(windows, key=lambda w: w["used_pct"])
     pct = w["used_pct"]
+    f = next((x for x in (forecasts or []) if x.get("label") == w["label"]), None)
+    state = f.get("state") if f else None
+    if state == "UNSAFE":
+        return f"{w['label']} won't last to reset — ease off", "#ff6b60", "#2c1d1f"
+    if state == "TIGHT":
+        return f"{w['label']} at {round(pct)}% — tight to reset", WATCH, "#2a2318"
+    if state == "SAFE":
+        return f"{w['label']} at {round(pct)}% — on pace", OK, "#18261c"
     if pct >= THRESHOLD:
         word, fg, bg = "critical", "#ff6b60", "#2c1d1f"
     elif pct >= 60:
@@ -200,6 +208,32 @@ def status_pill(windows):
     else:
         word, fg, bg = "healthy", OK, "#18261c"
     return f"{w['label']} at {round(pct)}% — {word}", fg, bg
+
+
+def forecasts_for(cache, provider_name):
+    """Forecasts the widget computed for one provider (read-only)."""
+    fs = cache.get("forecast", {}).get(provider_name)
+    return fs if isinstance(fs, list) else []
+
+
+def coach_parts(f):
+    """(headline, pace) — split so each fits a narrow gauge card."""
+    if f.get("state") == "GATHERING":
+        return "gathering data…", ""
+    rate = f.get("rate") or 0.0
+    pace = "no meaningful burn" if rate < 0.05 else f"{rate:.1f}%/h now"
+    if f.get("safe_rate") is not None:
+        pace += f" · safe ≤{f['safe_rate']:.1f}%/h"
+    if f.get("state") == "SAFE" and f.get("spare_pct") is not None:
+        head = f"lasts to reset with {round(f['spare_pct'])}% spare"
+    elif f.get("state") == "UNSAFE" and f.get("lead_time"):
+        head = (f"empty in ~{fmt_countdown(f['empty_in'])} — "
+                f"{fmt_countdown(f['lead_time'])} before reset")
+    elif f.get("empty_in") is not None:
+        head = f"empty in ~{fmt_countdown(f['empty_in'])}"
+    else:
+        head = "on pace"
+    return head, pace
 
 
 def other_providers(cache, cache_key):
@@ -336,7 +370,7 @@ def main(smoke=False):
         c.create_line(mx, top - 5, mx, top + h + 5, fill="#b8342d", width=2)
         c.create_text(mx, top - 9, text="85%", fill="#c94b42", font=(F, 9, "bold"))
 
-    def gauge_card(parent, w):
+    def gauge_card(parent, w, wf=None):
         f = tk.Frame(parent, bg=CARD, highlightbackground=LINE, highlightthickness=1)
         top = tk.Frame(f, bg=CARD)
         top.pack(fill="x", padx=18, pady=(13, 0))
@@ -354,8 +388,21 @@ def main(smoke=False):
         tk.Label(big, text="%", font=(F, 20, "bold"), bg=CARD,
                  fg=SUB).pack(side="left", anchor="s", pady=(0, 9))
         g = tk.Canvas(f, height=34, bg=CARD, highlightthickness=0)
-        g.pack(fill="x", padx=18, pady=(0, 14))
+        g.pack(fill="x", padx=18, pady=(0, 4))
         g.bind("<Configure>", lambda e, c=g, v=w["used_pct"]: draw_gauge(c, v))
+        if wf:
+            head, pace = coach_parts(wf)
+            tk.Label(f, text=head, font=SMALL_B, bg=CARD,
+                     fg="#ff6b60" if wf.get("state") == "UNSAFE" else FG,
+                     anchor="w", wraplength=300, justify="left").pack(
+                         fill="x", padx=18)
+            if pace:
+                tk.Label(f, text=pace, font=SMALL, bg=CARD, fg=SUB, anchor="w",
+                         wraplength=300, justify="left").pack(
+                             fill="x", padx=18, pady=(1, 0))
+            tk.Frame(f, bg=CARD, height=12).pack(fill="x")
+        else:
+            tk.Frame(f, bg=CARD, height=10).pack(fill="x")
         return f
 
     def bullet_row(parent, i, name, desc, path):
@@ -410,7 +457,8 @@ def main(smoke=False):
         head = tk.Frame(body, bg=BG)
         head.pack(fill="x")
         tk.Label(head, text=p["name"], font=TITLE, bg=BG, fg=FG).pack(side="left")
-        text, fg, pill_bg = status_pill(windows)
+        fcs = forecasts_for(cache, p["name"])
+        text, fg, pill_bg = status_pill(windows, fcs)
         tk.Label(head, text=text, font=SMALL_B, bg=pill_bg, fg=fg,
                  padx=10, pady=4).pack(side="left", padx=12)
         chip(head, "Dashboard ↗", lambda: open_url(p["dashboard"]),
@@ -423,7 +471,8 @@ def main(smoke=False):
         gauges.columnconfigure((0, 1), weight=1, uniform="g")
         if windows:
             for n, w in enumerate(windows):
-                gauge_card(gauges, w).grid(
+                wf = next((x for x in fcs if x.get("label") == w["label"]), None)
+                gauge_card(gauges, w, wf).grid(
                     row=n // 2, column=n % 2, sticky="ew",
                     padx=(0, 7) if n % 2 == 0 else (7, 0),
                     pady=(14, 0) if n > 1 else (0, 0))
@@ -487,6 +536,13 @@ def main(smoke=False):
                 tk.Label(pinner, text="none found", font=BODY, bg=CARD, fg=SUB,
                          anchor="w").pack(fill="x", padx=8, pady=4)
 
+        hint = cache.get("switch_hint")
+        if hint:
+            hb = tk.Frame(body, bg="#1d2734", highlightbackground=LINE,
+                          highlightthickness=1)
+            hb.pack(fill="x", pady=(14, 0))
+            tk.Label(hb, text=hint, font=SMALL_B, bg="#1d2734", fg="#8ec5ff",
+                     anchor="w").pack(fill="x", padx=14, pady=7)
         others_strip(body, p, cache).pack(fill="x", pady=(14, 0))
 
     def select(i):
