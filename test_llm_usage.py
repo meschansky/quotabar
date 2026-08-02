@@ -202,6 +202,120 @@ def test_maybe_prune_history():
             m.HISTORY_FILE = orig
 
 
+def _samples(pairs, provider="Claude", label="5h", resets_at=None):
+    """pairs = [(ts, used_pct)] or [(ts, used_pct, resets_at)]"""
+    out = []
+    for p in pairs:
+        ts, pct = p[0], p[1]
+        ra = p[2] if len(p) > 2 else resets_at
+        out.append({"ts": ts, "provider": provider, "label": label,
+                    "used_pct": pct, "resets_at": ra})
+    return out
+
+
+def test_samples_since_reset_pct_drop():
+    now = 1785000000.0
+    s = _samples([(now - 3600, 80.0), (now - 1800, 90.0),
+                  (now - 900, 4.0), (now, 9.0)])
+    seg = m.samples_since_reset(s, now)
+    assert [r["used_pct"] for r in seg] == [4.0, 9.0]
+
+
+def test_samples_since_reset_rollover_without_drop():
+    now = 1785000000.0
+    old_reset, new_reset = now - 60, now + 18000
+    s = _samples([(now - 3600, 20.0, old_reset), (now - 1800, 21.0, old_reset),
+                  (now - 900, 22.0, new_reset), (now, 23.0, new_reset)])
+    seg = m.samples_since_reset(s, now)
+    assert [r["used_pct"] for r in seg] == [22.0, 23.0]
+
+
+def test_samples_since_reset_ignores_small_wobble():
+    now = 1785000000.0
+    s = _samples([(now - 3600, 20.0), (now - 1800, 18.0), (now, 21.0)])
+    assert len(m.samples_since_reset(s, now)) == 3
+
+
+def test_burn_rate():
+    now = 1785000000.0
+    s = _samples([(now - 7200, 10.0), (now - 3600, 20.0), (now, 30.0)])
+    assert abs(m.burn_rate(s, now, "5h") - 10.0) < 0.01
+    assert m.burn_rate(_samples([(now, 5.0)]), now, "5h") is None
+    assert m.burn_rate([], now, "5h") is None
+    flat = _samples([(now - 3600, 42.0), (now, 42.0)])
+    assert m.burn_rate(flat, now, "5h") == 0.0
+    wobble = _samples([(now - 3600, 42.0), (now, 40.0)])
+    assert m.burn_rate(wobble, now, "5h") == 0.0
+    dup = _samples([(now, 10.0), (now, 20.0)])
+    assert m.burn_rate(dup, now, "5h") is None
+
+
+def test_burn_rate_lookback_excludes_old_samples():
+    now = 1785000000.0
+    # 5h lookback is 90 min: the 4h-old sample must be ignored
+    s = _samples([(now - 4 * 3600, 0.0), (now - 3600, 50.0), (now, 55.0)])
+    r5 = m.burn_rate(s, now, "5h")
+    assert abs(r5 - 5.0) < 0.01, r5
+    # week lookback is 24h: all three samples are in range
+    sw = _samples([(now - 4 * 3600, 0.0), (now - 3600, 50.0), (now, 55.0)], label="week")
+    rw = m.burn_rate(sw, now, "week")
+    assert abs(rw - 13.75) < 0.01, rw
+
+
+def test_classify_state_hysteresis():
+    big, small = 2 * 3600, 10 * 60
+    assert m.classify_state(None) == "GATHERING"
+    assert m.classify_state(big) == "SAFE"
+    assert m.classify_state(-big) == "UNSAFE"
+    assert m.classify_state(small) == "TIGHT"
+    # same margin, different previous state -> sticky (no flapping)
+    assert m.classify_state(small, "UNSAFE") == "UNSAFE"
+    assert m.classify_state(-small, "SAFE") == "SAFE"
+    assert m.classify_state(big, "UNSAFE") == "TIGHT"
+    assert m.classify_state(-big, "SAFE") == "TIGHT"
+
+
+def test_forecast_safe_and_unsafe():
+    now = 1785000000.0
+    reset = now + 4 * 3600
+    w = {"label": "5h", "used_pct": 50.0, "resets_at": reset}
+    slow = _samples([(now - 3600, 45.0), (now, 50.0)], resets_at=reset)
+    f = m.forecast(w, slow, now)
+    assert f["state"] == "SAFE"
+    assert abs(f["rate"] - 5.0) < 0.01
+    assert f["spare_pct"] is not None and round(f["spare_pct"]) == 30
+    assert abs(f["safe_rate"] - 12.5) < 0.01
+    fast = _samples([(now - 3600, 20.0), (now, 50.0)], resets_at=reset)
+    f2 = m.forecast(w, fast, now)
+    assert f2["state"] == "UNSAFE"
+    assert f2["empty_in"] is not None and f2["lead_time"] > 0
+
+
+def test_forecast_gathering_and_no_reset():
+    now = 1785000000.0
+    w = {"label": "5h", "used_pct": 10.0, "resets_at": now + 3600}
+    f = m.forecast(w, _samples([(now, 10.0)]), now)
+    assert f["state"] == "GATHERING" and f["rate"] is None
+    wn = {"label": "quota", "used_pct": 10.0, "resets_at": None}
+    busy = _samples([(now - 3600, 1.0), (now, 10.0)], label="quota")
+    fn = m.forecast(wn, busy, now)
+    assert fn["state"] != "UNSAFE" and fn["empty_in"] is not None
+    idle = _samples([(now - 3600, 10.0), (now, 10.0)], label="quota")
+    fi = m.forecast(wn, idle, now)
+    assert fi["state"] == "SAFE" and fi["empty_in"] is None
+
+
+def test_samples_since_reset_ignores_resets_at_jitter():
+    now = 1785000000.0
+    # real Claude data: same period, sub-second jitter in resets_at
+    s = _samples([(now - 1800, 93.0, 1785691799.214648),
+                  (now - 900, 93.0, 1785691799.821485),
+                  (now, 94.0, 1785691799.501234)])
+    assert len(m.samples_since_reset(s, now)) == 3
+    r = m.burn_rate(s, now, "5h")
+    assert r is not None and r > 0
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):

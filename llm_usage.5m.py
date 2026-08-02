@@ -18,6 +18,11 @@ CACHE_DIR = Path.home() / ".cache" / "llm-usage"
 CACHE_FILE = CACHE_DIR / "state.json"
 HISTORY_FILE = CACHE_DIR / "history.jsonl"
 HISTORY_KEEP_DAYS = 14
+LOOKBACK_BY_LABEL = {"5h": 90 * 60, "week": 24 * 3600, "opus": 24 * 3600}
+DEFAULT_LOOKBACK = 6 * 3600
+TIGHT_MARGIN_SECONDS = 30 * 60
+RESET_ADVANCE_SECONDS = 60  # resets_at jitters sub-second between fetches
+IDLE_RATE = 0.05
 MENUBAR_ICON = Path(__file__).resolve().parent / "assets" / "llm-usage-menubar-template.png"
 TIMEOUT = 8
 DASHBOARDS = [
@@ -166,6 +171,78 @@ def maybe_prune_history(cache, now, keep_days=HISTORY_KEEP_DAYS):
         os.replace(tmp, HISTORY_FILE)
     except OSError:
         pass
+
+
+# ---------- usage coach ----------
+
+def samples_since_reset(samples, now):
+    """Samples after the most recent reset: a >5pt drop, or resets_at moving on."""
+    start = 0
+    for i in range(1, len(samples)):
+        prev, cur = samples[i - 1], samples[i]
+        dropped = cur["used_pct"] < prev["used_pct"] - 5
+        rolled = (prev.get("resets_at") and cur.get("resets_at")
+                  and cur["resets_at"] > prev["resets_at"] + RESET_ADVANCE_SECONDS)
+        if dropped or rolled:
+            start = i
+    return samples[start:]
+
+
+def burn_rate(samples, now, label):
+    """Percent-per-hour since the last reset, or None when unknowable."""
+    segment = samples_since_reset(sorted(samples, key=lambda s: s["ts"]), now)
+    if len(segment) < 2:
+        return None
+    cutoff = now - LOOKBACK_BY_LABEL.get(label, DEFAULT_LOOKBACK)
+    recent = [s for s in segment if s["ts"] >= cutoff]
+    if len(recent) < 2:
+        recent = segment[-2:]
+    lo, hi = recent[0], recent[-1]
+    dt_hours = (hi["ts"] - lo["ts"]) / 3600
+    if dt_hours <= 0:  # ponytail: wall-clock, not monotonic; skew reads as unknown
+        return None
+    return max((hi["used_pct"] - lo["used_pct"]) / dt_hours, 0.0)
+
+
+def classify_state(margin, prev_state=None):
+    """margin = seconds of slack between running empty and the reset."""
+    if margin is None:
+        return "GATHERING"
+    if prev_state == "UNSAFE":
+        return "UNSAFE" if margin <= TIGHT_MARGIN_SECONDS else "TIGHT"
+    if prev_state == "SAFE":
+        return "SAFE" if margin >= -TIGHT_MARGIN_SECONDS else "TIGHT"
+    if margin > TIGHT_MARGIN_SECONDS:
+        return "SAFE"
+    if margin < -TIGHT_MARGIN_SECONDS:
+        return "UNSAFE"
+    return "TIGHT"
+
+
+def forecast(window, samples, now, prev_state=None):
+    """Burn-rate forecast for one window. All durations are seconds from now."""
+    label, pct, resets_at = window["label"], window["used_pct"], window.get("resets_at")
+    rate = burn_rate(samples, now, label)
+    f = {"label": label, "used_pct": pct, "rate": rate, "resets_at": resets_at,
+         "state": "GATHERING", "empty_in": None, "reset_in": None,
+         "spare_pct": None, "lead_time": None, "safe_rate": None}
+    if rate is None:
+        return f
+    f["empty_in"] = (100.0 - pct) / rate * 3600 if rate > 0 else None
+    if resets_at is None:
+        f["state"] = "SAFE" if rate < IDLE_RATE else "TIGHT"
+        return f
+    reset_in = resets_at - now
+    f["reset_in"] = reset_in
+    if reset_in > 0:
+        f["safe_rate"] = (100.0 - pct) / (reset_in / 3600)
+    margin = (f["empty_in"] if f["empty_in"] is not None else float("inf")) - reset_in
+    f["state"] = classify_state(margin, prev_state)
+    if f["state"] == "SAFE":
+        f["spare_pct"] = max(0.0, 100.0 - pct - rate * max(reset_in, 0) / 3600)
+    elif f["state"] == "UNSAFE" and f["empty_in"] is not None:
+        f["lead_time"] = reset_in - f["empty_in"]
+    return f
 
 
 def run_provider(fn, cache, now):
