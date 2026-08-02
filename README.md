@@ -42,6 +42,11 @@ bottom keeps the other CLIs' worst window in view.
 The panel needs a Python with tkinter; the widget picks python.org
 3.14/3.13 if installed, else Apple's `/usr/bin/python3`.
 
+Provider tiles and dropdown rows use each vendor's own brand mark
+(`assets/logos/`, rendered from the SVGs bundled with CodexBar.app). The logos
+are trademarks of their respective owners and are used here only to identify
+each product in a personal dashboard.
+
 ## Usage coach
 
 Every tick appends each window's reading to `~/.cache/llm-usage/history.jsonl`

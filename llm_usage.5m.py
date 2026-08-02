@@ -31,6 +31,7 @@ SWITCH_HOT_PCT = 85    # "this provider is nearly out"
 SWITCH_COOL_PCT = 40   # "...that one has room"
 IDLE_RATE = 0.05
 MENUBAR_ICON = Path(__file__).resolve().parent / "assets" / "llm-usage-menubar-template.png"
+LOGO_DIR = Path(__file__).resolve().parent / "assets" / "logos"
 TIMEOUT = 8
 DASHBOARDS = [
     ("Claude", "https://claude.ai/settings/usage"),
@@ -99,6 +100,15 @@ def worst_pct(providers):
 def menu_icon_base64():
     try:
         return base64.b64encode(MENUBAR_ICON.read_bytes()).decode("ascii")
+    except OSError:
+        return None
+
+
+def provider_icon(name):
+    """base64 of a provider's 14px logo for SwiftBar's image= param, or None."""
+    try:
+        return base64.b64encode(
+            (LOGO_DIR / f"{name.lower()}-14.png").read_bytes()).decode("ascii")
     except OSError:
         return None
 
@@ -415,7 +425,9 @@ def render(providers, now, forecasts=None, switch_hint=None):
     for p in providers:
         if p["status"] in ("ok", "stale"):
             suffix = f"  ({p['detail']})" if p["status"] == "stale" else ""
-            lines.append(f"{p['name']}{suffix} | size=13")
+            picon = provider_icon(p["name"])
+            img = f" image={picon}" if picon else ""
+            lines.append(f"{p['name']}{suffix} | size=13{img}")
             pf = {f["label"]: f for f in (forecasts or {}).get(p["name"], [])}
             for w in p["windows"]:
                 left = f"resets in {fmt_countdown(w['resets_at'] - now)}" if w.get("resets_at") else ""
@@ -430,7 +442,9 @@ def render(providers, now, forecasts=None, switch_hint=None):
             if p.get("detail") and p["status"] == "ok":
                 lines.append(f"-- {p['detail']} | color=gray size=11")
         else:
-            lines.append(f"{p['name']} — {p['detail']} | color=gray size=12")
+            picon = provider_icon(p["name"])
+            img = f" image={picon}" if picon else ""
+            lines.append(f"{p['name']} — {p['detail']} | color=gray size=12{img}")
     if switch_hint:
         lines.append("---")
         lines.append(f"{switch_hint} | color=#8ec5ff size=12")

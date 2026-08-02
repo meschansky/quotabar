@@ -210,6 +210,15 @@ def test_status_pill_without_reset_time():
     assert "burning steadily" in text
 
 
+def test_provider_logo_files_exist():
+    for p in m.PROVIDERS:
+        assert "logo" in p, p["name"]
+        for size in (26, 14):
+            f = m.LOGO_DIR / f"{p['logo']}-{size}.png"
+            assert f.exists(), f
+            assert f.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):

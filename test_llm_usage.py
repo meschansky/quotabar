@@ -525,6 +525,29 @@ def test_forecast_gathers_until_span_is_meaningful():
     assert m.update_coach_state(cache, "Claude", f) == (False, False)
 
 
+def test_provider_icon():
+    icon = m.provider_icon("Claude")
+    assert icon is not None
+    assert base64.b64decode(icon).startswith(b"\x89PNG\r\n\x1a\n")
+    assert m.provider_icon("Codex") and m.provider_icon("Grok") and m.provider_icon("Gemini")
+    assert m.provider_icon("Cursor") is None      # no logo shipped, must not raise
+
+
+def test_render_includes_provider_icons():
+    now = time.time()
+    provs = [
+        {"name": "Claude", "status": "ok", "detail": "", "windows": [
+            {"label": "5h", "used_pct": 10.0, "resets_at": now + 3600}]},
+        {"name": "Cursor", "status": "not_connected", "detail": "no CLI found",
+         "windows": []},
+    ]
+    out = m.render(provs, now)
+    claude_row = next(l for l in out.splitlines() if l.startswith("Claude"))
+    assert " image=" in claude_row
+    cursor_row = next(l for l in out.splitlines() if l.startswith("Cursor"))
+    assert " image=" not in cursor_row      # unknown provider degrades cleanly
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):

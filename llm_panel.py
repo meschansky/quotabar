@@ -14,25 +14,26 @@ CACHE_FILE = HOME / ".cache" / "llm-usage" / "state.json"
 HERE = Path(__file__).resolve().parent
 APP_ICON = HERE / "assets" / "llm-usage-icon.png"
 RAIL_ICON = HERE / "assets" / "llm-usage-icon-38.png"
+LOGO_DIR = HERE / "assets" / "logos"
 WIDGET = HERE / "llm_usage.5m.py"
 
 PROVIDERS = [
-    {"name": "Claude", "cache_key": "fetch_claude", "badge": "C", "color": "#d97757",
+    {"name": "Claude", "cache_key": "fetch_claude", "badge": "C", "logo": "claude", "color": "#d97757",
      "dashboard": "https://claude.ai/settings/usage",
      "instructions": [HOME / ".claude" / "CLAUDE.md"],
      "plugins": [("Plugins", HOME / ".claude" / "plugins" / "cache", 2)],
      "skills": [HOME / ".claude" / "skills"]},
-    {"name": "Codex", "cache_key": "fetch_codex", "badge": "X", "color": "#10a37f",
+    {"name": "Codex", "cache_key": "fetch_codex", "badge": "X", "logo": "codex", "color": "#10a37f",
      "dashboard": "https://chatgpt.com/codex/settings/usage",
      "instructions": [HOME / ".codex" / "AGENTS.md"],
      "plugins": [],
      "skills": [HOME / ".codex" / "skills"]},
-    {"name": "Grok", "cache_key": "fetch_grok", "badge": "Gr", "color": "#63636d",
+    {"name": "Grok", "cache_key": "fetch_grok", "badge": "Gr", "logo": "grok", "color": "#63636d",
      "dashboard": "https://grok.com",
      "instructions": [HOME / ".grok" / "GROK.md", HOME / ".grok" / "config.toml"],
      "plugins": [("Plugins", HOME / ".grok" / "installed-plugins", 1)],
      "skills": [HOME / ".grok" / "skills"]},
-    {"name": "Gemini", "cache_key": "fetch_gemini", "badge": "Ge", "color": "#4c8df6",
+    {"name": "Gemini", "cache_key": "fetch_gemini", "badge": "Ge", "logo": "gemini", "color": "#4c8df6",
      "dashboard": "https://aistudio.google.com",
      "instructions": [HOME / ".gemini" / "GEMINI.md"],
      "plugins": [("Extensions", HOME / ".gemini" / "extensions", 1)],
@@ -285,7 +286,11 @@ def main(smoke=False):
     root.minsize(820, 560)
     root.configure(bg=BG)
     images = {}
-    for key, path in (("app", APP_ICON), ("rail", RAIL_ICON)):
+    sources = [("app", APP_ICON), ("rail", RAIL_ICON)]
+    for p in PROVIDERS:
+        sources.append((f"logo26:{p['logo']}", LOGO_DIR / f"{p['logo']}-26.png"))
+        sources.append((f"logo14:{p['logo']}", LOGO_DIR / f"{p['logo']}-14.png"))
+    for key, path in sources:
         try:
             images[key] = tk.PhotoImage(file=str(path))
         except tk.TclError:
@@ -353,8 +358,12 @@ def main(smoke=False):
             sel, tag = i == state["idx"], f"tile{i}"
             _round_rect(rail, 20, y, 64, y + 44, 13,
                         fill=p["color"] if sel else "#22262f", outline="", tags=tag)
-            rail.create_text(42, y + 22, text=p["badge"], font=(F, 15, "bold"),
-                             fill="#ffffff" if sel else SUB, tags=tag)
+            logo = images.get(f"logo26:{p['logo']}")
+            if logo:
+                rail.create_image(42, y + 22, image=logo, tags=tag)
+            else:
+                rail.create_text(42, y + 22, text=p["badge"], font=(F, 15, "bold"),
+                                 fill="#ffffff" if sel else SUB, tags=tag)
             rail.create_oval(58, y + 38, 70, y + 50, width=2.5, outline=RAIL_BG, tags=tag,
                              fill=dot_color(worst_pct(windows_for(state["cache"], p["cache_key"]))))
             rail.tag_bind(tag, "<Button-1>", lambda e, i=i: select(i))
@@ -432,8 +441,13 @@ def main(smoke=False):
         for idx, other, pct in other_providers(cache, p["cache_key"]):
             item = tk.Frame(strip, bg="#191c24", cursor="pointinghand")
             item.pack(side="left", padx=(0, 20))
-            badge = tk.Label(item, text=other["badge"], font=(F, 9, "bold"),
-                             bg=other["color"], fg="#ffffff", width=2)
+            small = images.get(f"logo14:{other['logo']}")
+            if small:
+                badge = tk.Label(item, image=small, bg=other["color"],
+                                 padx=3, pady=3)
+            else:
+                badge = tk.Label(item, text=other["badge"], font=(F, 9, "bold"),
+                                 bg=other["color"], fg="#ffffff", width=2)
             badge.pack(side="left", padx=(0, 7))
             tk.Label(item, text=other["name"], font=BODY_B, bg="#191c24",
                      fg=FG).pack(side="left", padx=(0, 8))
