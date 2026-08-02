@@ -9,7 +9,6 @@ import os
 import subprocess
 import sys
 import time
-import urllib.parse
 import urllib.request
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -233,69 +232,44 @@ def fetch_claude(cache):
     return {"name": "Claude", "windows": map_claude_usage(d), "status": "ok", "detail": ""}
 
 
-GROK_AUTH = Path.home() / ".grok" / "auth.json"
-GROK_API = "https://cli-chat-proxy.grok.com"
+GROK_LOG = Path.home() / ".grok" / "logs" / "unified.jsonl"
 
 
-def scan_quota_fields(d):
-    """Best-effort: find used/limit or remaining_percent pairs anywhere in d."""
-    found = []
-
-    def walk(node):
-        if isinstance(node, dict):
-            if node.get("used") is not None and node.get("limit"):
-                hours = node.get("window_hours")
-                found.append({"label": f"{hours}h" if hours else "quota",
-                              "used_pct": float(node["used"]) / float(node["limit"]) * 100,
-                              "resets_at": node.get("resets_at")})
-                return
-            if node.get("remaining_percent") is not None:
-                found.append({"label": "quota",
-                              "used_pct": 100.0 - float(node["remaining_percent"]),
-                              "resets_at": node.get("resets_at")})
-                return
-            for v in node.values():
-                walk(v)
-        elif isinstance(node, list):
-            for v in node:
-                walk(v)
-
-    walk(d)
-    return found
-
-
-def _grok_token(cache):
-    tok = cache.get("_grok_tok")
-    if tok and tok["exp"] > time.time() + 60:
-        return tok["tok"]
-    entry = next(iter(json.loads(GROK_AUTH.read_text()).values()))
-    if iso_to_epoch(entry["expires_at"]) > time.time() + 60:
-        return entry["key"]
-    wk = http_json(entry["oidc_issuer"] + "/.well-known/openid-configuration", {})
-    body = urllib.parse.urlencode({"grant_type": "refresh_token",
-                                   "refresh_token": entry["refresh_token"],
-                                   "client_id": entry["oidc_client_id"]}).encode()
-    r = http_json(wk["token_endpoint"],
-                  {"Content-Type": "application/x-www-form-urlencoded"}, data=body)
-    cache["_grok_tok"] = {"tok": r["access_token"],
-                          "exp": time.time() + r.get("expires_in", 3600)}
-    return r["access_token"]
+def parse_grok_billing(lines):
+    """Newest 'billing: fetched credits config' log line -> (windows, iso_ts) | None."""
+    for line in reversed(lines):
+        if "billing: fetched credits config" not in line:
+            continue
+        try:
+            d = json.loads(line)
+            cfg = d["ctx"]["config"]
+            pct = float(cfg["creditUsagePercent"])
+        except Exception:
+            continue
+        period = cfg.get("currentPeriod") or {}
+        label = "week" if "WEEKLY" in str(period.get("type", "")) else "quota"
+        end = period.get("end")
+        return ([{"label": label, "used_pct": pct,
+                  "resets_at": iso_to_epoch(end) if end else None}],
+                d.get("ts", ""))
+    return None
 
 
 def fetch_grok(cache):
-    if not GROK_AUTH.exists():
+    # Quota comes from the CLI's own local log (like Codex) — xAI's API exposes none.
+    if not GROK_LOG.exists():
         return {"name": "Grok", "windows": [], "status": "not_connected",
-                "detail": "grok CLI not logged in"}
-    try:
-        tok = _grok_token(cache)
-    except Exception:
-        raise RuntimeError("re-login: grok login")
-    d = http_json(GROK_API + "/v1/user", {"Authorization": f"Bearer {tok}"})
-    windows = scan_quota_fields(d)
-    if not windows:
-        return {"name": "Grok", "windows": [], "status": "not_connected",
-                "detail": "quota not exposed by xAI"}
-    return {"name": "Grok", "windows": windows, "status": "ok", "detail": ""}
+                "detail": "grok CLI not found"}
+    with open(GROK_LOG, "rb") as f:
+        f.seek(max(0, GROK_LOG.stat().st_size - 1_000_000))
+        lines = f.read().decode(errors="replace").splitlines()
+    parsed = parse_grok_billing(lines)
+    if not parsed:
+        raise RuntimeError("no billing info in grok logs (run grok once)")
+    windows, ts = parsed
+    age = time.time() - iso_to_epoch(ts) if ts else 0
+    detail = f"as of {fmt_countdown(age)} ago" if age > 3600 else ""
+    return {"name": "Grok", "windows": windows, "status": "ok", "detail": detail}
 
 
 GEMINI_TMP = Path.home() / ".gemini" / "tmp"

@@ -15,8 +15,8 @@ Refreshes every 5 min (rename `5m` in the filename to change).
 - **Claude** — 5h / week windows from the account's usage endpoint.
 - **Codex** — 5h / week from the CLI's local rate-limit snapshots
   ("as of X ago" = time of your last Codex session).
-- **Grok** — greyed "quota not exposed by xAI": xAI's endpoint doesn't
-  return quota data, so this row can't be populated.
+- **Grok** — weekly credit usage from the CLI's local billing log
+  ("as of X ago" = time of your last Grok session).
 - **Gemini** — approximate: today's request count from local logs vs
   `GEMINI_DAILY_CAP` in the script.
 - **Cursor** — not connected (no supported local source yet).

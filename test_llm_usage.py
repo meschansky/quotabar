@@ -83,16 +83,20 @@ def test_parse_codex_rate_limits():
     assert m.parse_codex_rate_limits(["{}"]) is None
 
 
-def test_scan_quota_fields():
-    d = {"user": {"plan": "supergrok",
-                  "rate_limits": {"window_hours": 2, "used": 30, "limit": 100,
-                                  "resets_at": 1786260686}},
-         "noise": [1, 2]}
-    ws = m.scan_quota_fields(d)
-    assert ws == [{"label": "2h", "used_pct": 30.0, "resets_at": 1786260686}]
-    assert m.scan_quota_fields({"nothing": {"here": True}}) == []
-    d2 = {"limits": {"remaining_percent": 40}}
-    assert m.scan_quota_fields(d2) == [{"label": "quota", "used_pct": 60.0, "resets_at": None}]
+def test_parse_grok_billing():
+    line = json.dumps({
+        "ts": "2026-08-02T14:36:13.424Z", "lvl": "info",
+        "msg": "billing: fetched credits config",
+        "ctx": {"config": {"creditUsagePercent": 33.0,
+                           "currentPeriod": {"type": "USAGE_PERIOD_TYPE_WEEKLY",
+                                             "start": "2026-07-27T15:10:56.996154+00:00",
+                                             "end": "2026-08-03T15:10:56.996154+00:00"}}}})
+    windows, ts = m.parse_grok_billing(["noise", line, "more noise"])
+    assert ts == "2026-08-02T14:36:13.424Z"
+    assert windows == [{"label": "week", "used_pct": 33.0,
+                        "resets_at": m.iso_to_epoch("2026-08-03T15:10:56.996154+00:00")}]
+    assert m.parse_grok_billing(["billing: fetched credits config but not json"]) is None
+    assert m.parse_grok_billing([]) is None
 
 
 def test_map_claude_usage():
