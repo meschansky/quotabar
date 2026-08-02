@@ -170,3 +170,120 @@ def pace_note(f):
     if ratio < 0.9:
         return "well within pace"
     return "at safe pace"
+
+
+PLANS_FILE = Path.home() / ".config" / "llm-usage" / "plans.json"
+PERIOD_CAP = 60                 # completed periods kept per window
+PERIOD_MATCH_SECONDS = 300      # resets_at jitters; only a real advance rolls over
+MIN_PERIODS = 2
+CANCEL_PCT, DOWNGRADE_PCT, UPGRADE_PCT = 10.0, 40.0, 95.0
+BILLING_LABELS = ["week", "opus", "~day", "5h"]   # preference order for the report
+
+
+def update_periods(periods, provider, window):
+    """Track peak usage per period; roll finished periods into a capped history."""
+    key = f"{provider}:{window['label']}"
+    resets_at = window.get("resets_at")
+    entry = periods.setdefault(key, {"cur_end": resets_at, "cur_peak": 0.0, "done": []})
+    prev_end = entry.get("cur_end")
+    if (resets_at and prev_end
+            and resets_at > prev_end + PERIOD_MATCH_SECONDS):
+        entry["done"].append({"end": prev_end, "peak": entry["cur_peak"]})
+        del entry["done"][:-PERIOD_CAP]
+        entry["cur_peak"] = window["used_pct"]
+        entry["cur_end"] = resets_at
+        return
+    entry["cur_peak"] = max(entry.get("cur_peak", 0.0), window["used_pct"])
+    # Keep the first-seen period end under sub-threshold jitter so rolled-over
+    # history records the original boundary (not a drifted resets_at).
+    if resets_at and prev_end is None:
+        entry["cur_end"] = resets_at
+
+
+def load_plans(path=None):
+    """User-written plan prices. Missing or malformed file is simply no prices."""
+    try:
+        data = json.loads(Path(path or PLANS_FILE).read_text())
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def verdict(peaks):
+    if len(peaks) < MIN_PERIODS:
+        return "unknown"
+    top = max(peaks)
+    if top >= UPGRADE_PCT:
+        return "upgrade"
+    if top < CANCEL_PCT:
+        return "cancel"
+    if top < DOWNGRADE_PCT:
+        return "downgrade"
+    return "keep"
+
+
+def subscription_rows(periods, plans):
+    """One row per provider, using its billing-relevant window."""
+    by_provider = {}
+    for key, entry in periods.items():
+        provider, _, label = key.partition(":")
+        by_provider.setdefault(provider, {})[label] = entry
+    rows = []
+    for provider, labels in sorted(by_provider.items()):
+        label = next((l for l in BILLING_LABELS if l in labels), sorted(labels)[0])
+        peaks = [d["peak"] for d in labels[label]["done"]]
+        plan = plans.get(provider) or {}
+        cost = plan.get("monthly_cost")
+        v = verdict(peaks)
+        rows.append({
+            "provider": provider, "label": label, "periods": len(peaks),
+            "peak": max(peaks) if peaks else None,
+            "avg": (sum(peaks) / len(peaks)) if peaks else None,
+            "verdict": v,
+            "plan": plan.get("plan"),
+            "monthly_cost": cost,
+            "currency": plan.get("currency"),
+            # only a cancellation has a saving we can state without inventing a price
+            "saving": cost if (v == "cancel" and cost is not None) else None,
+        })
+    return rows
+
+
+def build_advisor(providers, forecasts, history, periods, plans, now):
+    """Everything the dropdown and panel need, computed once per tick."""
+    live = [p for p in providers if p.get("status") in ("ok", "stale") and p.get("windows")]
+    by_window = {}
+    for p in live:
+        for w in p["windows"]:
+            by_window[(p["name"], w["label"])] = [
+                r for r in history
+                if r.get("provider") == p["name"] and r.get("label") == w["label"]]
+    rates = {}
+    for (name, label), samples in by_window.items():
+        rates.setdefault(name, {})[label] = typical_rate(samples)
+    all_windows = {}
+    for r in history:
+        all_windows.setdefault((r.get("provider"), r.get("label")), []).append(r)
+    sizes = task_sizes(list(all_windows.values()))
+    caps, readiness = {}, {}
+    for p in live:
+        pr = rates.get(p["name"], {})
+        caps[p["name"]] = (provider_capacity(p["windows"], pr, now),
+                           any(w["label"].startswith("~") for w in p["windows"]))
+        readiness[p["name"]] = provider_readiness(p["windows"], pr, now, sizes)
+    ranked = rank_providers(caps)
+    best = ranked[0]["name"] if ranked else None
+    pace = {}
+    for name, fs in (forecasts or {}).items():
+        notes = [pace_note(f) for f in fs]
+        pace[name] = next((n for n in notes if n), "")
+    return {
+        "rates": rates,
+        "sizes": sizes,
+        "ranked": ranked,
+        "readiness": readiness,
+        "recommend": recommend_line(ranked),
+        "readiness_line": readiness_line(readiness.get(best, {})) if best else None,
+        "pace": pace,
+        "subscriptions": subscription_rows(periods, plans),
+    }

@@ -151,6 +151,112 @@ def test_fmt_hours():
     assert m.fmt_hours(200.0) == "8d+"
 
 
+def test_update_periods_rolls_over_and_caps():
+    periods = {}
+    w = {"label": "week", "used_pct": 10.0, "resets_at": 1_000_000.0}
+    m.update_periods(periods, "Claude", w)
+    m.update_periods(periods, "Claude", dict(w, used_pct=55.0))
+    m.update_periods(periods, "Claude", dict(w, used_pct=30.0))   # peak keeps 55
+    entry = periods["Claude:week"]
+    assert entry["cur_peak"] == 55.0 and entry["done"] == []
+    # sub-second jitter must NOT roll the period
+    m.update_periods(periods, "Claude", dict(w, resets_at=1_000_000.9, used_pct=60.0))
+    assert periods["Claude:week"]["done"] == []
+    # a genuine new period rolls the old one into done
+    m.update_periods(periods, "Claude", dict(w, resets_at=1_000_000.0 + 7 * 24 * HOUR,
+                                             used_pct=2.0))
+    entry = periods["Claude:week"]
+    assert entry["done"] == [{"end": 1_000_000.0, "peak": 60.0}]
+    assert entry["cur_peak"] == 2.0
+    # cap
+    entry["done"] = [{"end": float(i), "peak": 1.0} for i in range(m.PERIOD_CAP + 5)]
+    m.update_periods(periods, "Claude", dict(w, resets_at=1_000_000.0 + 14 * 24 * HOUR,
+                                             used_pct=1.0))
+    assert len(periods["Claude:week"]["done"]) == m.PERIOD_CAP
+
+
+def test_update_periods_ignores_windows_without_reset():
+    periods = {}
+    m.update_periods(periods, "Grok", {"label": "quota", "used_pct": 5.0, "resets_at": None})
+    assert periods["Grok:quota"]["cur_peak"] == 5.0
+    assert periods["Grok:quota"]["done"] == []
+
+
+def test_verdict_boundaries():
+    assert m.verdict([]) == "unknown"
+    assert m.verdict([5.0]) == "unknown"
+    assert m.verdict([5.0, 9.9]) == "cancel"
+    assert m.verdict([5.0, 39.0]) == "downgrade"
+    assert m.verdict([5.0, 41.0]) == "keep"
+    assert m.verdict([50.0, 95.0]) == "upgrade"
+    assert m.verdict([10.0, 20.0]) == "downgrade"
+
+
+def test_load_plans_missing_and_malformed():
+    with tempfile.TemporaryDirectory() as td:
+        assert m.load_plans(Path(td) / "nope.json") == {}
+        bad = Path(td) / "bad.json"
+        bad.write_text("{not json")
+        assert m.load_plans(bad) == {}
+        good = Path(td) / "plans.json"
+        good.write_text(json.dumps({"Claude": {"plan": "Max",
+                                               "monthly_cost": 100, "currency": "USD"}}))
+        plans = m.load_plans(good)
+        assert plans["Claude"]["monthly_cost"] == 100
+
+
+def test_subscription_rows():
+    periods = {
+        "Claude:week": {"cur_end": 9.0, "cur_peak": 50.0,
+                        "done": [{"end": 1.0, "peak": 88.0}, {"end": 2.0, "peak": 96.0}]},
+        "Claude:5h": {"cur_end": 9.0, "cur_peak": 10.0,
+                      "done": [{"end": 1.0, "peak": 12.0}, {"end": 2.0, "peak": 20.0}]},
+        "Grok:week": {"cur_end": 9.0, "cur_peak": 3.0,
+                      "done": [{"end": 1.0, "peak": 4.0}, {"end": 2.0, "peak": 6.0}]},
+    }
+    plans = {"Grok": {"plan": "SuperGrok", "monthly_cost": 30, "currency": "USD"}}
+    rows = {r["provider"]: r for r in m.subscription_rows(periods, plans)}
+    assert rows["Claude"]["label"] == "week"          # billing window preferred
+    assert rows["Claude"]["verdict"] == "upgrade"
+    assert rows["Claude"]["monthly_cost"] is None
+    assert rows["Claude"]["saving"] is None
+    g = rows["Grok"]
+    assert g["verdict"] == "cancel" and g["peak"] == 6.0 and g["periods"] == 2
+    assert g["saving"] == 30 and g["currency"] == "USD"
+
+
+def test_build_advisor_end_to_end():
+    now = 100 * HOUR
+    hist = []
+    for i in range(12):                       # 12 rising samples -> a usable rate
+        hist.append({"ts": i * 600, "provider": "Claude", "label": "week",
+                     "used_pct": i * 5.0, "resets_at": now + 50 * HOUR})
+    for k in range(6):                        # six sessions -> task sizes exist
+        base = 200 * HOUR + k * 10 * HOUR
+        for j in range(k + 2):                # samples 10 min apart within a session
+            hist.append({"ts": base + j * 600, "provider": "Codex", "label": "week",
+                         "used_pct": j * 2.0, "resets_at": now + 50 * HOUR})
+    providers = [
+        {"name": "Claude", "status": "ok", "windows": [
+            {"label": "week", "used_pct": 55.0, "resets_at": now + 50 * HOUR}]},
+        {"name": "Cursor", "status": "not_connected", "windows": []},
+    ]
+    forecasts = {"Claude": [{"label": "week", "rate": 6.0, "safe_rate": 3.0}]}
+    a = m.build_advisor(providers, forecasts, hist, {}, {}, now)
+    assert a["rates"]["Claude"]["week"] is not None
+    assert a["sizes"] is not None
+    # Codex is absent from `providers`, but its logged sessions still describe
+    # how long this user works, so they must inform task sizes.
+    assert "Codex" not in a["rates"]
+    assert [r["name"] for r in a["ranked"]] == ["Claude"]
+    assert a["recommend"].startswith("Use Claude now")
+    assert a["pace"]["Claude"] == "100% over safe pace"
+    assert "Cursor" not in a["rates"]
+    assert a["subscriptions"] == []
+    empty = m.build_advisor([], {}, [], {}, {}, now)
+    assert empty["ranked"] == [] and empty["recommend"] is None
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):
