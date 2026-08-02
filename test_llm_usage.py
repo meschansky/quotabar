@@ -110,6 +110,17 @@ def test_map_claude_usage():
         pass
 
 
+def test_count_gemini_today():
+    logs = [
+        [{"type": "user", "timestamp": "2026-08-02T09:00:00.000Z"},
+         {"type": "user", "timestamp": "2026-08-01T09:00:00.000Z"},
+         {"type": "model", "timestamp": "2026-08-02T09:00:01.000Z"}],
+        [{"type": "user", "timestamp": "2026-08-02T10:00:00.000Z"}],
+    ]
+    assert m.count_gemini_today(logs, "2026-08-02") == 2
+    assert m.count_gemini_today([], "2026-08-02") == 0
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):

@@ -310,7 +310,36 @@ def fetch_grok(cache):
     return {"name": "Grok", "windows": windows, "status": "ok", "detail": ""}
 
 
-PROVIDERS = [fetch_claude, fetch_codex, fetch_grok]
+GEMINI_TMP = Path.home() / ".gemini" / "tmp"
+GEMINI_DAILY_CAP = 1000  # requests/day; adjust to your plan
+
+
+def count_gemini_today(log_dicts, today):
+    return sum(1 for entries in log_dicts for e in entries
+               if isinstance(e, dict) and e.get("type") == "user"
+               and str(e.get("timestamp", ""))[:10] == today)
+
+
+def fetch_gemini(cache):
+    if not GEMINI_TMP.is_dir():
+        return {"name": "Gemini", "windows": [], "status": "not_connected",
+                "detail": "gemini CLI not found"}
+    logs = []
+    for f in GEMINI_TMP.glob("*/logs.json"):
+        try:
+            logs.append(json.loads(f.read_text()))
+        except Exception:
+            continue
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    n = count_gemini_today(logs, today)
+    midnight = datetime.now(timezone.utc).replace(hour=23, minute=59, second=59)
+    return {"name": "Gemini", "status": "ok",
+            "detail": f"~{n}/{GEMINI_DAILY_CAP} reqs today (approx)",
+            "windows": [{"label": "~day", "used_pct": min(100.0, n / GEMINI_DAILY_CAP * 100),
+                         "resets_at": midnight.timestamp()}]}
+
+
+PROVIDERS = [fetch_claude, fetch_codex, fetch_grok, fetch_gemini]
 
 
 def main():
