@@ -221,6 +221,27 @@ def forecasts_for(cache, provider_name):
     return fs if isinstance(fs, list) else []
 
 
+def advisor_block(cache):
+    a = cache.get("advisor")
+    return a if isinstance(a, dict) else {}
+
+
+def advisor_strip_text(cache, provider_name):
+    """(headline, detail) for the advisor strip; empty strings when unknown."""
+    a = advisor_block(cache)
+    if not a:
+        return "", ""
+    marks = {True: "✓", False: "✗", None: "?"}
+    ready = (a.get("readiness") or {}).get(provider_name) or {}
+    order = ["quick fix", "feature", "long run"]
+    bits = [f"{k} {marks.get(ready[k], '?')}" for k in order if k in ready]
+    detail = "Ready for: " + " · ".join(bits) if bits else ""
+    pace = (a.get("pace") or {}).get(provider_name) or ""
+    if pace:
+        detail = f"{detail}  ·  {pace}" if detail else pace
+    return a.get("recommend") or "", detail
+
+
 def coach_parts(f):
     """(headline, pace) — split so each fits a narrow gauge card."""
     if f.get("state") == "GATHERING":
@@ -499,6 +520,18 @@ def main(smoke=False):
             note.grid(row=0, column=0, columnspan=2, sticky="ew")
             tk.Label(note, text="no usage data yet — the menu bar widget populates it",
                      font=BODY, bg=CARD, fg=SUB).pack(padx=18, pady=22)
+
+        head_txt, sub_txt = advisor_strip_text(cache, p["name"])
+        if head_txt or sub_txt:
+            strip = tk.Frame(body, bg="#1d2734", highlightbackground=LINE,
+                             highlightthickness=1)
+            strip.pack(fill="x", pady=(14, 0))
+            if head_txt:
+                tk.Label(strip, text=head_txt, font=SMALL_B, bg="#1d2734",
+                         fg="#8ec5ff", anchor="w").pack(fill="x", padx=14, pady=(7, 0))
+            if sub_txt:
+                tk.Label(strip, text=sub_txt, font=SMALL, bg="#1d2734", fg=SUB,
+                         anchor="w").pack(fill="x", padx=14, pady=(1, 7))
 
         mid = tk.Frame(body, bg=BG)
         mid.pack(fill="both", expand=True, pady=(14, 0))

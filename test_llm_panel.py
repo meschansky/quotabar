@@ -219,6 +219,22 @@ def test_provider_logo_files_exist():
             assert f.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
 
 
+
+
+def test_advisor_block_and_strip():
+    assert m.advisor_block({}) == {}
+    assert m.advisor_block({"advisor": {"recommend": "x"}}) == {"recommend": "x"}
+    cache = {"advisor": {
+        "recommend": "Use Codex now (≈9h) · fallback Grok (≈6h)",
+        "readiness": {"Claude": {"quick fix": True, "feature": False}},
+        "pace": {"Claude": "31% over safe pace"}}}
+    head, sub = m.advisor_strip_text(cache, "Claude")
+    assert head == "Use Codex now (≈9h) · fallback Grok (≈6h)"
+    assert "quick fix ✓" in sub and "feature ✗" in sub
+    assert "31% over safe pace" in sub
+    assert m.advisor_strip_text({}, "Claude") == ("", "")
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):
