@@ -70,9 +70,17 @@ Rules:
 ## Integration change to the widget
 
 `llm_usage.5m.py` gains one dropdown row (above "Refresh now"):
-`Open panel | bash=<abs path to llm_panel.py> terminal=false`
-The path is computed from `__file__` (resolved through the symlink), so the
-menu works no matter where the repo lives.
+`Open panel | bash=<python> param1=<abs path to llm_panel.py> terminal=false`
+The panel path is computed from `__file__` (resolved through the symlink).
+
+**Interpreter selection (verified on this machine):** the default `python3`
+is a pyenv build with NO tkinter, so the widget picks the interpreter for
+the panel via a small `panel_python()` helper checking, in order:
+`/Library/Frameworks/Python.framework/Versions/3.14/bin/python3` (Tk 9.0),
+`.../3.13/bin/python3` (Tk 8.6), then `/usr/bin/python3` (always present on
+macOS with CLT, Tk 8.5). First existing path wins; no import-probing at
+menu-render time. `llm_panel.py` itself carries a `#!/usr/bin/python3`
+shebang as the safe direct-run default.
 
 ## Error handling
 
