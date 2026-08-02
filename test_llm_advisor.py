@@ -121,15 +121,22 @@ def test_provider_capacity_and_readiness_take_the_tightest_window():
 
 
 def test_rank_providers_and_lines():
-    ranked = m.rank_providers({"Claude": (1.0, False), "Codex": (9.0, False),
-                               "Gemini": (99.0, True), "Grok": (6.0, False)})
+    ranked = m.rank_providers({
+        "Claude": {"capacity": 1.0, "approx": False, "estimated": False},
+        "Codex": {"capacity": 9.0, "approx": False, "estimated": True},
+        "Gemini": {"capacity": 99.0, "approx": True, "estimated": False},
+        "Grok": {"capacity": 6.0, "approx": False, "estimated": False},
+    })
     assert [r["name"] for r in ranked] == ["Gemini", "Codex", "Grok", "Claude"]
     assert ranked[0]["approx"] is True
+    assert ranked[1]["estimated"] is True
     line = m.recommend_line(ranked)
     assert line.startswith("Use Gemini now") and "fallback Codex" in line
     assert "approx" in line
+    assert "est." in line                      # the fallback estimate is disclosed
     assert m.recommend_line([]) is None
-    assert m.rank_providers({"X": (None, False)}) == []
+    assert m.rank_providers({"X": {"capacity": None, "approx": False,
+                                   "estimated": False}}) == []
     assert m.readiness_line({"quick fix": True, "feature": False}) == \
         "Ready for: quick fix ✓ · feature ✗"
     assert m.readiness_line({}) is None
@@ -255,6 +262,31 @@ def test_build_advisor_end_to_end():
     assert a["subscriptions"] == []
     empty = m.build_advisor([], {}, [], {}, {}, now)
     assert empty["ranked"] == [] and empty["recommend"] is None
+
+
+def test_overall_rate_and_unmeasured_providers_are_still_ranked():
+    assert m.overall_rate({}) is None
+    assert m.overall_rate({"Claude": {"5h": 14.0, "week": None}}) == 14.0
+    assert m.overall_rate({"A": {"w": 10.0}, "B": {"w": 20.0}}) == 15.0
+    now = 100 * HOUR
+    hist = [{"ts": i * 600, "provider": "Claude", "label": "5h",
+             "used_pct": i * 2.0, "resets_at": now + 4 * HOUR} for i in range(12)]
+    providers = [
+        {"name": "Claude", "status": "ok", "windows": [
+            {"label": "5h", "used_pct": 80.0, "resets_at": now + 4 * HOUR}]},
+        {"name": "Codex", "status": "ok", "windows": [        # never used, no rate
+            {"label": "week", "used_pct": 3.0, "resets_at": now + 100 * HOUR}]},
+    ]
+    a = m.build_advisor(providers, {}, hist, {}, {}, now)
+    names = [r["name"] for r in a["ranked"]]
+    assert names == ["Codex", "Claude"], names   # the idle provider wins
+    codex = next(r for r in a["ranked"] if r["name"] == "Codex")
+    assert codex["estimated"] is True
+    assert a["rates"]["Codex"]["week"] is None   # still honest about what was measured
+    assert "est." in a["recommend"]
+    # with nothing measured anywhere there is no recommendation at all
+    blank = m.build_advisor(providers, {}, [], {}, {}, now)
+    assert blank["ranked"] == [] and blank["recommend"] is None
 
 
 if __name__ == "__main__":

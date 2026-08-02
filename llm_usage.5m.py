@@ -14,6 +14,9 @@ import urllib.request
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import llm_advisor
+
 CACHE_DIR = Path.home() / ".cache" / "llm-usage"
 CACHE_FILE = CACHE_DIR / "state.json"
 HISTORY_FILE = CACHE_DIR / "history.jsonl"
@@ -408,7 +411,7 @@ def run_provider(fn, cache, now):
 
 # ---------- rendering ----------
 
-def render(providers, now, forecasts=None, switch_hint=None):
+def render(providers, now, forecasts=None, switch_hint=None, advisor=None):
     lines = []
     wp = worst_pct(providers)
     icon = menu_icon_base64()
@@ -445,9 +448,16 @@ def render(providers, now, forecasts=None, switch_hint=None):
             picon = provider_icon(p["name"])
             img = f" image={picon}" if picon else ""
             lines.append(f"{p['name']} — {p['detail']} | color=gray size=12{img}")
+    extras = []
     if switch_hint:
+        extras.append(f"{switch_hint} | color=#8ec5ff size=12")
+    if advisor and advisor.get("recommend"):
+        extras.append(f"{advisor['recommend']} | color=#8ec5ff size=12")
+    if advisor and advisor.get("readiness_line"):
+        extras.append(f"{advisor['readiness_line']} | color=gray size=12")
+    if extras:
         lines.append("---")
-        lines.append(f"{switch_hint} | color=#8ec5ff size=12")
+        lines.extend(extras)
     lines.append("---")
     panel = Path(__file__).resolve().parent / "llm_panel.py"
     lines.append(f"Open panel | bash={panel_python()} param1={panel} terminal=false")
@@ -653,11 +663,34 @@ def main():
     prune_coach(cache, now)
     cache["forecast"] = forecasts
     cache["switch_hint"] = switch_hint
+
+    advisor = None
+    try:
+        periods = cache.setdefault("periods", {})
+        for p in providers:
+            for w in p.get("windows", []):
+                llm_advisor.update_periods(periods, p["name"], w)
+        advisor = llm_advisor.build_advisor(providers, forecasts, load_history(),
+                                            periods, llm_advisor.load_plans(), now)
+        cache["advisor"] = advisor
+        best = advisor["ranked"][0]["name"] if advisor["ranked"] else None
+        prev = cache.get("advisor_best")
+        day = datetime.now().astimezone().strftime("%Y-%m-%d")
+        prev_feature = advisor["readiness"].get(prev, {}).get("feature")
+        if (best and prev and best != prev and prev_feature is False
+                and cache.get("advisor_notified_day") != day):
+            notify("LLM Usage",
+                   f"Switch to {best} — {prev} no longer has capacity for a feature")
+            cache["advisor_notified_day"] = day
+        cache["advisor_best"] = best
+    except Exception:
+        pass  # the advisor is additive: never break the coach output
+
     save_cache(cache)
     if "--json" in sys.argv:
         print(json.dumps(providers, indent=2))
     else:
-        print(render(providers, now, forecasts, switch_hint))
+        print(render(providers, now, forecasts, switch_hint, advisor))
 
 
 if __name__ == "__main__":

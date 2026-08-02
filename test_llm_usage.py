@@ -548,6 +548,19 @@ def test_render_includes_provider_icons():
     assert " image=" not in cursor_row      # unknown provider degrades cleanly
 
 
+def test_render_shows_advisor_lines():
+    now = time.time()
+    provs = [{"name": "Claude", "status": "ok", "detail": "", "windows": [
+        {"label": "week", "used_pct": 55.0, "resets_at": now + 3600}]}]
+    advisor = {"recommend": "Use Codex now (≈9h) · fallback Grok (≈6h)",
+               "readiness_line": "Ready for: quick fix ✓ · feature ✗"}
+    out = m.render(provs, now, None, None, advisor)
+    assert "Use Codex now" in out
+    assert "Ready for: quick fix ✓" in out
+    plain = m.render(provs, now)
+    assert "Use Codex now" not in plain and "Ready for" not in plain
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):

@@ -54,6 +54,12 @@ def typical_rate(samples):
     return statistics.median(rates)
 
 
+def overall_rate(rates):
+    """The user's median working rate across every window we have measured."""
+    known = [r for labels in rates.values() for r in labels.values() if r]
+    return statistics.median(known) if known else None
+
+
 def sessions(samples):
     """Durations (hours) of work sessions; a >SESSION_GAP quiet gap splits them."""
     ivs = active_intervals(samples)
@@ -135,20 +141,28 @@ def provider_readiness(windows, rates, now, sizes):
 
 
 def rank_providers(caps):
-    """caps = {name: (capacity_hours|None, approx)} -> best-first list of dicts."""
-    rows = [{"name": n, "capacity": c, "approx": a} for n, (c, a) in caps.items()
-            if c is not None]
+    """caps = {name: {"capacity","approx","estimated"}} -> best-first list."""
+    rows = [dict(v, name=n) for n, v in caps.items() if v.get("capacity") is not None]
     return sorted(rows, key=lambda r: r["capacity"], reverse=True)
 
 
 def recommend_line(ranked):
     if not ranked:
         return None
+
+    def tag(r):
+        bits = []
+        if r.get("approx"):
+            bits.append("approx")
+        if r.get("estimated"):
+            bits.append("est.")
+        return f" ({', '.join(bits)})" if bits else ""
+
     best = ranked[0]
-    approx = " (approx)" if best["approx"] else ""
-    line = f"Use {best['name']} now (≈{fmt_hours(best['capacity'])}){approx}"
+    line = f"Use {best['name']} now (≈{fmt_hours(best['capacity'])}){tag(best)}"
     if len(ranked) > 1:
-        line += f" · fallback {ranked[1]['name']} (≈{fmt_hours(ranked[1]['capacity'])})"
+        nxt = ranked[1]
+        line += f" · fallback {nxt['name']} (≈{fmt_hours(nxt['capacity'])}){tag(nxt)}"
     return line
 
 
@@ -265,12 +279,19 @@ def build_advisor(providers, forecasts, history, periods, plans, now):
     for r in history:
         all_windows.setdefault((r.get("provider"), r.get("label")), []).append(r)
     sizes = task_sizes(list(all_windows.values()))
+    fallback = overall_rate(rates)
     caps, readiness = {}, {}
     for p in live:
         pr = rates.get(p["name"], {})
-        caps[p["name"]] = (provider_capacity(p["windows"], pr, now),
-                           any(w["label"].startswith("~") for w in p["windows"]))
-        readiness[p["name"]] = provider_readiness(p["windows"], pr, now, sizes)
+        # an unmeasured provider is a candidate, not a disqualification: fall back
+        # to how fast this user works generally, and disclose that it's an estimate
+        eff = {w["label"]: (pr.get(w["label"]) or fallback) for w in p["windows"]}
+        caps[p["name"]] = {
+            "capacity": provider_capacity(p["windows"], eff, now),
+            "approx": any(w["label"].startswith("~") for w in p["windows"]),
+            "estimated": any(pr.get(w["label"]) is None for w in p["windows"]),
+        }
+        readiness[p["name"]] = provider_readiness(p["windows"], eff, now, sizes)
     ranked = rank_providers(caps)
     best = ranked[0]["name"] if ranked else None
     pace = {}
