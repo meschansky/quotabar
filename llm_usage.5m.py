@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import time
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -244,7 +245,72 @@ def fetch_claude(cache):
     return {"name": "Claude", "windows": map_claude_usage(d), "status": "ok", "detail": ""}
 
 
-PROVIDERS = [fetch_claude, fetch_codex]
+GROK_AUTH = Path.home() / ".grok" / "auth.json"
+GROK_API = "https://cli-chat-proxy.grok.com"
+
+
+def scan_quota_fields(d):
+    """Best-effort: find used/limit or remaining_percent pairs anywhere in d."""
+    found = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("used") is not None and node.get("limit"):
+                hours = node.get("window_hours")
+                found.append({"label": f"{hours}h" if hours else "quota",
+                              "used_pct": float(node["used"]) / float(node["limit"]) * 100,
+                              "resets_at": node.get("resets_at")})
+                return
+            if node.get("remaining_percent") is not None:
+                found.append({"label": "quota",
+                              "used_pct": 100.0 - float(node["remaining_percent"]),
+                              "resets_at": node.get("resets_at")})
+                return
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk(d)
+    return found
+
+
+def _grok_token(cache):
+    tok = cache.get("_grok_tok")
+    if tok and tok["exp"] > time.time() + 60:
+        return tok["tok"]
+    entry = next(iter(json.loads(GROK_AUTH.read_text()).values()))
+    if iso_to_epoch(entry["expires_at"]) > time.time() + 60:
+        return entry["key"]
+    wk = http_json(entry["oidc_issuer"] + "/.well-known/openid-configuration", {})
+    body = urllib.parse.urlencode({"grant_type": "refresh_token",
+                                   "refresh_token": entry["refresh_token"],
+                                   "client_id": entry["oidc_client_id"]}).encode()
+    r = http_json(wk["token_endpoint"],
+                  {"Content-Type": "application/x-www-form-urlencoded"}, data=body)
+    cache["_grok_tok"] = {"tok": r["access_token"],
+                          "exp": time.time() + r.get("expires_in", 3600)}
+    return r["access_token"]
+
+
+def fetch_grok(cache):
+    if not GROK_AUTH.exists():
+        return {"name": "Grok", "windows": [], "status": "not_connected",
+                "detail": "grok CLI not logged in"}
+    try:
+        tok = _grok_token(cache)
+    except Exception:
+        raise RuntimeError("re-login: grok login")
+    d = http_json(GROK_API + "/v1/user", {"Authorization": f"Bearer {tok}"})
+    windows = scan_quota_fields(d)
+    if not windows:
+        return {"name": "Grok", "windows": [], "status": "not_connected",
+                "detail": "quota not exposed by xAI"}
+    return {"name": "Grok", "windows": windows, "status": "ok", "detail": ""}
+
+
+PROVIDERS = [fetch_claude, fetch_codex, fetch_grok]
 
 
 def main():

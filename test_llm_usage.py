@@ -83,6 +83,18 @@ def test_parse_codex_rate_limits():
     assert m.parse_codex_rate_limits(["{}"]) is None
 
 
+def test_scan_quota_fields():
+    d = {"user": {"plan": "supergrok",
+                  "rate_limits": {"window_hours": 2, "used": 30, "limit": 100,
+                                  "resets_at": 1786260686}},
+         "noise": [1, 2]}
+    ws = m.scan_quota_fields(d)
+    assert ws == [{"label": "2h", "used_pct": 30.0, "resets_at": 1786260686}]
+    assert m.scan_quota_fields({"nothing": {"here": True}}) == []
+    d2 = {"limits": {"remaining_percent": 40}}
+    assert m.scan_quota_fields(d2) == [{"label": "quota", "used_pct": 60.0, "resets_at": None}]
+
+
 def test_map_claude_usage():
     d = {"five_hour": {"utilization": 62, "resets_at": "2026-08-02T12:00:00Z"},
          "seven_day": {"utilization": 41.5, "resets_at": "2026-08-05T00:00:00+00:00"},
