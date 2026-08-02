@@ -83,6 +83,21 @@ def test_parse_codex_rate_limits():
     assert m.parse_codex_rate_limits(["{}"]) is None
 
 
+def test_map_claude_usage():
+    d = {"five_hour": {"utilization": 62, "resets_at": "2026-08-02T12:00:00Z"},
+         "seven_day": {"utilization": 41.5, "resets_at": "2026-08-05T00:00:00+00:00"},
+         "ignored": {"foo": 1}}
+    ws = m.map_claude_usage(d)
+    assert {"label": "5h", "used_pct": 62.0,
+            "resets_at": m.iso_to_epoch("2026-08-02T12:00:00Z")} in ws
+    assert any(w["label"] == "week" and w["used_pct"] == 41.5 for w in ws)
+    try:
+        m.map_claude_usage({"unknown": {}})
+        assert False, "should raise"
+    except RuntimeError:
+        pass
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):

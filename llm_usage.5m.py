@@ -178,7 +178,69 @@ def fetch_codex(cache):
             "detail": "no rate-limit snapshot in recent sessions"}
 
 
-PROVIDERS = [fetch_codex]
+CLAUDE_CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
+CLAUDE_WINDOWS = [("five_hour", "5h"), ("seven_day", "week"), ("seven_day_opus", "opus")]
+
+
+def map_claude_usage(d):
+    windows = []
+    for key, label in CLAUDE_WINDOWS:
+        w = d.get(key)
+        if isinstance(w, dict) and w.get("utilization") is not None:
+            windows.append({"label": label, "used_pct": float(w["utilization"]),
+                            "resets_at": iso_to_epoch(w["resets_at"]) if w.get("resets_at") else None})
+    if not windows:
+        raise RuntimeError("usage response format changed")
+    return windows
+
+
+def _claude_creds():
+    out = subprocess.run(["security", "find-generic-password",
+                          "-s", "Claude Code-credentials", "-w"],
+                         capture_output=True, text=True)
+    src = out.stdout if out.returncode == 0 else None
+    if not src:
+        try:
+            src = (Path.home() / ".claude" / ".credentials.json").read_text()
+        except OSError:
+            return None
+    try:
+        return json.loads(src)["claudeAiOauth"]
+    except Exception:
+        return None
+
+
+def _claude_token(cache):
+    tok = cache.get("_claude_tok")
+    if tok and tok["exp"] > time.time() + 60:
+        return tok["tok"]
+    creds = _claude_creds()
+    if not creds:
+        raise RuntimeError("re-login: open Claude Code")
+    if creds.get("expiresAt", 0) / 1000 > time.time() + 60:
+        return creds["accessToken"]
+    body = json.dumps({"grant_type": "refresh_token",
+                       "refresh_token": creds.get("refreshToken", ""),
+                       "client_id": CLAUDE_CLIENT_ID}).encode()
+    try:
+        r = http_json("https://console.anthropic.com/v1/oauth/token",
+                      {"Content-Type": "application/json"}, data=body)
+        cache["_claude_tok"] = {"tok": r["access_token"],
+                                "exp": time.time() + r.get("expires_in", 3600)}
+        return r["access_token"]
+    except Exception:
+        raise RuntimeError("re-login: open Claude Code")
+
+
+def fetch_claude(cache):
+    tok = _claude_token(cache)
+    d = http_json("https://api.anthropic.com/api/oauth/usage",
+                  {"Authorization": f"Bearer {tok}",
+                   "anthropic-beta": "oauth-2025-04-20"})
+    return {"name": "Claude", "windows": map_claude_usage(d), "status": "ok", "detail": ""}
+
+
+PROVIDERS = [fetch_claude, fetch_codex]
 
 
 def main():
