@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Assert-based tests for llm_usage pure logic. Run: python3 test_llm_usage.py"""
-import importlib.util, json, time
+import base64, importlib.util, json, time
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location("llm_usage", Path(__file__).parent / "llm_usage.5m.py")
@@ -46,10 +46,16 @@ def test_render_smoke():
         {"name": "Cursor", "status": "not_connected", "detail": "no CLI found", "windows": []},
     ]
     out = m.render(provs, now)
-    assert out.splitlines()[0].startswith("⚡ 11%")
+    title = out.splitlines()[0]
+    assert title.startswith("11%")
+    assert "templateImage=" in title
+    encoded_icon = title.split("templateImage=", 1)[1].split()[0]
+    assert base64.b64decode(encoded_icon).startswith(b"\x89PNG\r\n\x1a\n")
     assert "---" in out
     assert "Codex" in out and "Cursor" in out
     assert "no CLI found" in out
+    assert "Open panel | bash=" in out
+    assert "param1=" in out and "llm_panel.py" in out and "terminal=false" in out
     assert "Refresh now" in out
 
 
