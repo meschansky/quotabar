@@ -24,6 +24,18 @@ DASHBOARDS = [
     ("Grok", "https://grok.com"),
     ("Gemini", "https://aistudio.google.com"),
 ]
+PANEL_CANDIDATES = [
+    "/Library/Frameworks/Python.framework/Versions/3.14/bin/python3",
+    "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+    "/usr/bin/python3",
+]
+
+
+def panel_python():
+    for p in PANEL_CANDIDATES:
+        if os.path.exists(p):
+            return p
+    return "/usr/bin/python3"
 
 # ---------- generic helpers ----------
 
@@ -137,6 +149,8 @@ def render(providers, now):
         else:
             lines.append(f"{p['name']} — {p['detail']} | color=gray size=12")
     lines.append("---")
+    panel = Path(__file__).resolve().parent / "llm_panel.py"
+    lines.append(f"Open panel | bash={panel_python()} param1={panel} terminal=false")
     lines.append("Refresh now | refresh=true")
     lines.append("Open dashboards")
     for name, url in DASHBOARDS:

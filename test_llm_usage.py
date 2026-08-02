@@ -54,6 +54,8 @@ def test_render_smoke():
     assert "---" in out
     assert "Codex" in out and "Cursor" in out
     assert "no CLI found" in out
+    assert "Open panel | bash=" in out
+    assert "param1=" in out and "llm_panel.py" in out and "terminal=false" in out
     assert "Refresh now" in out
 
 

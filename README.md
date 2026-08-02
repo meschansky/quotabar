@@ -29,6 +29,16 @@ percentage beside it.
 
 "re-login: …" rows mean that CLI's token expired — open/log into that CLI.
 
+## Control panel
+
+Click **Open panel** in the dropdown for a native window showing, per CLI:
+usage, the system instructions file (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
+Grok's `config.toml`), installed plugins, and skills with descriptions —
+each with an Open button that jumps to the real file. Read-only.
+
+The panel needs a Python with tkinter; the widget picks python.org
+3.14/3.13 if installed, else Apple's `/usr/bin/python3`.
+
 ## Dev
 - `./llm_usage.5m.py` — prints menu text; `--json` for raw data.
 - `python3 test_llm_usage.py` — offline unit tests.
