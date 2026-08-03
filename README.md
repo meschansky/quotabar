@@ -1,4 +1,4 @@
-<img src="assets/llm-usage-icon.png" alt="LLM Usage icon" width="112">
+<img src="NativeApp/Artwork/llm-usage-icon.png" alt="LLM Usage icon" width="112">
 
 # LLM Usage
 
@@ -10,10 +10,13 @@ the providers' own usage endpoints.
 ## Layout
 
     NativeApp/       the macOS app — where the work happens now
+      Artwork/       its source artwork
     python-widget/   the original SwiftBar implementation, kept as reference
-                     and rollback
-    assets/          brand assets, shared by both
+      assets/        its own copy of the artwork
     docs/            privacy, support, provider accuracy, release gates
+
+Nothing is shared between the two: `python-widget/` can be deleted outright
+without touching the app.
 
 ## The macOS app
 
@@ -78,9 +81,9 @@ The panel needs a Python with tkinter; the widget picks python.org
 3.14/3.13 if installed, else Apple's `/usr/bin/python3`.
 
 Provider tiles and dropdown rows use each vendor's own brand mark
-(`assets/logos/`, rendered from the SVGs bundled with CodexBar.app). The logos
-are trademarks of their respective owners and are used here only to identify
-each product in a personal dashboard.
+(`python-widget/assets/logos/`, rendered from the SVGs bundled with
+CodexBar.app). The logos are trademarks of their respective owners and are used
+here only to identify each product in a personal dashboard.
 
 ## Usage coach
 

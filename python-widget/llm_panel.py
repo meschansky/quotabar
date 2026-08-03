@@ -12,8 +12,7 @@ from pathlib import Path
 HOME = Path.home()
 CACHE_FILE = HOME / ".cache" / "llm-usage" / "state.json"
 HERE = Path(__file__).resolve().parent
-# Brand assets sit at the repository root, shared with the native app.
-ASSETS = HERE.parent / "assets"
+ASSETS = HERE / "assets"
 APP_ICON = ASSETS / "llm-usage-icon.png"
 RAIL_ICON = ASSETS / "llm-usage-icon-38.png"
 LOGO_DIR = ASSETS / "logos"

@@ -33,8 +33,7 @@ REARM_PCT = 85         # ...re-arm only after dropping below this (wobble guard)
 SWITCH_HOT_PCT = 85    # "this provider is nearly out"
 SWITCH_COOL_PCT = 40   # "...that one has room"
 IDLE_RATE = 0.05
-# Brand assets sit at the repository root, shared with the native app.
-ASSETS = Path(__file__).resolve().parent.parent / "assets"
+ASSETS = Path(__file__).resolve().parent / "assets"
 MENUBAR_ICON = ASSETS / "llm-usage-menubar-template.png"
 LOGO_DIR = ASSETS / "logos"
 TIMEOUT = 8

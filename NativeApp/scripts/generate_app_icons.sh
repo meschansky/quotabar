@@ -2,7 +2,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ASSETS="${SCRIPT_DIR}/../../assets"
+# Source artwork, inside NativeApp so the app depends on nothing outside it.
+REPO_ASSETS="${SCRIPT_DIR}/../Artwork"
 SOURCE_ICON="${REPO_ASSETS}/llm-usage-icon.png"
 OUTDIR="${SCRIPT_DIR}/../LLMUsage/Resources/Assets.xcassets/AppIcon.appiconset"
 

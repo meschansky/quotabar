@@ -8,6 +8,11 @@ implementation actually does — not against someone's reading of it.
 All inputs are synthetic: no credentials, no real session content, no personal
 paths. Timestamps are fixed constants so regenerating produces a stable file.
 
+This is the only thing in the project that reads `python-widget/`. The generated
+JSON is committed, so the Swift tests keep passing after that directory is
+deleted — only regeneration would stop working, and by then there is nothing
+left to stay in parity with.
+
     python3 NativeApp/LLMUsageTests/Fixtures/generate_fixtures.py
 """
 import importlib.util
