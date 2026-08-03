@@ -19,12 +19,13 @@ final class NotificationServiceTests: XCTestCase {
 
     private func forecast(_ label: String = "5h", percent: Double,
                           state: ForecastState, emptyIn: TimeInterval? = 1_200,
-                          resetsIn: TimeInterval? = 2_700) -> UsageForecast {
+                          resetsIn: TimeInterval? = 2_700,
+                          leadTime: TimeInterval? = 1_500) -> UsageForecast {
         UsageForecast(label: label, usedPercent: percent, rate: 30,
                       resetsAt: resetsIn.map { now.addingTimeInterval($0) },
                       state: state, emptyIn: emptyIn,
                       resetIn: resetsIn, sparePercent: nil,
-                      leadTime: 1_500, safeRate: 10)
+                      leadTime: leadTime, safeRate: 10)
     }
 
     // MARK: - Running out
@@ -104,6 +105,18 @@ final class NotificationServiceTests: XCTestCase {
         XCTAssertEqual(alerts.filter { $0.kind == .threshold }.count, 1)
     }
 
+    func testDisablingForecastAlertsSuppressesOnlyRunningOut() {
+        var memory = NotificationPlanning.Memory()
+        let alerts = planner.plan(
+            snapshots: [snapshot(.claude, percent: 95)],
+            forecasts: [.claude: [forecast(percent: 95, state: .unsafe)]],
+            advisor: AdvisorSummary(), memory: &memory, now: now,
+            threshold: 90, forecastAlertsEnabled: false)
+
+        XCTAssertTrue(alerts.filter { $0.kind == .runningOut }.isEmpty)
+        XCTAssertEqual(alerts.filter { $0.kind == .threshold }.count, 1)
+    }
+
     // MARK: - What must never alarm
 
     func testAnApproximateWindowNeverRaisesAnAlarm() {
@@ -137,9 +150,36 @@ final class NotificationServiceTests: XCTestCase {
         XCTAssertTrue(alerts.isEmpty)
     }
 
+    func testADisabledProviderProducesNoAlertOrSwitchSuggestionAboutIt() {
+        var advisor = advisor(best: .codex, previousReady: false)
+        advisor.ranked.append(RankedProvider(provider: .grok, capacityHours: 6,
+                                             approximate: false, estimated: false))
+        var memory = NotificationPlanning.Memory()
+        memory.lastBest = .claude
+        let enabledWithoutClaude = Set(ProviderID.allCases).subtracting([.claude])
+
+        let claudeDisabled = planner.plan(
+            snapshots: [snapshot(.claude, percent: 95)],
+            forecasts: [.claude: [forecast(percent: 95, state: .unsafe)]],
+            advisor: advisor, memory: &memory, now: now,
+            enabledProviders: enabledWithoutClaude)
+
+        XCTAssertTrue(claudeDisabled.isEmpty)
+
+        memory = NotificationPlanning.Memory()
+        memory.lastBest = .claude
+        let enabledWithoutCodex = Set(ProviderID.allCases).subtracting([.codex])
+        let codexDisabled = planner.plan(
+            snapshots: [snapshot(.claude, percent: 20)], forecasts: [:],
+            advisor: advisor, memory: &memory, now: now,
+            enabledProviders: enabledWithoutCodex)
+
+        XCTAssertTrue(codexDisabled.isEmpty)
+    }
+
     // MARK: - Wording
 
-    func testAlertBodiesNameTheProviderReasonResetAndFallback() {
+    func testRunningOutAlertMatchesThePrototypeWording() throws {
         var memory = NotificationPlanning.Memory()
         var advisor = AdvisorSummary()
         advisor.ranked = [
@@ -149,15 +189,29 @@ final class NotificationServiceTests: XCTestCase {
                            approximate: false, estimated: false),
         ]
         let alerts = planner.plan(
-            snapshots: [snapshot(.claude, percent: 88)],
-            forecasts: [.claude: [forecast(percent: 88, state: .unsafe)]],
+            snapshots: [snapshot(.claude, percent: 85)],
+            forecasts: [.claude: [forecast(percent: 85, state: .unsafe,
+                                           leadTime: 39 * 60)]],
             advisor: advisor, memory: &memory, now: now)
 
-        let alert = try? XCTUnwrap(alerts.first { $0.kind == .runningOut })
-        XCTAssertEqual(alert?.title, "Claude 5h at 88%")
-        XCTAssertEqual(alert?.body.contains("Runs out in about 20m"), true)
-        XCTAssertEqual(alert?.body.contains("Resets in 45m"), true)
-        XCTAssertEqual(alert?.body.contains("Use Codex instead"), true)
+        let alert = try XCTUnwrap(alerts.first { $0.kind == .runningOut })
+        XCTAssertEqual(alert.title, "Claude · 5-hour window at 85%")
+        XCTAssertEqual(
+            alert.body,
+            "On pace to run out 39 minutes before reset. "
+                + "Codex has ≈9h available — switch now to stay unblocked.")
+    }
+
+    func testRunningOutAlertUsesProseForLongerLeadTimes() throws {
+        var memory = NotificationPlanning.Memory()
+        let alerts = planner.plan(
+            snapshots: [snapshot(.claude, percent: 85)],
+            forecasts: [.claude: [forecast(percent: 85, state: .unsafe,
+                                           leadTime: 65 * 60)]],
+            advisor: AdvisorSummary(), memory: &memory, now: now)
+
+        let alert = try XCTUnwrap(alerts.first { $0.kind == .runningOut })
+        XCTAssertEqual(alert.body, "On pace to run out 1 hour 5 minutes before reset.")
     }
 
     func testAnApproximateProviderIsNeverOfferedAsTheFallback() {
@@ -174,8 +228,126 @@ final class NotificationServiceTests: XCTestCase {
             forecasts: [.claude: [forecast(percent: 88, state: .unsafe)]],
             advisor: advisor, memory: &memory, now: now)
         let body = alerts.first?.body ?? ""
-        XCTAssertTrue(body.contains("Use Codex instead"), body)
+        XCTAssertTrue(body.contains("Codex has ≈9h available"), body)
         XCTAssertFalse(body.contains("Gemini"), body)
+    }
+
+    func testEstimatedFallbackCapacityDisclosesTheInference() throws {
+        var memory = NotificationPlanning.Memory()
+        var advisor = AdvisorSummary()
+        advisor.ranked = [
+            RankedProvider(provider: .claude, capacityHours: 0.4,
+                           approximate: false, estimated: false),
+            RankedProvider(provider: .codex, capacityHours: 9,
+                           approximate: false, estimated: true),
+        ]
+        let alerts = planner.plan(
+            snapshots: [snapshot(.claude, percent: 85)],
+            forecasts: [.claude: [forecast(percent: 85, state: .unsafe)]],
+            advisor: advisor, memory: &memory, now: now)
+
+        let alert = try XCTUnwrap(alerts.first { $0.kind == .runningOut })
+        XCTAssertTrue(alert.body.contains("≈9h available (est.)"), alert.body)
+    }
+
+    // MARK: - Reset
+
+    func testAResetAlertsOnceInTheNewPeriodAndUsesExactWording() throws {
+        var memory = NotificationPlanning.Memory()
+        _ = planner.plan(
+            snapshots: [snapshot(.claude, percent: 85, resetsIn: 2_700)],
+            forecasts: [.claude: [forecast(percent: 85, state: .tight,
+                                           resetsIn: 2_700)]],
+            advisor: AdvisorSummary(), memory: &memory, now: now)
+
+        let resetSnapshots = [snapshot(.claude, percent: 0.4, resetsIn: 2_761)]
+        let resetForecasts: [ProviderID: [UsageForecast]] = [
+            .claude: [forecast(percent: 0.4, state: .safe, resetsIn: 2_761)],
+        ]
+        let first = planner.plan(snapshots: resetSnapshots, forecasts: resetForecasts,
+                                 advisor: AdvisorSummary(), memory: &memory, now: now)
+        let alert = try XCTUnwrap(first.first { $0.kind == .reset })
+        XCTAssertEqual(alert.title, "Claude reset — window is fresh")
+        XCTAssertEqual(
+            alert.body,
+            "The 5-hour window reset with 0% used. "
+                + "Safe to move long-running work back to Claude.")
+
+        let second = planner.plan(snapshots: resetSnapshots, forecasts: resetForecasts,
+                                  advisor: AdvisorSummary(), memory: &memory, now: now)
+        XCTAssertTrue(second.filter { $0.kind == .reset }.isEmpty)
+        let current = try XCTUnwrap(resetSnapshots.first?.windows.first)
+        let currentKey = UsageCoordinator.alertKey(provider: .claude, window: current)
+        XCTAssertTrue(memory.alerts[currentKey]?.notifiedReset == true)
+    }
+
+    func testAFirstEverLowReadingIsNotAReset() {
+        var memory = NotificationPlanning.Memory()
+        let alerts = planner.plan(
+            snapshots: [snapshot(.claude, percent: 0, resetsIn: 2_761)],
+            forecasts: [.claude: [forecast(percent: 0, state: .safe,
+                                           resetsIn: 2_761)]],
+            advisor: AdvisorSummary(), memory: &memory, now: now)
+
+        XCTAssertTrue(alerts.filter { $0.kind == .reset }.isEmpty)
+    }
+
+    func testResetNeverAlertsForApproximateOrGatheringData() {
+        var approximateMemory = NotificationPlanning.Memory()
+        _ = planner.plan(
+            snapshots: [snapshot(.gemini, percent: 80, label: "~day",
+                                 approximate: true, resetsIn: 2_700)],
+            forecasts: [.gemini: [forecast("~day", percent: 80, state: .tight,
+                                           resetsIn: 2_700)]],
+            advisor: AdvisorSummary(), memory: &approximateMemory, now: now)
+        let approximate = planner.plan(
+            snapshots: [snapshot(.gemini, percent: 0, label: "~day",
+                                 approximate: true, resetsIn: 2_761)],
+            forecasts: [.gemini: [forecast("~day", percent: 0, state: .safe,
+                                           resetsIn: 2_761)]],
+            advisor: AdvisorSummary(), memory: &approximateMemory, now: now)
+        XCTAssertTrue(approximate.filter { $0.kind == .reset }.isEmpty)
+
+        var gatheringMemory = NotificationPlanning.Memory()
+        _ = planner.plan(
+            snapshots: [snapshot(.claude, percent: 80, resetsIn: 2_700)],
+            forecasts: [.claude: [forecast(percent: 80, state: .tight,
+                                           resetsIn: 2_700)]],
+            advisor: AdvisorSummary(), memory: &gatheringMemory, now: now)
+        let gathering = planner.plan(
+            snapshots: [snapshot(.claude, percent: 0, resetsIn: 2_761)],
+            forecasts: [.claude: [forecast(percent: 0, state: .gathering,
+                                           resetsIn: 2_761)]],
+            advisor: AdvisorSummary(), memory: &gatheringMemory, now: now)
+        XCTAssertTrue(gathering.filter { $0.kind == .reset }.isEmpty)
+    }
+
+    func testResetUsesTheExistingAdvanceAndDropBoundaries() {
+        func resetCount(advance: TimeInterval, currentPercent: Double) -> Int {
+            var memory = NotificationPlanning.Memory()
+            _ = planner.plan(
+                snapshots: [snapshot(.claude, percent: 80, resetsIn: 2_700)],
+                forecasts: [.claude: [forecast(percent: 80, state: .tight,
+                                               resetsIn: 2_700)]],
+                advisor: AdvisorSummary(), memory: &memory, now: now)
+            let currentReset = 2_700 + advance
+            let alerts = planner.plan(
+                snapshots: [snapshot(.claude, percent: currentPercent,
+                                     resetsIn: currentReset)],
+                forecasts: [.claude: [forecast(percent: currentPercent, state: .safe,
+                                               resetsIn: currentReset)]],
+                advisor: AdvisorSummary(), memory: &memory, now: now)
+            return alerts.filter { $0.kind == .reset }.count
+        }
+
+        XCTAssertEqual(resetCount(advance: ForecastEngine.resetAdvance,
+                                  currentPercent: 0), 0)
+        XCTAssertEqual(resetCount(advance: ForecastEngine.resetAdvance + 1,
+                                  currentPercent: 0), 1)
+        XCTAssertEqual(resetCount(advance: ForecastEngine.resetAdvance + 1,
+                                  currentPercent: ForecastEngine.resetDrop), 0)
+        XCTAssertEqual(resetCount(advance: ForecastEngine.resetAdvance + 1,
+                                  currentPercent: ForecastEngine.resetDrop - 0.1), 1)
     }
 
     // MARK: - Switch suggestion

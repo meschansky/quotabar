@@ -1,6 +1,10 @@
 import Combine
 import Foundation
 
+enum MenuBarDisplayMode: String, Codable, CaseIterable, Sendable {
+    case iconAndPercent, icon, percent
+}
+
 /// User preferences and small pieces of carried-over state.
 ///
 /// `UserDefaults` is thread-safe, so this is safe to share. The publisher lets
@@ -25,6 +29,9 @@ final class SettingsStore: ObservableObject, @unchecked Sendable {
         static let launchAtLogin = "launchAtLogin"
         static let automaticUpdates = "automaticUpdates"
         static let alertsEnabled = "alertsEnabled"
+        static let menuBarDisplayMode = "menuBarDisplayMode"
+        static let forecastAlertsEnabled = "forecastAlertsEnabled"
+        static let disabledAlertProviders = "disabledAlertProviders"
         static let plans = "plans"
         static let periodTrackers = "periodTrackers"
         static let alertState = "alertState"
@@ -88,6 +95,46 @@ final class SettingsStore: ObservableObject, @unchecked Sendable {
         set { defaults.set(newValue, forKey: Key.alertsEnabled) }
     }
 
+    var menuBarDisplayMode: MenuBarDisplayMode {
+        get {
+            defaults.string(forKey: Key.menuBarDisplayMode)
+                .flatMap(MenuBarDisplayMode.init(rawValue:)) ?? .iconAndPercent
+        }
+        set {
+            guard newValue != menuBarDisplayMode else { return }
+            objectWillChange.send()
+            defaults.set(newValue.rawValue, forKey: Key.menuBarDisplayMode)
+        }
+    }
+
+    var forecastAlertsEnabled: Bool {
+        get { defaults.object(forKey: Key.forecastAlertsEnabled) as? Bool ?? true }
+        set {
+            guard newValue != forecastAlertsEnabled else { return }
+            objectWillChange.send()
+            defaults.set(newValue, forKey: Key.forecastAlertsEnabled)
+        }
+    }
+
+    private var disabledAlertProviders: Set<ProviderID> {
+        get { decode(Key.disabledAlertProviders) ?? [] }
+        set { encode(newValue, for: Key.disabledAlertProviders) }
+    }
+
+    func alertsEnabled(for provider: ProviderID) -> Bool {
+        !disabledAlertProviders.contains(provider)
+    }
+
+    func setAlertsEnabled(_ enabled: Bool, for provider: ProviderID) {
+        var disabled = disabledAlertProviders
+        let changed = enabled
+            ? disabled.remove(provider) != nil
+            : disabled.insert(provider).inserted
+        guard changed else { return }
+        objectWillChange.send()
+        disabledAlertProviders = disabled
+    }
+
     var automaticUpdates: Bool {
         get { defaults.object(forKey: Key.automaticUpdates) as? Bool ?? true }
         set { defaults.set(newValue, forKey: Key.automaticUpdates) }
@@ -143,11 +190,28 @@ struct AlertRecord: Codable, Equatable, Sendable {
     var state: ForecastState?
     var notifiedUnsafe = false
     var notifiedThreshold = false
+    var notifiedReset = false
 
     init(state: ForecastState? = nil, notifiedUnsafe: Bool = false,
-         notifiedThreshold: Bool = false) {
+         notifiedThreshold: Bool = false, notifiedReset: Bool = false) {
         self.state = state
         self.notifiedUnsafe = notifiedUnsafe
         self.notifiedThreshold = notifiedThreshold
+        self.notifiedReset = notifiedReset
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case state, notifiedUnsafe, notifiedThreshold, notifiedReset
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        state = try container.decodeIfPresent(ForecastState.self, forKey: .state)
+        notifiedUnsafe = try container.decodeIfPresent(
+            Bool.self, forKey: .notifiedUnsafe) ?? false
+        notifiedThreshold = try container.decodeIfPresent(
+            Bool.self, forKey: .notifiedThreshold) ?? false
+        notifiedReset = try container.decodeIfPresent(
+            Bool.self, forKey: .notifiedReset) ?? false
     }
 }

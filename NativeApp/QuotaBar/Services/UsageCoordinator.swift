@@ -94,9 +94,14 @@ final class UsageCoordinator: ObservableObject {
     private func raiseAlerts(at timestamp: Date) {
         guard settings.alertsEnabled, let notifications else { return }
         var memory = settings.alertMemory
+        let enabledProviders = Set(ProviderID.allCases.filter {
+            settings.alertsEnabled(for: $0)
+        })
         let alerts = planner.plan(snapshots: snapshots, forecasts: forecasts,
                                   advisor: advisor, memory: &memory, now: timestamp,
-                                  threshold: settings.alertThreshold)
+                                  threshold: settings.alertThreshold,
+                                  forecastAlertsEnabled: settings.forecastAlertsEnabled,
+                                  enabledProviders: enabledProviders)
         settings.alertMemory = memory
         notifications.deliver(alerts)
     }
