@@ -51,6 +51,16 @@ final class AppEnvironment: ObservableObject {
         return [ClaudeProvider(), CodexProvider(), GrokProvider(), gemini]
     }
 
+    /// First-launch work, then the first refresh.
+    func start() async {
+        guard !hasStarted else { return }
+        hasStarted = true
+        await importLegacyDataIfNeeded()
+        await coordinator.refresh()
+    }
+
+    private var hasStarted = false
+
     /// Brings the SwiftBar widget's history across on first launch. The source
     /// files are only read; the widget keeps working either way.
     func importLegacyDataIfNeeded() async {
