@@ -130,9 +130,11 @@ struct ProviderDetailView: View {
                 }
 
                 CapacityBar(percent: window.usedPercent,
+                            projectedPercent: window.projectedPercent,
                             approximate: window.approximate,
                             height: 14,
-                            verticalInset: 4)
+                            verticalInset: 4,
+                            threshold: window.threshold)
 
                 if let forecast = window.forecast {
                     Text(headline(for: forecast))

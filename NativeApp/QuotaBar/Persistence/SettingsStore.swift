@@ -1,16 +1,18 @@
+import Combine
 import Foundation
 
 /// User preferences and small pieces of carried-over state.
 ///
-/// `UserDefaults` is thread-safe, so this is safe to share; the class itself
-/// holds no mutable state of its own.
-final class SettingsStore: @unchecked Sendable {
+/// `UserDefaults` is thread-safe, so this is safe to share. The publisher lets
+/// presentation roots redraw immediately when the live alert threshold moves.
+final class SettingsStore: ObservableObject, @unchecked Sendable {
 
     /// Refresh intervals the UI offers, in seconds.
     static let allowedRefreshIntervals: [TimeInterval] = [60, 300, 600, 900]
     static let defaultGeminiDailyCap = 1_000
 
     private let defaults: UserDefaults
+    let objectWillChange = ObservableObjectPublisher()
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -68,7 +70,12 @@ final class SettingsStore: @unchecked Sendable {
             let stored = defaults.double(forKey: Key.alertThreshold)
             return stored > 0 ? stored : UsageThresholds.warningPercent
         }
-        set { defaults.set(min(100, max(1, newValue)), forKey: Key.alertThreshold) }
+        set {
+            let value = min(100, max(1, newValue))
+            guard value != alertThreshold else { return }
+            objectWillChange.send()
+            defaults.set(value, forKey: Key.alertThreshold)
+        }
     }
 
     var launchAtLogin: Bool {

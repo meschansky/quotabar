@@ -13,6 +13,16 @@ enum ProviderID: String, Codable, CaseIterable, Sendable {
         rawValue.prefix(1).uppercased() + rawValue.dropFirst()
     }
 
+    /// How this provider's usage number was obtained. Inferred usage is never
+    /// described as measured.
+    var usageProvenance: String {
+        switch self {
+        case .claude, .codex: "measured"
+        case .grok: "from logs"
+        case .gemini: "estimated"
+        }
+    }
+
     init?(caseInsensitive raw: String) {
         self.init(rawValue: raw.lowercased())
     }

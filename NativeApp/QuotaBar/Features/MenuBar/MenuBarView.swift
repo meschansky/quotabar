@@ -97,7 +97,9 @@ struct MenuBarView: View {
                     .foregroundStyle(.secondary)
                     .frame(width: 44, alignment: .leading)
                 CapacityBar(percent: window.usedPercent,
-                            approximate: window.approximate)
+                            projectedPercent: window.projectedPercent,
+                            approximate: window.approximate,
+                            threshold: window.threshold)
                 Text(window.percentText)
                     .font(.caption)
                     .monospacedDigit()

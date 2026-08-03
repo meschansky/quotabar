@@ -36,6 +36,11 @@ final class UsageModelTests: XCTestCase {
         XCTAssertEqual(ProviderID.gemini.displayName, "Gemini")
     }
 
+    func testProviderUsageProvenanceNamesHowEachNumberWasObtained() {
+        XCTAssertEqual(ProviderID.allCases.map(\.usageProvenance),
+                       ["measured", "measured", "from logs", "estimated"])
+    }
+
     // The Python implementation writes "Claude"/"Codex"/… into state.json and
     // history.jsonl, so decoding has to accept the capitalised spelling.
     func testProviderIDDecodesCaseInsensitively() throws {
@@ -122,6 +127,65 @@ final class UsageModelTests: XCTestCase {
         let never = UsageWindow(label: "week", usedPercent: 12,
                                 resetsAt: nil, approximate: false)
         XCTAssertEqual(never.id, "week|0.0")
+    }
+
+    func testSpokenWindowNamesAreSharedAcrossPresentationSurfaces() {
+        let reset = Date(timeIntervalSince1970: 1_785_715_200)
+        let labels = ["5h", "week", "opus", "~day"]
+        let names = labels.map {
+            UsageWindow(label: $0, usedPercent: 20, resetsAt: reset,
+                        approximate: $0.hasPrefix("~")).spokenName
+        }
+        XCTAssertEqual(names,
+                       ["5-hour window", "weekly window", "Opus window", "daily window"])
+    }
+
+    // MARK: - Forecast projection
+
+    func testProjectedPercentIsNilWhileForecastIsGathering() {
+        let forecast = UsageForecast(
+            label: "5h", usedPercent: 40, rate: 10, resetsAt: nil,
+            state: .gathering, emptyIn: nil, resetIn: 3_600,
+            sparePercent: nil, leadTime: nil, safeRate: nil)
+        XCTAssertNil(forecast.projectedPercent)
+    }
+
+    func testProjectedPercentIsNilWithoutAMeasuredRate() {
+        let forecast = UsageForecast(
+            label: "5h", usedPercent: 40, rate: nil, resetsAt: nil,
+            state: .safe, emptyIn: nil, resetIn: 3_600,
+            sparePercent: 60, leadTime: nil, safeRate: nil)
+        XCTAssertNil(forecast.projectedPercent)
+    }
+
+    func testProjectedPercentUsesRateAndTimeRemaining() {
+        let forecast = UsageForecast(
+            label: "5h", usedPercent: 40, rate: 6.5, resetsAt: nil,
+            state: .safe, emptyIn: nil, resetIn: 7_200,
+            sparePercent: 47, leadTime: nil, safeRate: nil)
+        XCTAssertEqual(forecast.projectedPercent, 53)
+    }
+
+    func testProjectedPercentIsClampedAtOneHundred() {
+        let forecast = UsageForecast(
+            label: "5h", usedPercent: 95, rate: 20, resetsAt: nil,
+            state: .unsafe, emptyIn: 900, resetIn: 3_600,
+            sparePercent: nil, leadTime: 2_700, safeRate: nil)
+        XCTAssertEqual(forecast.projectedPercent, 100)
+    }
+
+    func testProjectedPercentAddsNoEncodedForecastKey() throws {
+        let forecast = UsageForecast(
+            label: "5h", usedPercent: 40, rate: 6.5, resetsAt: nil,
+            state: .safe, emptyIn: nil, resetIn: 7_200,
+            sparePercent: 47, leadTime: nil, safeRate: nil)
+        let object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: JSONEncoder.llmUsage.encode(forecast))
+                as? [String: Any])
+        XCTAssertEqual(Set(object.keys),
+                       ["label", "used_pct", "rate", "state", "reset_in", "spare_pct"])
+        XCTAssertNil(object["projectedPercent"])
+        XCTAssertNil(object["projected_percent"])
     }
 
     // MARK: - Activity samples

@@ -15,7 +15,8 @@ struct QuotaBarApp: App {
         MenuBarExtra {
             MenuBarRoot(environment: environment)
         } label: {
-            MenuBarLabel(coordinator: environment.coordinator)
+            MenuBarLabel(coordinator: environment.coordinator,
+                         settings: environment.settings)
         }
         .menuBarExtraStyle(.window)
 
@@ -67,11 +68,13 @@ private struct OnboardingRoot: View {
 /// The menu-bar title. No provider trademark appears here — only our own mark.
 private struct MenuBarLabel: View {
     @ObservedObject var coordinator: UsageCoordinator
+    @ObservedObject var settings: SettingsStore
 
     var body: some View {
         let presentation = MenuBarPresentation(snapshots: coordinator.snapshots,
                                                forecasts: coordinator.forecasts,
-                                               advisor: coordinator.advisor)
+                                               advisor: coordinator.advisor,
+                                               threshold: settings.alertThreshold)
         HStack(spacing: 3) {
             Image("MenuBarIcon")
                 .renderingMode(.template)
@@ -84,8 +87,14 @@ private struct MenuBarLabel: View {
 
 private struct MenuBarRoot: View {
     @ObservedObject var environment: AppEnvironment
+    @ObservedObject private var settings: SettingsStore
     @Environment(\.openWindow) private var openWindow
     @State private var now = Date()
+
+    init(environment: AppEnvironment) {
+        self.environment = environment
+        _settings = ObservedObject(wrappedValue: environment.settings)
+    }
 
     var body: some View {
         MenuBarView(presentation: presentation,
@@ -115,6 +124,7 @@ private struct MenuBarRoot: View {
         MenuBarPresentation(snapshots: environment.coordinator.snapshots,
                             forecasts: environment.coordinator.forecasts,
                             advisor: environment.coordinator.advisor,
+                            threshold: settings.alertThreshold,
                             now: now)
     }
 
@@ -122,8 +132,14 @@ private struct MenuBarRoot: View {
 
 private struct DashboardRoot: View {
     @ObservedObject var environment: AppEnvironment
+    @ObservedObject private var settings: SettingsStore
     @State private var now = Date()
     @State private var series: [ProviderID: HistorySeries] = [:]
+
+    init(environment: AppEnvironment) {
+        self.environment = environment
+        _settings = ObservedObject(wrappedValue: environment.settings)
+    }
 
     var body: some View {
         DashboardView(presentation: presentation,
@@ -139,6 +155,7 @@ private struct DashboardRoot: View {
         MenuBarPresentation(snapshots: environment.coordinator.snapshots,
                             forecasts: environment.coordinator.forecasts,
                             advisor: environment.coordinator.advisor,
+                            threshold: settings.alertThreshold,
                             now: now)
     }
 

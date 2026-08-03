@@ -19,11 +19,17 @@ final class MenuBarPresentationTests: XCTestCase {
             status: status, detail: detail, fetchedAt: now)
     }
 
-    private func forecast(_ label: String = "5h",
-                          state: ForecastState) -> UsageForecast {
-        UsageForecast(label: label, usedPercent: 90, rate: 30, resetsAt: nil,
-                      state: state, emptyIn: nil, resetIn: nil, sparePercent: nil,
-                      leadTime: nil, safeRate: nil)
+    private func forecast(label: String = "5h",
+                          usedPercent: Double = 90,
+                          rate: Double? = 30,
+                          state: ForecastState,
+                          emptyIn: TimeInterval? = nil,
+                          resetIn: TimeInterval? = nil,
+                          sparePercent: Double? = nil,
+                          leadTime: TimeInterval? = nil) -> UsageForecast {
+        UsageForecast(label: label, usedPercent: usedPercent, rate: rate, resetsAt: nil,
+                      state: state, emptyIn: emptyIn, resetIn: resetIn,
+                      sparePercent: sparePercent, leadTime: leadTime, safeRate: nil)
     }
 
     // MARK: - Title
@@ -33,6 +39,15 @@ final class MenuBarPresentationTests: XCTestCase {
             snapshot(.claude, 41), snapshot(.codex, 77), snapshot(.grok, 12),
         ], now: now)
         XCTAssertEqual(presentation.title, "77%")
+    }
+
+    func testApproximateWorstWindowKeepsItsInferenceMarkerInTheTitle() {
+        let presentation = MenuBarPresentation(snapshots: [
+            snapshot(.gemini, 41, label: "~day", approximate: true),
+        ], now: now)
+        XCTAssertEqual(presentation.title, "~41%")
+        XCTAssertEqual(presentation.accessibilityLabel,
+                       "QuotaBar, approximately 41 percent used")
     }
 
     func testAWindowOnADisconnectedProviderIsNotCounted() {
@@ -48,19 +63,41 @@ final class MenuBarPresentationTests: XCTestCase {
                                            now: now).tint, .calm)
         XCTAssertEqual(MenuBarPresentation(snapshots: [snapshot(.claude, 60)],
                                            now: now).tint, .caution)
-        XCTAssertEqual(MenuBarPresentation(snapshots: [snapshot(.claude, 85)],
+        XCTAssertEqual(MenuBarPresentation(snapshots: [snapshot(.claude, 89.9)],
                                            now: now).tint, .caution)
-        XCTAssertEqual(MenuBarPresentation(snapshots: [snapshot(.claude, 85.1)],
+        XCTAssertEqual(MenuBarPresentation(snapshots: [snapshot(.claude, 90)],
+                                           now: now).tint, .critical)
+    }
+
+    func testMovingTheThresholdMovesTheCriticalBoundary() {
+        let snapshots = [snapshot(.claude, 72)]
+        XCTAssertEqual(MenuBarPresentation(snapshots: snapshots, threshold: 75,
+                                           now: now).tint, .caution)
+        XCTAssertEqual(MenuBarPresentation(snapshots: snapshots, threshold: 70,
                                            now: now).tint, .critical)
     }
 
     func testAnUnsafeForecastTurnsTheTitleCriticalEvenAtLowUsage() {
         let presentation = MenuBarPresentation(
-            snapshots: [snapshot(.claude, 30)],
-            forecasts: [.claude: [forecast(state: .unsafe)]], now: now)
+            snapshots: [snapshot(.claude, 62)],
+            forecasts: [.claude: [forecast(usedPercent: 62, state: .unsafe)]],
+            now: now)
         XCTAssertEqual(presentation.tint, .critical)
         XCTAssertTrue(presentation.showsWarning)
         XCTAssertTrue(presentation.accessibilityLabel.contains("running out"))
+    }
+
+    func testUnsafeApproximateForecastCannotPromoteTheMenuBarWarning() {
+        let presentation = MenuBarPresentation(
+            snapshots: [snapshot(.gemini, 62, label: "~day", approximate: true)],
+            forecasts: [.gemini: [forecast(label: "~day", usedPercent: 62,
+                                                 state: .unsafe)]],
+            now: now)
+        XCTAssertEqual(presentation.title, "~62%")
+        XCTAssertEqual(presentation.tint, .caution)
+        XCTAssertFalse(presentation.showsWarning)
+        XCTAssertEqual(presentation.accessibilityLabel,
+                       "QuotaBar, approximately 62 percent used")
     }
 
     func testEveryProviderFailingShowsAnEmDashRatherThanZero() {
@@ -141,6 +178,75 @@ final class MenuBarPresentationTests: XCTestCase {
         XCTAssertNil(never.rows.first?.windows.first?.countdown(at: now))
     }
 
+    // MARK: - Forecast presentation
+
+    private func presentedWindow(percent: Double = 55,
+                                 approximate: Bool = false,
+                                 forecast value: UsageForecast) throws
+        -> MenuBarPresentation.Window {
+        let presentation = MenuBarPresentation(
+            snapshots: [snapshot(approximate ? .gemini : .claude, percent,
+                                 label: value.label, approximate: approximate)],
+            forecasts: [approximate ? .gemini : .claude: [value]], now: now)
+        return try XCTUnwrap(presentation.rows.first?.windows.first)
+    }
+
+    func testUnsafeForecastNamesEmptyTimeAndLeadTimeInCriticalTint() throws {
+        let window = try presentedWindow(forecast: forecast(
+            state: .unsafe, emptyIn: 40 * 60, resetIn: 79 * 60,
+            leadTime: 39 * 60))
+        XCTAssertEqual(window.noteText, "Empty in ~40m — 39m before reset")
+        XCTAssertEqual(window.noteTint, Palette.over)
+    }
+
+    func testTightForecastNamesOnlyEmptyTimeInWatchTint() throws {
+        let window = try presentedWindow(forecast: forecast(
+            state: .tight, emptyIn: 40 * 60))
+        XCTAssertEqual(window.noteText, "Empty in ~40m")
+        XCTAssertEqual(window.noteTint, Palette.watch)
+    }
+
+    func testSafeBurningForecastNamesSpareCapacityInTertiaryTint() throws {
+        let window = try presentedWindow(forecast: forecast(
+            rate: 1.2, state: .safe, sparePercent: 12.4))
+        XCTAssertEqual(window.noteText, "On pace · 12% spare at reset")
+        XCTAssertEqual(window.noteTint, Palette.tertiary)
+    }
+
+    func testSafeIdleForecastSaysThereIsNoMeaningfulBurn() throws {
+        let window = try presentedWindow(forecast: forecast(
+            rate: 0.04, state: .safe, sparePercent: 45))
+        XCTAssertEqual(window.noteText, "No meaningful burn")
+        XCTAssertEqual(window.noteTint, Palette.tertiary)
+    }
+
+    func testGatheringForecastUsesTheExactLearningCopy() throws {
+        let window = try presentedWindow(forecast: forecast(
+            rate: nil, state: .gathering))
+        XCTAssertEqual(window.noteText, "Gathering data…")
+        XCTAssertEqual(window.noteTint, Palette.faint)
+    }
+
+    func testApproximateWindowOverridesForecastAndSuppressesProjection() throws {
+        let window = try presentedWindow(
+            percent: 41, approximate: true,
+            forecast: forecast(label: "~day", usedPercent: 41, rate: 12,
+                               state: .unsafe, emptyIn: 900, resetIn: 3_600,
+                               leadTime: 2_700))
+        XCTAssertEqual(window.noteText,
+                       "Estimated — no forecast on inferred numbers")
+        XCTAssertEqual(window.noteTint, Palette.faint)
+        XCTAssertNil(window.projectedPercent)
+    }
+
+    func testMeasuredWindowExposesProjectedPercentToTheCapacityBar() throws {
+        let window = try presentedWindow(
+            percent: 40,
+            forecast: forecast(usedPercent: 40, rate: 6.5, state: .safe,
+                               resetIn: 7_200, sparePercent: 47))
+        XCTAssertEqual(window.projectedPercent, 53)
+    }
+
     // MARK: - Advisor
 
     private func advisor(withSizes: Bool) -> AdvisorSummary {
@@ -197,6 +303,33 @@ final class MenuBarPresentationTests: XCTestCase {
                        "Ready for: quick fix ✓ · feature ✓ · long run ✗")
     }
 
+    func testReadinessChipsKeepTaskSizeOrderAndTriStateValues() {
+        var summary = advisor(withSizes: true)
+        summary.readiness[.codex] = [
+            .longRun: .unknown, .quickFix: .notReady, .feature: .ready,
+        ]
+        let presentation = MenuBarPresentation(
+            snapshots: [snapshot(.codex, 20)], advisor: summary, now: now)
+        XCTAssertEqual(presentation.readinessChips.map(\.0),
+                       [.quickFix, .feature, .longRun])
+        XCTAssertEqual(presentation.readinessChips.map(\.1),
+                       [.notReady, .ready, .unknown])
+    }
+
+    func testRecommendationExposesSplitPopoverAndOverviewWording() throws {
+        let presentation = MenuBarPresentation(
+            snapshots: [snapshot(.codex, 20)],
+            advisor: advisor(withSizes: true), now: now)
+        let recommendation = try XCTUnwrap(presentation.recommendation)
+        XCTAssertEqual(recommendation.headline, "Use Codex now")
+        XCTAssertEqual(recommendation.capacityChip,
+                       "≈9h 30m left at your pace (est.)")
+        XCTAssertEqual(recommendation.overviewCapacityChip,
+                       "≈9h 30m of your typical work (est.)")
+        XCTAssertEqual(recommendation.fallbackLine,
+                       "Fallback Grok ≈6h · from your typical session lengths")
+    }
+
     func testCapacityFormatting() {
         typealias Recommendation = MenuBarPresentation.Recommendation
         XCTAssertEqual(Recommendation.hours(0.5), "30m")
@@ -214,5 +347,19 @@ final class MenuBarPresentationTests: XCTestCase {
         ], advisor: summary, now: now)
         XCTAssertEqual(presentation.recommendation?.summary,
                        "Use Gemini now (≈11h) (approx, est.)")
+    }
+
+    func testCompatibilitySummaryDisclosesAnInferredFallback() {
+        var summary = AdvisorSummary()
+        summary.ranked = [
+            RankedProvider(provider: .codex, capacityHours: 9,
+                           approximate: false, estimated: false),
+            RankedProvider(provider: .gemini, capacityHours: 6,
+                           approximate: true, estimated: true),
+        ]
+        let presentation = MenuBarPresentation(
+            snapshots: [snapshot(.codex, 20)], advisor: summary, now: now)
+        XCTAssertEqual(presentation.recommendation?.summary,
+                       "Use Codex now (≈9h) · fallback Gemini (≈6h) (approx, est.)")
     }
 }

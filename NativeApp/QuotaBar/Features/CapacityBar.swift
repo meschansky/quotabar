@@ -8,8 +8,7 @@ struct CapacityBar: View {
     var approximate = false
     var height: CGFloat = 12
     var verticalInset: CGFloat = 3
-    /// Compatibility bridge until settings are threaded through presentation.
-    var threshold = 85.0
+    var threshold = UsageThresholds.warningPercent
 
     var body: some View {
         GeometryReader { geometry in

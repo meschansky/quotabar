@@ -4,19 +4,20 @@ import Foundation
 ///
 /// Pure and `Equatable` so the wording, colours and ordering can be tested
 /// without a running app.
-struct MenuBarPresentation: Equatable {
+struct MenuBarPresentation: Equatable, Sendable {
 
-    /// Matches the reference: green below 60, orange through 85, red above.
-    enum Tint: Equatable {
+    /// Calm below 60, caution up to the live threshold, then critical.
+    enum Tint: Equatable, Sendable {
         case calm, caution, critical, unavailable
     }
 
-    struct Window: Equatable, Identifiable {
+    struct Window: Equatable, Identifiable, Sendable {
         let label: String
         let usedPercent: Double
         let resetsAt: Date?
         let approximate: Bool
         let forecast: UsageForecast?
+        let threshold: Double
 
         var id: String { label }
 
@@ -24,6 +25,52 @@ struct MenuBarPresentation: Equatable {
         var percentText: String {
             let rounded = Int(Statistics.roundHalfToEven(usedPercent))
             return approximate ? "~\(rounded)%" : "\(rounded)%"
+        }
+
+        /// Forecast extension for the capacity bar. Approximate windows are
+        /// suppressed here so no view can accidentally render inferred data as
+        /// a measured projection.
+        var projectedPercent: Double? {
+            approximate ? nil : forecast?.projectedPercent
+        }
+
+        var noteText: String {
+            if approximate {
+                return "Estimated — no forecast on inferred numbers"
+            }
+            guard let forecast else { return "Gathering data…" }
+            switch forecast.state {
+            case .unsafe:
+                guard let emptyIn = forecast.emptyIn else { return "Gathering data…" }
+                var text = "Empty in ~\(UsageCoordinator.shortDuration(emptyIn))"
+                if let leadTime = forecast.leadTime {
+                    text += " — \(UsageCoordinator.shortDuration(leadTime)) before reset"
+                }
+                return text
+            case .tight:
+                guard let emptyIn = forecast.emptyIn else { return "Gathering data…" }
+                return "Empty in ~\(UsageCoordinator.shortDuration(emptyIn))"
+            case .safe:
+                if let rate = forecast.rate, rate < ForecastEngine.idleRate {
+                    return "No meaningful burn"
+                }
+                if let spare = forecast.sparePercent {
+                    return "On pace · \(Int(Statistics.roundHalfToEven(spare)))% spare at reset"
+                }
+                return "On pace"
+            case .gathering:
+                return "Gathering data…"
+            }
+        }
+
+        var noteTint: RGB {
+            if approximate { return Palette.faint }
+            return switch forecast?.state {
+            case .unsafe: Palette.over
+            case .tight: Palette.watch
+            case .safe: Palette.tertiary
+            case .gathering, .none: Palette.faint
+            }
         }
 
         func countdown(at now: Date) -> String? {
@@ -34,7 +81,7 @@ struct MenuBarPresentation: Equatable {
         }
     }
 
-    struct Row: Equatable, Identifiable {
+    struct Row: Equatable, Identifiable, Sendable {
         let provider: ProviderID
         let status: ProviderStatus
         /// "stale 12m", "codex CLI not found" — never a bare error dump.
@@ -48,13 +95,15 @@ struct MenuBarPresentation: Equatable {
         var isUnavailable: Bool { windows.isEmpty }
     }
 
-    struct Recommendation: Equatable {
+    struct Recommendation: Equatable, Sendable {
         let provider: ProviderID
         let capacityHours: Double
         let approximate: Bool
         let estimated: Bool
         let fallback: ProviderID?
         let fallbackCapacityHours: Double?
+        let fallbackApproximate: Bool
+        let fallbackEstimated: Bool
     }
 
     /// "41%" or an em dash when nothing could be read at all.
@@ -67,11 +116,15 @@ struct MenuBarPresentation: Equatable {
     let recommendation: Recommendation?
     let readiness: [TaskSize: Readiness]
     let isLearning: Bool
+    let threshold: Double
 
     init(snapshots: [UsageSnapshot],
          forecasts: [ProviderID: [UsageForecast]] = [:],
          advisor: AdvisorSummary = AdvisorSummary(),
+         threshold: Double = UsageThresholds.warningPercent,
          now: Date = Date()) {
+
+        self.threshold = threshold
 
         // Providers always appear in the same order, whatever order they
         // finished refreshing in.
@@ -86,28 +139,42 @@ struct MenuBarPresentation: Equatable {
                 windows: snapshot.windows.map { window in
                     Window(label: window.label, usedPercent: window.usedPercent,
                            resetsAt: window.resetsAt, approximate: window.approximate,
-                           forecast: windowForecasts.first { $0.label == window.label })
+                           forecast: windowForecasts.first { $0.label == window.label },
+                           threshold: threshold)
                 })
         }
 
         let live = snapshots.filter(\.hasUsableUsage)
-        let worst = live.flatMap(\.windows).map(\.usedPercent).max()
-        let unsafeSomewhere = forecasts.values.flatMap { $0 }.contains { $0.state == .unsafe }
+        let activeWindows = live.flatMap { snapshot in
+            snapshot.windows.map { (snapshot.provider, $0) }
+        }
+        let worst = activeWindows.max { $0.1.usedPercent < $1.1.usedPercent }
+        let unsafeSomewhere = live.contains { snapshot in
+            snapshot.windows.contains { window in
+                guard !window.approximate else { return false }
+                return forecasts[snapshot.provider]?.contains {
+                    $0.label == window.label && $0.state == .unsafe
+                } ?? false
+            }
+        }
 
         showsWarning = unsafeSomewhere
         if let worst {
-            let rounded = Int(Statistics.roundHalfToEven(worst))
-            title = "\(rounded)%"
-            if unsafeSomewhere || worst > 85 {
+            let window = worst.1
+            let rounded = Int(Statistics.roundHalfToEven(window.usedPercent))
+            title = window.approximate ? "~\(rounded)%" : "\(rounded)%"
+            if unsafeSomewhere || window.usedPercent >= threshold {
                 tint = .critical
-            } else if worst >= 60 {
+            } else if window.usedPercent >= 60 {
                 tint = .caution
             } else {
                 tint = .calm
             }
-            accessibilityLabel = unsafeSomewhere
-                ? "QuotaBar, \(rounded) percent used, running out before reset"
-                : "QuotaBar, \(rounded) percent used"
+            let amount = window.approximate
+                ? "approximately \(rounded) percent used"
+                : "\(rounded) percent used"
+            accessibilityLabel = "QuotaBar, \(amount)"
+                + (unsafeSomewhere ? ", running out before reset" : "")
         } else {
             // Every provider failed, or none is connected: say nothing rather
             // than imply zero usage.
@@ -122,7 +189,9 @@ struct MenuBarPresentation: Equatable {
             recommendation = Recommendation(
                 provider: best.provider, capacityHours: best.capacityHours,
                 approximate: best.approximate, estimated: best.estimated,
-                fallback: next?.provider, fallbackCapacityHours: next?.capacityHours)
+                fallback: next?.provider, fallbackCapacityHours: next?.capacityHours,
+                fallbackApproximate: next?.approximate ?? false,
+                fallbackEstimated: next?.estimated ?? false)
         } else {
             recommendation = nil
         }
@@ -132,17 +201,43 @@ struct MenuBarPresentation: Equatable {
 }
 
 extension MenuBarPresentation.Recommendation {
+    var headline: String { "Use \(provider.displayName) now" }
+
+    var capacityChip: String {
+        "≈\(Self.hours(capacityHours)) left at your pace\(tag)"
+    }
+
+    var overviewCapacityChip: String {
+        "≈\(Self.hours(capacityHours)) of your typical work\(tag)"
+    }
+
+    var fallbackLine: String? {
+        guard let fallback, let hours = fallbackCapacityHours else { return nil }
+        return "Fallback \(fallback.displayName) ≈\(Self.hours(hours))"
+            + fallbackTag
+            + " · from your typical session lengths"
+    }
+
     /// "Use Codex now (≈9h) · fallback Grok (≈6h)"
     var summary: String {
         var text = "Use \(provider.displayName) now (≈\(Self.hours(capacityHours)))\(tag)"
         if let fallback, let hours = fallbackCapacityHours {
             text += " · fallback \(fallback.displayName) (≈\(Self.hours(hours)))"
+                + fallbackTag
         }
         return text
     }
 
     /// Discloses when a figure is inferred rather than measured.
     var tag: String {
+        Self.tag(approximate: approximate, estimated: estimated)
+    }
+
+    var fallbackTag: String {
+        Self.tag(approximate: fallbackApproximate, estimated: fallbackEstimated)
+    }
+
+    private static func tag(approximate: Bool, estimated: Bool) -> String {
         var parts: [String] = []
         if approximate { parts.append("approx") }
         if estimated { parts.append("est.") }
@@ -160,6 +255,14 @@ extension MenuBarPresentation.Recommendation {
 }
 
 extension MenuBarPresentation {
+    /// The redesign renders these as separate chips; the existing joined
+    /// summary remains for provider detail until its own redesign step.
+    var readinessChips: [(TaskSize, Readiness)] {
+        TaskSize.allCases.compactMap { size in
+            readiness[size].map { (size, $0) }
+        }
+    }
+
     /// "Ready for: quick fix ✓ · feature ✓ · long run ✗"
     var readinessSummary: String? {
         guard !readiness.isEmpty else { return nil }

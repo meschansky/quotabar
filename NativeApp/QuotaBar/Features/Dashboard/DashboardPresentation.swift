@@ -4,9 +4,9 @@ import Foundation
 ///
 /// No price is ever guessed or fetched: a row shows money only if the user
 /// entered a plan price themselves.
-struct SubscriptionReportPresentation: Equatable {
+struct SubscriptionReportPresentation: Equatable, Sendable {
 
-    struct Row: Equatable, Identifiable {
+    struct Row: Equatable, Identifiable, Sendable {
         let provider: ProviderID
         let label: String
         let periodCount: Int
@@ -27,15 +27,73 @@ struct SubscriptionReportPresentation: Equatable {
     let rows: [Row]
     /// Shown when no prices are configured at all.
     let priceHint: String?
+    let totalMonthlyText: String?
+    let planCountText: String?
+    let averageUtilisationText: String?
+    let recoverableText: String?
+    let recoverableNote: String?
 
-    init(rows sourceRows: [SubscriptionRow]) {
-        rows = sourceRows.map(Self.row(from:))
-        priceHint = sourceRows.contains { $0.monthlyCost != nil }
-            ? nil
-            : "Add your plan prices in Settings to see what each one costs you."
+    init(rows sourceRows: [SubscriptionRow],
+         localCurrency: String = Locale.current.currency?.identifier ?? "USD") {
+        let localCurrency = Self.normalizedCurrency(localCurrency)
+        rows = sourceRows.map {
+            Self.row(from: $0, localCurrency: localCurrency)
+        }
+        let priced = sourceRows.compactMap { row -> (Decimal, String)? in
+            row.monthlyCost.map {
+                ($0, Self.effectiveCurrency(row.currency, local: localCurrency))
+            }
+        }
+        priceHint = priced.isEmpty
+            ? "Add your plan prices in Settings to see what each one costs you."
+            : nil
+
+        let currencies = Set(priced.map(\.1))
+        if !priced.isEmpty, currencies.count <= 1 {
+            let total = priced.reduce(Decimal.zero) { $0 + $1.0 }
+            totalMonthlyText = Self.money(total, currency: priced.first?.1)
+            planCountText = priced.count == 1
+                ? "/mo across 1 plan"
+                : "/mo across \(priced.count) plans"
+        } else {
+            // Adding unlike currencies would invent a conversion rate.
+            totalMonthlyText = nil
+            planCountText = nil
+        }
+
+        let measured = sourceRows.compactMap(\.average)
+        averageUtilisationText = measured.isEmpty
+            ? "—"
+            : Self.percent(measured.reduce(0, +) / Double(measured.count))
+
+        let recoverable = sourceRows.compactMap { row
+            -> (ProviderID, Decimal, String)? in
+            guard row.verdict == .cancel, let saving = row.saving, saving > 0 else {
+                return nil
+            }
+            return (row.provider, saving,
+                    Self.effectiveCurrency(row.currency, local: localCurrency))
+        }.sorted {
+            if $0.1 != $1.1 { return $0.1 > $1.1 }
+            let lhs = ProviderID.allCases.firstIndex(of: $0.0) ?? .max
+            let rhs = ProviderID.allCases.firstIndex(of: $1.0) ?? .max
+            return lhs < rhs
+        }
+
+        let recoverableCurrencies = Set(recoverable.map(\.2))
+        if !recoverable.isEmpty, recoverableCurrencies.count <= 1 {
+            let total = recoverable.reduce(Decimal.zero) { $0 + $1.1 }
+            recoverableText = "≈" + Self.money(total, currency: recoverable.first?.2)
+            recoverableNote = Self.recoverableNote(
+                providers: recoverable.map(\.0))
+        } else {
+            recoverableText = nil
+            recoverableNote = nil
+        }
     }
 
-    private static func row(from source: SubscriptionRow) -> Row {
+    private static func row(from source: SubscriptionRow,
+                            localCurrency: String) -> Row {
         let verdictText: String
         switch source.verdict {
         case .unknown:
@@ -51,7 +109,9 @@ struct SubscriptionReportPresentation: Equatable {
 
         var planText: String?
         if let cost = source.monthlyCost {
-            let price = money(cost, currency: source.currency)
+            let price = money(
+                cost, currency: effectiveCurrency(source.currency,
+                                                  local: localCurrency))
             planText = [source.plan, "\(price)/mo"].compactMap { $0 }
                 .joined(separator: " · ")
         } else if let plan = source.plan {
@@ -60,7 +120,8 @@ struct SubscriptionReportPresentation: Equatable {
 
         var savingText: String?
         if source.verdict == .cancel, let saving = source.saving {
-            savingText = "Cancelling saves \(money(saving, currency: source.currency))/mo"
+            let currency = effectiveCurrency(source.currency, local: localCurrency)
+            savingText = "Cancelling saves \(money(saving, currency: currency))/mo"
         }
 
         return Row(provider: source.provider,
@@ -88,18 +149,48 @@ struct SubscriptionReportPresentation: Equatable {
         return formatter.string(from: amount as NSDecimalNumber)
             ?? "\(amount) \(currency ?? "")".trimmingCharacters(in: .whitespaces)
     }
+
+    private static func effectiveCurrency(_ currency: String?,
+                                          local: String) -> String {
+        guard let currency,
+              !currency.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return local }
+        return normalizedCurrency(currency)
+    }
+
+    private static func normalizedCurrency(_ currency: String) -> String {
+        let value = currency.trimmingCharacters(in: .whitespacesAndNewlines)
+            .uppercased()
+        return value.isEmpty ? "USD" : value
+    }
+
+    private static func recoverableNote(providers: [ProviderID]) -> String? {
+        guard !providers.isEmpty else { return nil }
+        let names = providers.map(\.displayName)
+        let subject: String
+        switch names.count {
+        case 1:
+            subject = names[0]
+        case 2:
+            subject = names.joined(separator: " and ")
+        default:
+            subject = names.dropLast().joined(separator: ", ")
+                + " and " + names.last!
+        }
+        return "\(subject) \(names.count == 1 ? "is" : "are") barely used"
+    }
 }
 
 /// Usage history shaped for a chart.
-struct HistorySeries: Equatable {
+struct HistorySeries: Equatable, Sendable {
 
-    struct Point: Equatable {
+    struct Point: Equatable, Sendable {
         let date: Date
         let percent: Double
     }
 
     /// One unbroken run within a single billing period.
-    struct Segment: Equatable, Identifiable {
+    struct Segment: Equatable, Identifiable, Sendable {
         let id: Int
         let points: [Point]
     }
