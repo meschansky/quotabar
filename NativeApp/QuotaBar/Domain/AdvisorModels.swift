@@ -77,9 +77,9 @@ enum Readiness: Equatable, Sendable {
 
     init(_ fits: Bool?) {
         switch fits {
-        case true: self = .ready
-        case false: self = .notReady
-        case nil: self = .unknown
+        case .some(true): self = .ready
+        case .some(false): self = .notReady
+        case .none: self = .unknown
         }
     }
 }

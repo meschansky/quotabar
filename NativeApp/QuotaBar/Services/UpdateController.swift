@@ -3,6 +3,10 @@ import Sparkle
 
 /// The part of the updater this app uses, so the Settings button can be tested
 /// without a real feed, a real signature, or a network.
+///
+/// Main-actor isolated because Sparkle's own updater is, on every SDK we build
+/// against.
+@MainActor
 protocol UpdateChecking: AnyObject {
     var canCheckForUpdates: Bool { get }
     var automaticallyChecksForUpdates: Bool { get set }
@@ -50,6 +54,7 @@ final class UpdateController: ObservableObject {
 ///
 /// Created lazily rather than at launch: a missing or malformed feed must never
 /// stop the app starting.
+@MainActor
 final class SparkleUpdateChecker: UpdateChecking {
 
     private let controller: SPUStandardUpdaterController

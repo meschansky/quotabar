@@ -1,6 +1,7 @@
 import XCTest
 @testable import QuotaBar
 
+@MainActor
 private final class FakeUpdateChecker: UpdateChecking {
     var canCheckForUpdates = true
     var automaticallyChecksForUpdates = false
