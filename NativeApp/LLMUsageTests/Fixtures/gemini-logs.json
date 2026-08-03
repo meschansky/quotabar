@@ -1,0 +1,18 @@
+[
+  {
+    "type": "user",
+    "timestamp": "2026-08-02T09:00:00.000Z"
+  },
+  {
+    "type": "user",
+    "timestamp": "2026-08-01T09:00:00.000Z"
+  },
+  {
+    "type": "model",
+    "timestamp": "2026-08-02T09:00:01.000Z"
+  },
+  {
+    "type": "user",
+    "timestamp": "2026-08-02T10:00:00.000Z"
+  }
+]

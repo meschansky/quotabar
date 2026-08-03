@@ -29,7 +29,7 @@ adv = _load("llm_advisor", "llm_advisor.py")
 usage = _load("llm_usage", "llm_usage.5m.py")
 
 # A fixed "now" so the fixture is byte-stable across regenerations.
-NOW = 1785715200.0          # 2026-08-02 12:00:00 UTC
+NOW = 1785715200.0          # 2026-08-03 00:00:00 UTC
 HOUR = 3600.0
 MINUTE = 60.0
 
@@ -360,9 +360,93 @@ PERCENTILE_CASES = [
 ]
 
 
+# ---------- provider payloads ----------
+#
+# Sanitized shapes only: the field layout each CLI writes, with invented values.
+# No real credentials, session content, project names or paths.
+
+CLAUDE_USAGE = {
+    "five_hour": {"utilization": 62, "resets_at": "2026-08-02T12:00:00Z"},
+    "seven_day": {"utilization": 41.5, "resets_at": "2026-08-05T00:00:00+00:00"},
+    "seven_day_opus": {"utilization": 3.25,
+                       "resets_at": "2026-08-05T00:00:00.123456+00:00"},
+    "unrecognised_window": {"foo": 1},
+}
+
+CODEX_LINES = [
+    "not json at all",
+    "{}",
+    json.dumps({"timestamp": "2026-08-02T06:00:00.000Z", "type": "event_msg",
+                "payload": {"type": "token_count", "rate_limits": {
+                    "primary": {"used_percent": 4.0, "window_minutes": 10080,
+                                "resets_at": 1786260000},
+                    "secondary": {"used_percent": 9.0, "window_minutes": 300,
+                                  "resets_at": 1786060000}}}}),
+    json.dumps({"timestamp": "2026-08-02T07:52:22.523Z", "type": "event_msg",
+                "payload": {"type": "token_count", "rate_limits": {
+                    "primary": {"used_percent": 11.0, "window_minutes": 10080,
+                                "resets_at": 1786260686},
+                    "secondary": {"used_percent": 44.5, "window_minutes": 300,
+                                  "resets_at": 1786060686}}, "info": {}}}),
+]
+
+GROK_LINES = [
+    "some unrelated log line",
+    json.dumps({"ts": "2026-08-01T10:00:00.000Z", "lvl": "info",
+                "msg": "billing: fetched credits config",
+                "ctx": {"config": {"creditUsagePercent": 12.0,
+                                   "currentPeriod": {
+                                       "type": "USAGE_PERIOD_TYPE_WEEKLY",
+                                       "start": "2026-07-27T15:10:56.996154+00:00",
+                                       "end": "2026-08-03T15:10:56.996154+00:00"}}}}),
+    json.dumps({"ts": "2026-08-02T14:36:13.424Z", "lvl": "info",
+                "msg": "billing: fetched credits config",
+                "ctx": {"config": {"creditUsagePercent": 33.0,
+                                   "currentPeriod": {
+                                       "type": "USAGE_PERIOD_TYPE_WEEKLY",
+                                       "start": "2026-07-27T15:10:56.996154+00:00",
+                                       "end": "2026-08-03T15:10:56.996154+00:00"}}}}),
+    "another unrelated line",
+]
+
+GEMINI_LOGS = [
+    {"type": "user", "timestamp": "2026-08-02T09:00:00.000Z"},
+    {"type": "user", "timestamp": "2026-08-01T09:00:00.000Z"},
+    {"type": "model", "timestamp": "2026-08-02T09:00:01.000Z"},
+    {"type": "user", "timestamp": "2026-08-02T10:00:00.000Z"},
+]
+
+
+def _provider_cases():
+    claude = usage.map_claude_usage(CLAUDE_USAGE)
+    codex_windows, codex_ts = usage.parse_codex_rate_limits(CODEX_LINES)
+    grok_windows, grok_ts = usage.parse_grok_billing(GROK_LINES)
+    return {
+        "claude": {"expected": claude},
+        "codex": {"expected": {"windows": codex_windows, "timestamp": codex_ts}},
+        "grok": {"expected": {"windows": grok_windows, "timestamp": grok_ts}},
+        "gemini": {"today": "2026-08-02",
+                   "expected": usage.count_gemini_today([GEMINI_LOGS], "2026-08-02")},
+        "iso_timestamps": [
+            {"text": text, "expected": usage.iso_to_epoch(text)}
+            for text in ["2026-08-02T12:00:00Z",
+                         "2026-08-05T00:00:00+00:00",
+                         "2026-08-05T00:00:00.123456+00:00",
+                         "2026-08-02T07:52:22.523Z",
+                         "2026-08-03T15:10:56.996154+00:00"]
+        ],
+    }
+
+
 def main():
     (HERE / "provider-snapshots.json").write_text(
         json.dumps(PROVIDER_SNAPSHOTS, indent=2) + "\n")
+    (HERE / "claude-usage.json").write_text(json.dumps(CLAUDE_USAGE, indent=2) + "\n")
+    (HERE / "codex-session.jsonl").write_text("\n".join(CODEX_LINES) + "\n")
+    (HERE / "grok-log.jsonl").write_text("\n".join(GROK_LINES) + "\n")
+    (HERE / "gemini-logs.json").write_text(json.dumps(GEMINI_LOGS, indent=2) + "\n")
+    (HERE / "provider-cases.json").write_text(
+        json.dumps(_provider_cases(), indent=2) + "\n")
     cases = {
         "generated_by": "NativeApp/LLMUsageTests/Fixtures/generate_fixtures.py",
         "reference": ["llm_usage.5m.py", "llm_advisor.py"],

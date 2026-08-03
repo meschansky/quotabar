@@ -1,0 +1,76 @@
+{
+  "claude": {
+    "expected": [
+      {
+        "label": "5h",
+        "used_pct": 62.0,
+        "resets_at": 1785672000.0
+      },
+      {
+        "label": "week",
+        "used_pct": 41.5,
+        "resets_at": 1785888000.0
+      },
+      {
+        "label": "opus",
+        "used_pct": 3.25,
+        "resets_at": 1785888000.123456
+      }
+    ]
+  },
+  "codex": {
+    "expected": {
+      "windows": [
+        {
+          "label": "week",
+          "used_pct": 11.0,
+          "resets_at": 1786260686
+        },
+        {
+          "label": "5h",
+          "used_pct": 44.5,
+          "resets_at": 1786060686
+        }
+      ],
+      "timestamp": "2026-08-02T07:52:22.523Z"
+    }
+  },
+  "grok": {
+    "expected": {
+      "windows": [
+        {
+          "label": "week",
+          "used_pct": 33.0,
+          "resets_at": 1785769856.996154
+        }
+      ],
+      "timestamp": "2026-08-02T14:36:13.424Z"
+    }
+  },
+  "gemini": {
+    "today": "2026-08-02",
+    "expected": 2
+  },
+  "iso_timestamps": [
+    {
+      "text": "2026-08-02T12:00:00Z",
+      "expected": 1785672000.0
+    },
+    {
+      "text": "2026-08-05T00:00:00+00:00",
+      "expected": 1785888000.0
+    },
+    {
+      "text": "2026-08-05T00:00:00.123456+00:00",
+      "expected": 1785888000.123456
+    },
+    {
+      "text": "2026-08-02T07:52:22.523Z",
+      "expected": 1785657142.523
+    },
+    {
+      "text": "2026-08-03T15:10:56.996154+00:00",
+      "expected": 1785769856.996154
+    }
+  ]
+}

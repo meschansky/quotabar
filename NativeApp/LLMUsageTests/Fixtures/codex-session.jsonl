@@ -1,0 +1,4 @@
+not json at all
+{}
+{"timestamp": "2026-08-02T06:00:00.000Z", "type": "event_msg", "payload": {"type": "token_count", "rate_limits": {"primary": {"used_percent": 4.0, "window_minutes": 10080, "resets_at": 1786260000}, "secondary": {"used_percent": 9.0, "window_minutes": 300, "resets_at": 1786060000}}}}
+{"timestamp": "2026-08-02T07:52:22.523Z", "type": "event_msg", "payload": {"type": "token_count", "rate_limits": {"primary": {"used_percent": 11.0, "window_minutes": 10080, "resets_at": 1786260686}, "secondary": {"used_percent": 44.5, "window_minutes": 300, "resets_at": 1786060686}}, "info": {}}}
