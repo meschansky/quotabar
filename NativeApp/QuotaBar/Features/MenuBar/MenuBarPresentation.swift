@@ -11,6 +11,10 @@ struct MenuBarPresentation: Equatable, Sendable {
         case calm, caution, critical, unavailable
     }
 
+    enum CountdownStyle: Equatable, Sendable {
+        case popover, dashboard, bare
+    }
+
     struct Window: Equatable, Identifiable, Sendable {
         let label: String
         let usedPercent: Double
@@ -73,11 +77,33 @@ struct MenuBarPresentation: Equatable, Sendable {
             }
         }
 
-        func countdown(at now: Date) -> String? {
+        func countdown(
+            at now: Date,
+            style: CountdownStyle = .dashboard
+        ) -> String? {
             guard let resetsAt else { return nil }
             let remaining = resetsAt.timeIntervalSince(now)
             guard remaining > 0 else { return "resetting" }
-            return "resets in \(UsageCoordinator.shortDuration(remaining))"
+            let duration = UsageCoordinator.shortDuration(remaining)
+            return switch style {
+            case .popover: "in \(duration)"
+            case .dashboard: "resets in \(duration)"
+            case .bare: duration
+            }
+        }
+
+        func accessibilityLabel(provider: ProviderID, now: Date) -> String {
+            let amount = approximate
+                ? "approximately \(percentText.dropFirst()) used"
+                : "\(percentText) used"
+            var parts = [provider.displayName,
+                         UsageWindow.spokenName(for: label),
+                         amount,
+                         noteText]
+            if let countdown = countdown(at: now, style: .popover) {
+                parts.append(countdown)
+            }
+            return parts.joined(separator: ", ")
         }
     }
 
@@ -93,6 +119,77 @@ struct MenuBarPresentation: Equatable, Sendable {
 
         /// True when this row has nothing to show but a reason.
         var isUnavailable: Bool { windows.isEmpty }
+
+        var worstWindow: Window? {
+            windows.max { $0.usedPercent < $1.usedPercent }
+        }
+
+        var worstPercentText: String { worstWindow?.percentText ?? "—" }
+
+        var worstTint: RGB? {
+            worstWindow.map {
+                Palette.zone(percent: $0.usedPercent, threshold: $0.threshold)
+            }
+        }
+    }
+
+    struct ReadinessChip: Equatable, Identifiable, Sendable {
+        let taskSize: TaskSize
+        let readiness: Readiness
+
+        var id: TaskSize { taskSize }
+
+        var mark: String {
+            switch readiness {
+            case .ready: "✓"
+            case .notReady: "✕"
+            case .unknown: "?"
+            }
+        }
+
+        var label: String { "\(taskSize.rawValue) \(mark)" }
+    }
+
+    struct EmptyRow: Equatable, Identifiable, Sendable {
+        let provider: ProviderID
+        let state: ConnectionState
+        let hint: String
+
+        var id: ProviderID { provider }
+
+        var statusText: String {
+            switch state {
+            case .connected: ""
+            case .needsLogin: "Needs login"
+            case .notInstalled: "Not installed"
+            case .unavailable: "Unavailable"
+            }
+        }
+
+        var statusTint: RGB {
+            switch state {
+            case .notInstalled, .connected: Palette.tertiary
+            case .needsLogin, .unavailable: Palette.watch
+            }
+        }
+
+        var statusFillOpacity: Double {
+            switch state {
+            case .notInstalled, .connected: 0.07
+            case .needsLogin, .unavailable: 0.13
+            }
+        }
+    }
+
+    struct MenuBarItem: Equatable, Sendable {
+        let showsIcon: Bool
+        let showsPercent: Bool
+        let text: String
+        let iconTint: RGB
+        let iconOpacity: Double
+        let textTint: RGB
+        let textOpacity: Double
+        let hasCriticalBackground: Bool
     }
 
     struct Recommendation: Equatable, Sendable {
@@ -109,14 +206,16 @@ struct MenuBarPresentation: Equatable, Sendable {
     /// "41%" or an em dash when nothing could be read at all.
     let title: String
     let tint: Tint
-    /// Set when any window is forecast to run dry before it resets.
-    let showsWarning: Bool
     let accessibilityLabel: String
     let rows: [Row]
     let recommendation: Recommendation?
     let readiness: [TaskSize: Readiness]
     let isLearning: Bool
     let threshold: Double
+
+    /// Prevents the view from rendering an empty padded advisor shell after
+    /// learning completes without a viable recommendation.
+    var showsAdvisorCard: Bool { isLearning || recommendation != nil }
 
     init(snapshots: [UsageSnapshot],
          forecasts: [ProviderID: [UsageForecast]] = [:],
@@ -158,7 +257,6 @@ struct MenuBarPresentation: Equatable, Sendable {
             }
         }
 
-        showsWarning = unsafeSomewhere
         if let worst {
             let window = worst.1
             let rounded = Int(Statistics.roundHalfToEven(window.usedPercent))
@@ -197,6 +295,57 @@ struct MenuBarPresentation: Equatable, Sendable {
         }
         readiness = advisor.taskSizes == nil ? [:] : advisor.recommendedReadiness
         isLearning = advisor.taskSizes == nil
+    }
+
+    func emptyRows(
+        connectionStates: [ProviderID: ConnectionState]
+    ) -> [EmptyRow] {
+        ProviderID.allCases.compactMap { provider in
+            guard let state = connectionStates[provider] else { return nil }
+            let snapshot = rows.first(where: { $0.provider == provider })
+            if state == .connected {
+                guard let snapshot, snapshot.isUnavailable else { return nil }
+            }
+            let detail = snapshot?.detail ?? ""
+            let displayedState: ConnectionState = state == .connected
+                ? .unavailable(detail)
+                : state
+            return EmptyRow(provider: provider, state: displayedState,
+                            hint: emptyHint(provider: provider,
+                                            state: state,
+                                            snapshotDetail: detail))
+        }
+    }
+
+    func emptyHint(provider: ProviderID,
+                   state: ConnectionState,
+                   snapshotDetail: String) -> String {
+        RecoveryAction.instruction(for: provider, state: state) ?? snapshotDetail
+    }
+
+    func menuBarItem(mode: MenuBarDisplayMode) -> MenuBarItem {
+        let showsIcon = mode != .percent
+        let showsPercent = mode != .icon
+        let critical = tint == .critical
+        let (iconTint, iconOpacity, textTint, textOpacity): (RGB, Double, RGB, Double) =
+            switch tint {
+            case .calm:
+                (Palette.foreground, 0.9, Palette.foreground, 0.9)
+            case .caution:
+                (Palette.watch, 1, Palette.watch, 1)
+            case .critical:
+                (Palette.over, 1, Palette.over, 1)
+            case .unavailable:
+                (Palette.foreground, 0.4, Palette.tertiary, 1)
+            }
+        return MenuBarItem(showsIcon: showsIcon,
+                           showsPercent: showsPercent,
+                           text: title,
+                           iconTint: iconTint,
+                           iconOpacity: iconOpacity,
+                           textTint: textTint,
+                           textOpacity: textOpacity,
+                           hasCriticalBackground: critical)
     }
 }
 
@@ -261,6 +410,10 @@ extension MenuBarPresentation {
         TaskSize.allCases.compactMap { size in
             readiness[size].map { (size, $0) }
         }
+    }
+
+    var popoverReadinessChips: [ReadinessChip] {
+        readinessChips.map { ReadinessChip(taskSize: $0.0, readiness: $0.1) }
     }
 
     /// "Ready for: quick fix ✓ · feature ✓ · long run ✗"

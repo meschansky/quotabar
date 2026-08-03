@@ -32,6 +32,9 @@ final class UsageCoordinator: ObservableObject {
     private var refreshTask: Task<Void, Never>?
     private var lastPrune: Date?
     private var scheduledTask: Task<Void, Never>?
+    private var refreshObserver: (
+        @MainActor @Sendable ([ProviderID: ConnectionState]) async -> Void
+    )?
 
     init(providers: [any UsageProvider],
          history: HistoryStore,
@@ -49,6 +52,14 @@ final class UsageCoordinator: ObservableObject {
 
     func snapshot(for provider: ProviderID) -> UsageSnapshot? {
         snapshots.first { $0.provider == provider }
+    }
+
+    func observeRefreshes(
+        _ observer: @escaping @MainActor @Sendable (
+            [ProviderID: ConnectionState]
+        ) async -> Void
+    ) {
+        refreshObserver = observer
     }
 
     // MARK: - Refresh
@@ -72,13 +83,16 @@ final class UsageCoordinator: ObservableObject {
         let results = await fetchAll(at: timestamp)
 
         var fresh: [UsageSnapshot] = []
+        var connectionStates: [ProviderID: ConnectionState] = [:]
         for provider in ProviderID.allCases {
             guard let result = results[provider] else { continue }
             switch result {
             case .success(let snapshot):
+                connectionStates[provider] = .connected
                 lastGood[provider] = snapshot
                 fresh.append(snapshot)
             case .failure(let error):
+                connectionStates[provider] = Self.connectionState(for: error)
                 fresh.append(fallback(for: provider, error: error, at: timestamp))
             }
         }
@@ -88,6 +102,7 @@ final class UsageCoordinator: ObservableObject {
         await record(fresh, at: timestamp)
         await recomputeDerivedState(at: timestamp)
         raiseAlerts(at: timestamp)
+        await refreshObserver?(connectionStates)
     }
 
     /// Says only what the policy allows, and only if the user asked to be told.
@@ -189,6 +204,26 @@ final class UsageCoordinator: ObservableObject {
     private static func status(for error: any Error) -> ProviderStatus {
         if case .notInstalled = error as? ProviderError { return .notConnected }
         return .error
+    }
+
+    /// Derives connection health from the fetch already performed, avoiding a
+    /// second provider probe (and, for Claude, a second credential read).
+    nonisolated private static func connectionState(
+        for error: any Error
+    ) -> ConnectionState {
+        guard let providerError = error as? ProviderError else {
+            return .unavailable(safeMessage(for: error))
+        }
+        switch providerError {
+        case .notInstalled:
+            return .notInstalled
+        case .needsLogin(let detail):
+            return .needsLogin(detail)
+        case .invalidPayload(let detail), .unavailable(let detail):
+            return .unavailable(detail)
+        case .timedOut:
+            return .unavailable(providerError.displayMessage)
+        }
     }
 
     /// Never let an error's text reach the UI unless we wrote it ourselves.

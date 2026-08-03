@@ -1,6 +1,25 @@
 import XCTest
 @testable import QuotaBar
 
+private actor DetectionCounter {
+    private(set) var count = 0
+    func increment() { count += 1 }
+}
+
+private struct CredentialProbeProvider: UsageProvider {
+    let id = ProviderID.claude
+    let detections: DetectionCounter
+
+    func detect() async -> ConnectionState {
+        await detections.increment()
+        return .connected
+    }
+
+    func fetchUsage(now: Date) async throws -> UsageSnapshot {
+        throw ProviderError.needsLogin("fixture needs login")
+    }
+}
+
 final class AppLaunchTests: XCTestCase {
     func testProductIdentityIsStable() {
         XCTAssertEqual(AppIdentity.name, "QuotaBar")
@@ -31,5 +50,73 @@ final class AppLaunchTests: XCTestCase {
         XCTAssertTrue(feed.hasSuffix("/appcast.xml"), feed)
         XCTAssertNotNil(info["SUPublicEDKey"] as? String,
                         "SUPublicEDKey missing — updates could not be verified")
+    }
+
+    @MainActor
+    func testConnectionStateCacheStartsEmptyAndUsesInjectedProviders() async throws {
+        let settings = SettingsStore(defaults: try XCTUnwrap(
+            UserDefaults(suiteName: "connection-cache-\(UUID().uuidString)")))
+        let environment = AppEnvironment(
+            settings: settings,
+            history: try HistoryStore(path: ":memory:"),
+            providers: [
+                FixtureProvider(id: .claude,
+                                failure: .needsLogin("fixture needs login")),
+                FixtureProvider(id: .codex,
+                                failure: .notInstalled("fixture not installed")),
+                FixtureProvider(id: .grok,
+                                failure: .unavailable("fixture unavailable")),
+                FixtureProvider(id: .gemini, percentages: [("~day", 12)],
+                                approximate: true),
+            ])
+
+        XCTAssertTrue(environment.connectionStates.isEmpty,
+                      "constructing/rendering must not trigger detection")
+        await environment.coordinator.refresh()
+
+        XCTAssertEqual(environment.connectionStates, [
+            .claude: .needsLogin("fixture needs login"),
+            .codex: .notInstalled,
+            .grok: .unavailable("fixture unavailable"),
+            .gemini: .connected,
+        ])
+    }
+
+    @MainActor
+    func testDetectProvidersRefreshesThePublishedCache() async throws {
+        let settings = SettingsStore(defaults: try XCTUnwrap(
+            UserDefaults(suiteName: "connection-detect-\(UUID().uuidString)")))
+        let environment = AppEnvironment(
+            settings: settings,
+            history: try HistoryStore(path: ":memory:"),
+            providers: [FixtureProvider(id: .codex,
+                                        failure: .notInstalled("fixture"))])
+
+        let returned = await environment.detectProviders()
+
+        XCTAssertEqual(returned, [.codex: .notInstalled])
+        XCTAssertEqual(environment.connectionStates, returned)
+    }
+
+    @MainActor
+    func testUsageRefreshDerivesConnectionStateWithoutRunningCredentialDetection()
+        async throws {
+        let detections = DetectionCounter()
+        let settings = SettingsStore(defaults: try XCTUnwrap(
+            UserDefaults(suiteName: "connection-refresh-\(UUID().uuidString)")))
+        let environment = AppEnvironment(
+            settings: settings,
+            history: try HistoryStore(path: ":memory:"),
+            providers: [CredentialProbeProvider(detections: detections)])
+
+        await environment.coordinator.refresh()
+        await environment.coordinator.refresh()
+
+        let detectionCount = await detections.count
+        XCTAssertEqual(detectionCount, 0,
+                       "refresh-time state caching must not invoke detect(), "
+                       + "because Claude detection reads credentials")
+        XCTAssertEqual(environment.connectionStates,
+                       [.claude: .needsLogin("fixture needs login")])
     }
 }

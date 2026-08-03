@@ -4,6 +4,7 @@ import SwiftUI
 struct MenuBarView: View {
     let presentation: MenuBarPresentation
     let now: Date
+    var connectionStates: [ProviderID: ConnectionState] = [:]
     var isRefreshing: Bool = false
     var lastRefresh: Date?
     var onRefresh: () -> Void = {}
@@ -11,168 +12,281 @@ struct MenuBarView: View {
     var onQuit: () -> Void = {}
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if presentation.rows.isEmpty {
-                Text("No providers detected")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                footer
+        VStack(alignment: .leading, spacing: 12) {
+            if hasUsage {
+                if presentation.showsAdvisorCard {
+                    advisorCard
+                }
+                providerList
+                fullFooter
             } else {
-                headerSection
-                if hasHeaderContent {
-                    Divider()
-                }
-                ForEach(presentation.rows) { row in
-                    providerBlock(row)
-                }
-                Divider()
-                footer
+                emptyState
             }
         }
         .padding(14)
-        .frame(width: 340)
+        .frame(width: 364)
+        .background(.regularMaterial)
     }
 
-    // MARK: - Header
-
-    private var hasHeaderContent: Bool {
-        presentation.recommendation != nil
-            || (presentation.isLearning && presentation.recommendation == nil)
+    private var hasUsage: Bool {
+        presentation.rows.contains { !$0.windows.isEmpty }
     }
 
-    @ViewBuilder
-    private var headerSection: some View {
-        if let recommendation = presentation.recommendation {
-            Text(recommendation.summary)
-                .font(.callout)
-                .fontWeight(.medium)
-            if let readinessSummary = presentation.readinessSummary {
-                Text(readinessSummary)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+    // MARK: - Advisor
+
+    private var advisorCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if presentation.isLearning {
+                Text("Learning your pace…")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Palette.tertiary.color)
+            } else if let recommendation = presentation.recommendation {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(recommendation.headline)
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(Palette.foreground.color)
+                    Text(recommendation.capacityChip)
+                        .font(.system(size: 11, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.accent.color)
+                        .padding(.vertical, 2)
+                        .padding(.horizontal, 7)
+                        .background(Palette.accent.color.opacity(0.14),
+                                    in: RoundedRectangle(cornerRadius: 5))
+                }
+                if let fallback = recommendation.fallbackLine {
+                    Text(fallback)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Palette.tertiary.color)
+                }
+                HStack(spacing: 6) {
+                    ForEach(presentation.popoverReadinessChips) { chip in
+                        readinessChip(chip)
+                    }
+                }
             }
-        } else if presentation.isLearning {
-            Text("Learning your pace…")
-                .font(.caption)
-                .foregroundStyle(.secondary)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 11)
+        .padding(.horizontal, 12)
+        .background(Palette.accent.color.opacity(0.09),
+                    in: RoundedRectangle(cornerRadius: 10))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10)
+                .strokeBorder(Palette.accent.color.opacity(0.22), lineWidth: 1)
+        }
+    }
+
+    private func readinessChip(
+        _ chip: MenuBarPresentation.ReadinessChip
+    ) -> some View {
+        let tint: RGB = switch chip.readiness {
+        case .ready: Palette.accent
+        case .notReady: Palette.over
+        case .unknown: Palette.tertiary
+        }
+        let fill: Color = switch chip.readiness {
+        case .ready: Palette.accent.color.opacity(0.12)
+        case .notReady: Palette.over.color.opacity(0.12)
+        case .unknown: Color.white.opacity(0.07)
+        }
+        return Text(chip.label)
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(tint.color)
+            .padding(.vertical, 3)
+            .padding(.horizontal, 8)
+            .background(fill, in: RoundedRectangle(cornerRadius: 5))
     }
 
     // MARK: - Provider rows
 
-    @ViewBuilder
-    private func providerBlock(_ row: MenuBarPresentation.Row) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .center, spacing: 7) {
-                ProviderMark(provider: row.provider, size: 18, isSelected: true)
-                Text(row.name)
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-                if row.status == .stale || row.isUnavailable {
-                    Spacer(minLength: 8)
-                    Text(row.detail)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+    private var providerList: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(Array(presentation.rows.enumerated()), id: \.element.id) {
+                index, row in
+                providerBlock(row)
+                if index < presentation.rows.count - 1 {
+                    hairline.padding(.top, 4)
                 }
             }
+        }
+    }
 
-            if !row.isUnavailable {
-                ForEach(row.windows) { window in
-                    windowRow(window, providerName: row.name)
-                }
+    private func providerBlock(_ row: MenuBarPresentation.Row) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 8) {
+                ProviderMark(provider: row.provider, size: 20, isSelected: true,
+                             cornerRadius: 6)
+                Text(row.name)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.foreground.color)
+                Spacer(minLength: 8)
+                Text(row.worstPercentText)
+                    .font(.system(size: 13, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle((row.worstTint ?? Palette.tertiary).color)
+            }
+
+            ForEach(row.windows) { window in
+                windowRow(window, provider: row.provider)
             }
         }
     }
 
     private func windowRow(
         _ window: MenuBarPresentation.Window,
-        providerName: String
+        provider: ProviderID
     ) -> some View {
-        let countdown = window.countdown(at: now)
-        return VStack(alignment: .leading, spacing: 2) {
+        let countdown = window.countdown(at: now, style: .popover)
+        return VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 8) {
                 Text(window.label)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 44, alignment: .leading)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Palette.tertiary.color)
+                    .frame(width: 34, alignment: .leading)
                 CapacityBar(percent: window.usedPercent,
                             projectedPercent: window.projectedPercent,
                             approximate: window.approximate,
                             threshold: window.threshold)
                 Text(window.percentText)
-                    .font(.caption)
+                    .font(.system(size: 11, weight: .semibold))
                     .monospacedDigit()
-                    .frame(width: 48, alignment: .trailing)
+                    .foregroundStyle(Palette.foreground.color)
+                    .frame(width: 38, alignment: .trailing)
+                Text(countdown ?? "")
+                    .font(.system(size: 10))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.tertiary.color)
+                    .frame(width: 52, alignment: .trailing)
             }
-            .frame(minHeight: 28)
-
-            if let countdown {
-                Text(countdown)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
+            Text(window.noteText)
+                .font(.system(size: 10.5))
+                .foregroundStyle(window.noteTint.color)
         }
+        .padding(.leading, 28)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            accessibilityLabel(
-                providerName: providerName,
-                window: window,
-                countdown: countdown
-            )
-        )
+        .accessibilityLabel(window.accessibilityLabel(provider: provider, now: now))
     }
 
-    private func accessibilityLabel(
-        providerName: String,
-        window: MenuBarPresentation.Window,
-        countdown: String?
-    ) -> String {
-        var parts = [providerName, window.label, window.percentText]
-        if let countdown {
-            parts.append(countdown)
+    // MARK: - Empty state
+
+    private var emptyState: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("No usage data yet")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Palette.foreground.color)
+            Text("QuotaBar reads what your CLIs already keep — nothing to paste.")
+                .font(.system(size: 11))
+                .foregroundStyle(Palette.tertiary.color)
+                .padding(.top, -6)
+            hairline
+            ForEach(presentation.emptyRows(connectionStates: connectionStates)) { row in
+                emptyProviderRow(row)
+            }
+            hairline
+            emptyFooter
         }
-        return parts.joined(separator: ", ")
     }
 
+    private func emptyProviderRow(
+        _ row: MenuBarPresentation.EmptyRow
+    ) -> some View {
+        HStack(alignment: .center, spacing: 8) {
+            ProviderMark(provider: row.provider, size: 20, isSelected: true,
+                         cornerRadius: 6)
+                .opacity(0.55)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(row.provider.displayName)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.foreground.color)
+                Text(row.hint)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Palette.faint.color)
+            }
+            Spacer(minLength: 6)
+            Text(row.statusText)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(row.statusTint.color)
+                .padding(.vertical, 3)
+                .padding(.horizontal, 8)
+                .background(statusFill(row),
+                            in: RoundedRectangle(cornerRadius: 5))
+        }
+    }
+
+    private func statusFill(_ row: MenuBarPresentation.EmptyRow) -> Color {
+        switch row.state {
+        case .notInstalled, .connected:
+            Color.white.opacity(row.statusFillOpacity)
+        case .needsLogin, .unavailable:
+            Palette.watch.color.opacity(row.statusFillOpacity)
+        }
+    }
+
+    private var hairline: some View {
+        Rectangle()
+            .fill(Color.white.opacity(Palette.hairline))
+            .frame(height: 1)
+    }
 
     // MARK: - Footer
 
-    private var footer: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Button("Refresh") {
-                    onRefresh()
-                }
-                .disabled(isRefreshing)
-                .accessibilityLabel("Refresh usage")
-
-                Button("Dashboard") {
-                    onOpenDashboard()
-                }
+    private var fullFooter: some View {
+        HStack(spacing: 14) {
+            refreshStatus(prefix: "Updated")
+            Spacer(minLength: 0)
+            refreshButton
+            Button("Dashboard", action: onOpenDashboard)
                 .accessibilityLabel("Open dashboard")
-
-                SettingsOpener {
-                    Text("Settings")
-                }
+            SettingsOpener { Text("Settings") }
                 .accessibilityLabel("Open settings")
+            quitButton
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: 11, weight: .medium))
+        .foregroundStyle(Palette.secondary.color)
+    }
 
-                Spacer()
+    private var emptyFooter: some View {
+        HStack(spacing: 14) {
+            refreshStatus(prefix: "Checked")
+            Spacer(minLength: 0)
+            refreshButton
+            quitButton
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: 11, weight: .medium))
+        .foregroundStyle(Palette.secondary.color)
+    }
 
-                Button("Quit") {
-                    onQuit()
-                }
-                .accessibilityLabel("Quit")
-            }
-            .buttonStyle(.plain)
-            .font(.caption)
-
-            if let lastRefresh, !isRefreshing {
-                Text("Updated \(relativeTime(from: lastRefresh))")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+    private func refreshStatus(prefix: String) -> some View {
+        Group {
+            if isRefreshing {
+                Text("Refreshing…")
+            } else if let lastRefresh {
+                Text("\(prefix) \(relativeTime(from: lastRefresh))")
+            } else {
+                Text("Not checked yet")
             }
         }
+        .font(.system(size: 10))
+        .foregroundStyle(Palette.faint.color)
+        .lineLimit(1)
+    }
+
+    private var refreshButton: some View {
+        Button("Refresh", action: onRefresh)
+            .disabled(isRefreshing)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(Palette.secondary.color)
+            .accessibilityLabel("Refresh usage")
+    }
+
+    private var quitButton: some View {
+        Button("Quit", action: onQuit)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(Palette.faint.color)
+            .accessibilityLabel("Quit")
     }
 
     private func relativeTime(from date: Date) -> String {

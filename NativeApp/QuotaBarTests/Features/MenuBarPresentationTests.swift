@@ -83,8 +83,8 @@ final class MenuBarPresentationTests: XCTestCase {
             forecasts: [.claude: [forecast(usedPercent: 62, state: .unsafe)]],
             now: now)
         XCTAssertEqual(presentation.tint, .critical)
-        XCTAssertTrue(presentation.showsWarning)
-        XCTAssertTrue(presentation.accessibilityLabel.contains("running out"))
+        XCTAssertEqual(presentation.accessibilityLabel,
+                       "QuotaBar, 62 percent used, running out before reset")
     }
 
     func testUnsafeApproximateForecastCannotPromoteTheMenuBarWarning() {
@@ -95,7 +95,6 @@ final class MenuBarPresentationTests: XCTestCase {
             now: now)
         XCTAssertEqual(presentation.title, "~62%")
         XCTAssertEqual(presentation.tint, .caution)
-        XCTAssertFalse(presentation.showsWarning)
         XCTAssertEqual(presentation.accessibilityLabel,
                        "QuotaBar, approximately 62 percent used")
     }
@@ -108,7 +107,6 @@ final class MenuBarPresentationTests: XCTestCase {
         XCTAssertEqual(presentation.title, "—")
         XCTAssertEqual(presentation.tint, .unavailable)
         XCTAssertEqual(presentation.accessibilityLabel, "QuotaBar, no data")
-        XCTAssertFalse(presentation.showsWarning)
     }
 
     func testTheTitleIsAlwaysLabelledForVoiceOver() {
@@ -162,20 +160,42 @@ final class MenuBarPresentationTests: XCTestCase {
         XCTAssertEqual(row?.detail, "codex CLI not found")
     }
 
-    func testCountdownsAreHumanReadableAndNeverNegative() {
+    func testCountdownsKeepPopoverAndDashboardWordingDistinct() {
         let presentation = MenuBarPresentation(snapshots: [
             snapshot(.claude, 40, resetsIn: 5_400),
         ], now: now)
-        XCTAssertEqual(presentation.rows.first?.windows.first?.countdown(at: now),
+        let window = presentation.rows.first?.windows.first
+        XCTAssertEqual(window?.countdown(at: now, style: .popover), "in 1h 30m")
+        XCTAssertEqual(window?.countdown(at: now, style: .dashboard),
                        "resets in 1h 30m")
 
         let past = MenuBarPresentation(snapshots: [snapshot(.claude, 40, resetsIn: -60)],
                                        now: now)
-        XCTAssertEqual(past.rows.first?.windows.first?.countdown(at: now), "resetting")
+        XCTAssertEqual(past.rows.first?.windows.first?
+            .countdown(at: now, style: .popover), "resetting")
 
         let never = MenuBarPresentation(snapshots: [snapshot(.claude, 40, resetsIn: nil)],
                                         now: now)
-        XCTAssertNil(never.rows.first?.windows.first?.countdown(at: now))
+        XCTAssertNil(never.rows.first?.windows.first?
+            .countdown(at: now, style: .popover))
+    }
+
+    func testProviderWorstPercentAndTintUseTheLiveThreshold() throws {
+        let presentation = MenuBarPresentation(snapshots: [
+            UsageSnapshot(
+                provider: .claude,
+                windows: [
+                    UsageWindow(label: "5h", usedPercent: 61, resetsAt: nil,
+                                approximate: false),
+                    UsageWindow(label: "week", usedPercent: 72, resetsAt: nil,
+                                approximate: false),
+                ],
+                status: .ok, fetchedAt: now),
+        ], threshold: 70, now: now)
+        let row = try XCTUnwrap(presentation.rows.first)
+
+        XCTAssertEqual(row.worstPercentText, "72%")
+        XCTAssertEqual(row.worstTint, Palette.over)
     }
 
     // MARK: - Forecast presentation
@@ -314,6 +334,187 @@ final class MenuBarPresentationTests: XCTestCase {
                        [.quickFix, .feature, .longRun])
         XCTAssertEqual(presentation.readinessChips.map(\.1),
                        [.notReady, .ready, .unknown])
+    }
+
+    func testPopoverReadinessChipsUseExactMarksAndTaskSizeOrder() {
+        var summary = advisor(withSizes: true)
+        summary.readiness[.codex] = [
+            .longRun: .unknown, .quickFix: .notReady, .feature: .ready,
+        ]
+        let presentation = MenuBarPresentation(
+            snapshots: [snapshot(.codex, 20)], advisor: summary, now: now)
+
+        XCTAssertEqual(presentation.popoverReadinessChips.map(\.label),
+                       ["quick fix ✕", "feature ✓", "long run ?"])
+        XCTAssertEqual(presentation.popoverReadinessChips.map(\.readiness),
+                       [.notReady, .ready, .unknown])
+    }
+
+    func testAdvisorCardIsHiddenAfterLearningWhenNoRecommendationExists() {
+        var summary = AdvisorSummary()
+        summary.taskSizes = [.quickFix: 1, .feature: 2.5, .longRun: 5]
+        let presentation = MenuBarPresentation(
+            snapshots: [snapshot(.codex, 20)], advisor: summary, now: now)
+
+        XCTAssertFalse(presentation.showsAdvisorCard)
+    }
+
+    // MARK: - Empty state
+
+    func testEmptyRowsMapEveryConnectionStateAndKeepProviderOrder() {
+        let presentation = MenuBarPresentation(snapshots: [
+            snapshot(.claude, 0, status: .error, detail: "expired session"),
+            snapshot(.codex, 0, status: .notConnected,
+                     detail: "codex detail fallback"),
+            snapshot(.grok, 0, status: .error, detail: "grok detail fallback"),
+            snapshot(.gemini, 12, label: "~day", approximate: true),
+        ], now: now)
+        let rows = presentation.emptyRows(connectionStates: [
+            .claude: .needsLogin("expired"),
+            .codex: .notInstalled,
+            .grok: .unavailable("empty log"),
+            .gemini: .connected,
+        ])
+
+        XCTAssertEqual(rows.map(\.provider), [.claude, .codex, .grok])
+        XCTAssertEqual(rows.map(\.statusText),
+                       ["Needs login", "Not installed", "Unavailable"])
+        XCTAssertEqual(rows.map(\.statusTint),
+                       [Palette.watch, Palette.tertiary, Palette.watch])
+        XCTAssertEqual(rows.map(\.statusFillOpacity), [0.13, 0.07, 0.13])
+        XCTAssertEqual(rows.map(\.hint), [
+            "Open Claude Code and log in. QuotaBar never signs in for you.",
+            "Run Codex once. Its usage comes from the session log it writes.",
+            "Run Grok once. Its usage comes from the billing log it writes.",
+        ])
+    }
+
+    func testEmptyRowHintFallsBackToSnapshotDetailWhenRecoveryHasNoCopy() {
+        let presentation = MenuBarPresentation(snapshots: [
+            snapshot(.claude, 0, status: .error, detail: "snapshot fallback"),
+        ], now: now)
+
+        XCTAssertEqual(
+            presentation.emptyHint(provider: .claude,
+                                   state: .connected,
+                                   snapshotDetail: "snapshot fallback"),
+            "snapshot fallback")
+    }
+
+    func testConnectedProviderWithFailedFetchAppearsUsingSnapshotDetail() {
+        let presentation = MenuBarPresentation(snapshots: [
+            snapshot(.claude, 0, status: .error,
+                     detail: "usage endpoint returned 503"),
+            snapshot(.codex, 20),
+            snapshot(.grok, 0, status: .error,
+                     detail: "grok detail fallback"),
+        ], now: now)
+
+        let rows = presentation.emptyRows(connectionStates: [
+            .claude: .connected,
+            .codex: .connected,
+            .grok: .unavailable("empty log"),
+        ])
+
+        XCTAssertEqual(rows.map(\.provider), [.claude, .grok])
+        XCTAssertEqual(rows.map(\.statusText), ["Unavailable", "Unavailable"])
+        XCTAssertEqual(rows.first?.hint, "usage endpoint returned 503")
+        XCTAssertEqual(rows.last?.hint,
+                       "Run Grok once. Its usage comes from the billing log it writes.")
+    }
+
+    // MARK: - Menu-bar item
+
+    func testMenuBarItemConfigurationCoversEveryDisplayMode() {
+        let presentation = MenuBarPresentation(
+            snapshots: [snapshot(.claude, 72)], threshold: 70, now: now)
+
+        let both = presentation.menuBarItem(mode: .iconAndPercent)
+        XCTAssertTrue(both.showsIcon)
+        XCTAssertTrue(both.showsPercent)
+        XCTAssertEqual(both.text, "72%")
+        XCTAssertEqual(both.iconTint, Palette.over)
+        XCTAssertEqual(both.textTint, Palette.over)
+        XCTAssertTrue(both.hasCriticalBackground)
+
+        let icon = presentation.menuBarItem(mode: .icon)
+        XCTAssertTrue(icon.showsIcon)
+        XCTAssertFalse(icon.showsPercent)
+        XCTAssertTrue(icon.hasCriticalBackground)
+
+        let percent = presentation.menuBarItem(mode: .percent)
+        XCTAssertFalse(percent.showsIcon)
+        XCTAssertTrue(percent.showsPercent)
+        XCTAssertTrue(percent.hasCriticalBackground)
+    }
+
+    func testMenuBarItemConfigurationMapsAllFourVisualStates() {
+        let calm = MenuBarPresentation(snapshots: [snapshot(.claude, 41)], now: now)
+            .menuBarItem(mode: .iconAndPercent)
+        XCTAssertEqual(calm.iconTint, Palette.foreground)
+        XCTAssertEqual(calm.iconOpacity, 0.9)
+        XCTAssertEqual(calm.textTint, Palette.foreground)
+        XCTAssertEqual(calm.textOpacity, 0.9)
+        XCTAssertFalse(calm.hasCriticalBackground)
+
+        let caution = MenuBarPresentation(snapshots: [snapshot(.claude, 72)], now: now)
+            .menuBarItem(mode: .iconAndPercent)
+        XCTAssertEqual(caution.iconTint, Palette.watch)
+        XCTAssertEqual(caution.textTint, Palette.watch)
+        XCTAssertFalse(caution.hasCriticalBackground)
+
+        let critical = MenuBarPresentation(snapshots: [snapshot(.claude, 90)], now: now)
+            .menuBarItem(mode: .iconAndPercent)
+        XCTAssertEqual(critical.iconTint, Palette.over)
+        XCTAssertEqual(critical.textTint, Palette.over)
+        XCTAssertTrue(critical.hasCriticalBackground)
+
+        let unavailable = MenuBarPresentation(snapshots: [], now: now)
+            .menuBarItem(mode: .iconAndPercent)
+        XCTAssertEqual(unavailable.iconTint, Palette.foreground)
+        XCTAssertEqual(unavailable.iconOpacity, 0.4)
+        XCTAssertEqual(unavailable.textTint, Palette.tertiary)
+        XCTAssertFalse(unavailable.hasCriticalBackground)
+    }
+
+    func testMenuBarItemConfigurationHasNoWarningSuffixAndNoDataIsNotZero() {
+        let warning = MenuBarPresentation(
+            snapshots: [snapshot(.claude, 62)],
+            forecasts: [.claude: [forecast(usedPercent: 62, state: .unsafe)]],
+            now: now).menuBarItem(mode: .iconAndPercent)
+        XCTAssertEqual(warning.text, "62%")
+        XCTAssertFalse(warning.text.contains("!"))
+        XCTAssertTrue(warning.hasCriticalBackground)
+
+        let unavailable = MenuBarPresentation(snapshots: [], now: now)
+            .menuBarItem(mode: .iconAndPercent)
+        XCTAssertEqual(unavailable.text, "—")
+        XCTAssertEqual(unavailable.iconTint, Palette.foreground)
+        XCTAssertEqual(unavailable.iconOpacity, 0.4)
+        XCTAssertEqual(unavailable.textTint, Palette.tertiary)
+        XCTAssertFalse(unavailable.hasCriticalBackground)
+    }
+
+    // MARK: - Accessibility
+
+    func testWindowAccessibilityIncludesSpokenNameForecastAndPopoverCountdown() throws {
+        let window = try presentedWindow(forecast: forecast(
+            state: .unsafe, emptyIn: 40 * 60, resetIn: 79 * 60,
+            leadTime: 39 * 60))
+        XCTAssertEqual(window.accessibilityLabel(provider: .claude, now: now),
+                       "Claude, 5-hour window, 55% used, "
+                       + "Empty in ~40m — 39m before reset, in 1h")
+    }
+
+    func testApproximateWindowAccessibilityDisclosesEstimate() throws {
+        let window = try presentedWindow(
+            percent: 41, approximate: true,
+            forecast: forecast(label: "~day", usedPercent: 41,
+                               state: .gathering))
+        XCTAssertTrue(window.accessibilityLabel(provider: .gemini, now: now)
+            .contains("approximately 41% used"))
+        XCTAssertTrue(window.accessibilityLabel(provider: .gemini, now: now)
+            .contains("Estimated — no forecast on inferred numbers"))
     }
 
     func testRecommendationExposesSplitPopoverAndOverviewWording() throws {

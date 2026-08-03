@@ -49,11 +49,10 @@ private struct OnboardingRoot: View {
     @ObservedObject var environment: AppEnvironment
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var dismiss
-    @State private var states: [ProviderID: ConnectionState] = [:]
 
     var body: some View {
         OnboardingView(
-            providerStates: states,
+            providerStates: environment.connectionStates,
             onEnableAlerts: { Task { await environment.enableAlerts(true) } },
             onSkipAlerts: { Task { await environment.enableAlerts(false) } },
             onOpenDashboard: { openWindow(id: DashboardWindow.id) },
@@ -61,7 +60,7 @@ private struct OnboardingRoot: View {
                 environment.completeOnboarding()
                 dismiss()
             })
-            .task { states = await environment.detectProviders() }
+            .task { _ = await environment.detectProviders() }
     }
 }
 
@@ -75,12 +74,30 @@ private struct MenuBarLabel: View {
                                                forecasts: coordinator.forecasts,
                                                advisor: coordinator.advisor,
                                                threshold: settings.alertThreshold)
-        HStack(spacing: 3) {
-            Image("MenuBarIcon")
-                .renderingMode(.template)
-            Text(presentation.showsWarning
-                 ? "\(presentation.title) !" : presentation.title)
+        let item = presentation.menuBarItem(mode: settings.menuBarDisplayMode)
+        HStack(spacing: 5) {
+            if item.showsIcon {
+                HStack(alignment: .bottom, spacing: 1.5) {
+                    ForEach([CGFloat(5), 8, 11], id: \.self) { height in
+                        RoundedRectangle(cornerRadius: 1)
+                            .fill(item.iconTint.color.opacity(item.iconOpacity))
+                            .frame(width: 3, height: height)
+                    }
+                }
+                .frame(height: 11, alignment: .bottom)
+            }
+            if item.showsPercent {
+                Text(item.text)
+                    .font(.system(size: 12, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(item.textTint.color.opacity(item.textOpacity))
+            }
         }
+        .padding(.vertical, item.hasCriticalBackground ? 3 : 0)
+        .padding(.horizontal, item.hasCriticalBackground ? 7 : 0)
+        .background(item.hasCriticalBackground
+                    ? Palette.over.color.opacity(0.16) : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 5))
         .accessibilityLabel(presentation.accessibilityLabel)
     }
 }
@@ -99,6 +116,7 @@ private struct MenuBarRoot: View {
     var body: some View {
         MenuBarView(presentation: presentation,
                     now: now,
+                    connectionStates: environment.connectionStates,
                     isRefreshing: environment.coordinator.isRefreshing,
                     lastRefresh: environment.coordinator.lastRefresh,
                     onRefresh: { Task { await environment.coordinator.refresh() } },

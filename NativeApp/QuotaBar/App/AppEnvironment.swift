@@ -20,6 +20,7 @@ final class AppEnvironment: ObservableObject {
     /// instead of showing an empty dashboard that never fills.
     @Published private(set) var startupError: String?
     @Published private(set) var didImportLegacyData = false
+    @Published private(set) var connectionStates: [ProviderID: ConnectionState] = [:]
 
     /// Everything the context pages show. Empty until the first
     /// `refreshContext()` completes.
@@ -30,6 +31,7 @@ final class AppEnvironment: ObservableObject {
     /// Overridable only so tests can point scanning at a fixture instead of
     /// the real home directory; production always uses the real one.
     private let homeDirectory: URL
+    private let providers: [any UsageProvider]
 
     init(settings: SettingsStore = SettingsStore(),
          history: HistoryStore? = nil,
@@ -37,6 +39,8 @@ final class AppEnvironment: ObservableObject {
          homeDirectory: URL = URL(fileURLWithPath: NSHomeDirectory())) {
         self.settings = settings
         self.homeDirectory = homeDirectory
+        let configuredProviders = providers ?? Self.liveProviders(settings: settings)
+        self.providers = configuredProviders
 
         let store: HistoryStore
         var failure: String?
@@ -61,10 +65,13 @@ final class AppEnvironment: ObservableObject {
         self.updates = UpdateController(checker: SparkleUpdateChecker(),
                                         settings: settings)
         self.coordinator = UsageCoordinator(
-            providers: providers ?? Self.liveProviders(settings: settings),
+            providers: configuredProviders,
             history: store,
             settings: settings,
             notifications: notifications)
+        self.coordinator.observeRefreshes { [weak self] states in
+            self?.connectionStates = states
+        }
     }
 
     static func liveProviders(settings: SettingsStore) -> [any UsageProvider] {
@@ -125,13 +132,14 @@ final class AppEnvironment: ObservableObject {
         await refreshContext()
     }
 
-    /// Asks each provider whether it could report at all — no network, no
-    /// Keychain, just whether the source is there.
+    /// Asks each provider whether it could report at all. This is an explicit
+    /// probe; normal refreshes reuse their fetch results instead.
     func detectProviders() async -> [ProviderID: ConnectionState] {
         var states: [ProviderID: ConnectionState] = [:]
-        for provider in Self.liveProviders(settings: settings) {
+        for provider in providers {
             states[provider.id] = await provider.detect()
         }
+        connectionStates = states
         return states
     }
 

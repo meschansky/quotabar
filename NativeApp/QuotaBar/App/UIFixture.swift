@@ -54,7 +54,18 @@ struct FixtureProvider: UsageProvider {
     var failure: ProviderError?
 
     func detect() async -> ConnectionState {
-        failure == nil ? .connected : .notInstalled
+        switch failure {
+        case nil:
+            .connected
+        case .notInstalled:
+            .notInstalled
+        case .needsLogin(let detail):
+            .needsLogin(detail)
+        case .invalidPayload(let detail), .unavailable(let detail):
+            .unavailable(detail)
+        case .timedOut:
+            .unavailable("timed out")
+        }
     }
 
     func fetchUsage(now: Date) async throws -> UsageSnapshot {
