@@ -1,0 +1,130 @@
+import Foundation
+
+/// User preferences and small pieces of carried-over state.
+///
+/// `UserDefaults` is thread-safe, so this is safe to share; the class itself
+/// holds no mutable state of its own.
+final class SettingsStore: @unchecked Sendable {
+
+    /// Refresh intervals the UI offers, in seconds.
+    static let allowedRefreshIntervals: [TimeInterval] = [60, 300, 600, 900]
+    static let defaultGeminiDailyCap = 1_000
+
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    private enum Key {
+        static let geminiDailyCap = "geminiDailyCap"
+        static let refreshInterval = "refreshInterval"
+        static let alertThreshold = "alertThreshold"
+        static let launchAtLogin = "launchAtLogin"
+        static let automaticUpdates = "automaticUpdates"
+        static let alertsEnabled = "alertsEnabled"
+        static let plans = "plans"
+        static let periodTrackers = "periodTrackers"
+        static let alertState = "alertState"
+        static let hasCompletedOnboarding = "hasCompletedOnboarding"
+    }
+
+    // MARK: - Preferences
+
+    /// Gemini reports no quota, so the denominator is whatever the user's plan
+    /// actually allows.
+    var geminiDailyCap: Int {
+        get {
+            let stored = defaults.integer(forKey: Key.geminiDailyCap)
+            return stored > 0 ? stored : Self.defaultGeminiDailyCap
+        }
+        set { defaults.set(max(1, newValue), forKey: Key.geminiDailyCap) }
+    }
+
+    var refreshInterval: TimeInterval {
+        get {
+            let stored = defaults.double(forKey: Key.refreshInterval)
+            return Self.allowedRefreshIntervals.contains(stored) ? stored : 300
+        }
+        set {
+            // Snap to the nearest offered value rather than trusting the caller.
+            let nearest = Self.allowedRefreshIntervals
+                .min { abs($0 - newValue) < abs($1 - newValue) } ?? 300
+            defaults.set(nearest, forKey: Key.refreshInterval)
+        }
+    }
+
+    var alertThreshold: Double {
+        get {
+            let stored = defaults.double(forKey: Key.alertThreshold)
+            return stored > 0 ? stored : UsageThresholds.warningPercent
+        }
+        set { defaults.set(min(100, max(1, newValue)), forKey: Key.alertThreshold) }
+    }
+
+    var launchAtLogin: Bool {
+        get { defaults.bool(forKey: Key.launchAtLogin) }
+        set { defaults.set(newValue, forKey: Key.launchAtLogin) }
+    }
+
+    var alertsEnabled: Bool {
+        get { defaults.bool(forKey: Key.alertsEnabled) }
+        set { defaults.set(newValue, forKey: Key.alertsEnabled) }
+    }
+
+    var automaticUpdates: Bool {
+        get { defaults.object(forKey: Key.automaticUpdates) as? Bool ?? true }
+        set { defaults.set(newValue, forKey: Key.automaticUpdates) }
+    }
+
+    var hasCompletedOnboarding: Bool {
+        get { defaults.bool(forKey: Key.hasCompletedOnboarding) }
+        set { defaults.set(newValue, forKey: Key.hasCompletedOnboarding) }
+    }
+
+    // MARK: - Stored values
+
+    /// What the user pays. Never fetched or guessed — only what they entered.
+    var plans: [ProviderID: SubscriptionPlan] {
+        get { decode(Key.plans) ?? [:] }
+        set { encode(newValue, for: Key.plans) }
+    }
+
+    /// In-flight billing periods, keyed "Provider:label".
+    var periodTrackers: [String: PeriodTracker] {
+        get { decode(Key.periodTrackers) ?? [:] }
+        set { encode(newValue, for: Key.periodTrackers) }
+    }
+
+    /// Which alerts have already fired for which period.
+    var alertState: [String: AlertRecord] {
+        get { decode(Key.alertState) ?? [:] }
+        set { encode(newValue, for: Key.alertState) }
+    }
+
+    // MARK: - Coding
+
+    private func decode<T: Decodable>(_ key: String) -> T? {
+        guard let data = defaults.data(forKey: key) else { return nil }
+        return try? JSONDecoder.llmUsage.decode(T.self, from: data)
+    }
+
+    private func encode<T: Encodable>(_ value: T, for key: String) {
+        guard let data = try? JSONEncoder.llmUsage.encode(value) else { return }
+        defaults.set(data, forKey: key)
+    }
+}
+
+/// Which alerts have fired for one provider/window/period, so none repeats.
+struct AlertRecord: Codable, Equatable, Sendable {
+    var state: ForecastState?
+    var notifiedUnsafe = false
+    var notifiedThreshold = false
+
+    init(state: ForecastState? = nil, notifiedUnsafe: Bool = false,
+         notifiedThreshold: Bool = false) {
+        self.state = state
+        self.notifiedUnsafe = notifiedUnsafe
+        self.notifiedThreshold = notifiedThreshold
+    }
+}
