@@ -787,29 +787,57 @@ extension ContextFile {
             enabled: true, scope: scope)]
     }
 
-    /// The shared shape for a `SKILL.md`-style directory of items.
+}
+```
+
+**Then remove the duplication Task 2 left behind.** `ClaudeContextSource` currently owns private `skills(in:kind:enabled:)` and `skill(at:name:kind:enabled:)`. Gemini needs the identical logic, and two copies of a parser is exactly the drift this codebase avoids. **Move** both methods onto `ContextFile` as one shared helper, generalised over `cli`:
+
+```swift
+extension ContextFile {
+
+    /// A directory of `<name>/SKILL.md` items, plus flat `<name>.md` files.
+    /// Claude uses both shapes (skills are directories, agents are files);
+    /// Gemini uses only the first.
     static func skillItems(cli: ProviderID, in directory: URL,
-                           kind: ContextKind) -> [ContextItem] {
-        directories(in: directory).compactMap { entry in
-            let file = entry.appendingPathComponent("SKILL.md")
-            guard let body = text(at: file) else { return nil }
-            guard let parts = frontmatter(body) else {
-                return ContextItem(
-                    cli: cli, kind: .unreadable, name: entry.lastPathComponent,
-                    detail: "No YAML frontmatter — cannot tell what this loads",
-                    path: file, alwaysTokens: 0, onInvokeTokens: 0,
-                    enabled: true, scope: .global)
-            }
-            return ContextItem(
-                cli: cli, kind: kind, name: entry.lastPathComponent,
-                detail: value("description", in: parts.yaml) ?? "", path: file,
-                alwaysTokens: TokenEstimator.tokens(of: parts.yaml),
-                onInvokeTokens: TokenEstimator.tokens(of: parts.body),
-                enabled: true, scope: .global)
+                           kind: ContextKind, enabled: Bool = true) -> [ContextItem] {
+        let nested = directories(in: directory).map {
+            ($0.appendingPathComponent("SKILL.md"), $0.lastPathComponent)
         }
+        let flat = ((try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.pathExtension == "md" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            .map { ($0, $0.deletingPathExtension().lastPathComponent) }
+
+        return (nested + flat).compactMap { file, name in
+            skillItem(cli: cli, at: file, name: name, kind: kind, enabled: enabled)
+        }
+    }
+
+    static func skillItem(cli: ProviderID, at file: URL, name: String,
+                          kind: ContextKind, enabled: Bool) -> ContextItem? {
+        guard let body = text(at: file) else { return nil }
+        guard let parts = frontmatter(body) else {
+            return ContextItem(
+                cli: cli, kind: .unreadable, name: name,
+                detail: "No YAML frontmatter — cannot tell what this loads",
+                path: file, alwaysTokens: 0, onInvokeTokens: 0,
+                enabled: enabled, scope: .global)
+        }
+        return ContextItem(
+            cli: cli, kind: kind, name: name,
+            detail: value("description", in: parts.yaml) ?? "", path: file,
+            alwaysTokens: TokenEstimator.tokens(of: parts.yaml),
+            onInvokeTokens: TokenEstimator.tokens(of: parts.body),
+            enabled: enabled, scope: .global)
     }
 }
 ```
+
+Then delete `ClaudeContextSource.skills(in:kind:enabled:)` and
+`ClaudeContextSource.skill(at:name:kind:enabled:)`, replacing every call with
+`ContextFile.skillItems(cli: cli, in:, kind:, enabled:)`. Task 2's tests must
+still pass unchanged — that is the proof the move preserved behaviour.
 
 `CodexContextSource.swift`:
 
