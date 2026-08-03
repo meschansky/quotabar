@@ -9,7 +9,6 @@ struct DashboardView: View {
     var seriesProvider: (ProviderID) -> HistorySeries = { _ in
         HistorySeries(samples: [])
     }
-    var onOpenSettings: () -> Void = {}
 
     private enum Selection: Hashable {
         case provider(ProviderID)
@@ -150,8 +149,7 @@ struct DashboardView: View {
                 placeholder("No data for this provider yet")
             }
         case .report:
-            SubscriptionReportView(presentation: report,
-                                   onOpenSettings: onOpenSettings)
+            SubscriptionReportView(presentation: report)
         }
     }
 

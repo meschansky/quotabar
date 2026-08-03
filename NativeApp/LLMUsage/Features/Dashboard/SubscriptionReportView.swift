@@ -3,7 +3,6 @@ import SwiftUI
 /// Scrollable list of subscription verdicts for each provider.
 struct SubscriptionReportView: View {
     let presentation: SubscriptionReportPresentation
-    var onOpenSettings: () -> Void = {}
 
     var body: some View {
         ScrollView {
@@ -28,9 +27,10 @@ struct SubscriptionReportView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Spacer(minLength: 8)
-                        Button("Open Settings") {
-                            onOpenSettings()
+                        SettingsOpener {
+                            Text("Open Settings")
                         }
+                        .buttonStyle(.link)
                         .accessibilityLabel("Open Settings")
                     }
                 }

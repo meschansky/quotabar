@@ -97,7 +97,6 @@ private struct MenuBarRoot: View {
                         openWindow(id: DashboardWindow.id)
                         NSApplication.shared.activate(ignoringOtherApps: true)
                     },
-                    onOpenSettings: Self.openSettings,
                     onQuit: { NSApplication.shared.terminate(nil) })
             .task {
                 await environment.start()
@@ -119,17 +118,6 @@ private struct MenuBarRoot: View {
                             now: now)
     }
 
-    static func openSettings() {
-        NSApplication.shared.activate(ignoringOtherApps: true)
-        // The selector differs between macOS 13 and 14+.
-        let modern = Selector(("showSettingsWindow:"))
-        let legacy = Selector(("showPreferencesWindow:"))
-        if NSApplication.shared.responds(to: modern) {
-            NSApplication.shared.perform(modern, with: nil)
-        } else {
-            NSApplication.shared.perform(legacy, with: nil)
-        }
-    }
 }
 
 private struct DashboardRoot: View {
@@ -142,8 +130,7 @@ private struct DashboardRoot: View {
                       report: SubscriptionReportPresentation(
                         rows: environment.coordinator.advisor.subscriptions),
                       now: now,
-                      seriesProvider: { series[$0] ?? HistorySeries(samples: []) },
-                      onOpenSettings: MenuBarRoot.openSettings)
+                      seriesProvider: { series[$0] ?? HistorySeries(samples: []) })
             .task(id: environment.coordinator.lastRefresh) { await loadSeries() }
     }
 

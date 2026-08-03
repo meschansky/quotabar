@@ -8,7 +8,6 @@ struct MenuBarView: View {
     var lastRefresh: Date?
     var onRefresh: () -> Void = {}
     var onOpenDashboard: () -> Void = {}
-    var onOpenSettings: () -> Void = {}
     var onQuit: () -> Void = {}
 
     var body: some View {
@@ -152,8 +151,8 @@ struct MenuBarView: View {
                 }
                 .accessibilityLabel("Open dashboard")
 
-                Button("Settings") {
-                    onOpenSettings()
+                SettingsOpener {
+                    Text("Settings")
                 }
                 .accessibilityLabel("Open settings")
 
