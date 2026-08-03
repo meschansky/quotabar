@@ -127,8 +127,11 @@ extension ContextFile {
             var names: Set<String> = []
             for line in text.split(separator: "\n") {
                 let trimmed = line.trimmingCharacters(in: .whitespaces)
-                guard trimmed.hasPrefix("[mcp_servers."), trimmed.hasSuffix("]"),
-                      !trimmed.hasPrefix("[[") else { continue }
+                // An array-of-tables header such as `[[marketplace.sources]]`
+                // already fails this prefix check (its 2nd character is `[`,
+                // not `m`), so no separate `[[` exclusion is needed.
+                guard trimmed.hasPrefix("[mcp_servers."), trimmed.hasSuffix("]")
+                else { continue }
                 let body = trimmed.dropFirst("[mcp_servers.".count).dropLast()
                 if let name = body.split(separator: ".").first, !name.isEmpty {
                     names.insert(String(name))

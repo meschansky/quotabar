@@ -120,12 +120,21 @@ enum ContextHomeFixture {
             {"conductor": {"overrides": ["/Users/someone/*"]}}
             """)
 
+        // Present but not valid UTF-8 — a distinct failure mode from a
+        // missing extension directory, must also be reported, not skipped.
+        try writeBytes(root, ".gemini/extensions/broken/gemini-extension.json",
+                       [0xFF, 0xFE, 0xFD, 0xFC])
+
         try write(root, ".grok/config.toml", """
             [models]
             default = "grok-4.5"
 
             [mcp_servers.drawio]
             command = "npx"
+
+            [[marketplace.sources]]
+            name = "official"
+            git = "https://github.com/example/marketplace.git"
             """)
         try write(root, ".grok/installed-plugins/example/plugin.json", """
             {"name": "example"}

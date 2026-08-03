@@ -36,6 +36,10 @@ final class OtherContextSourceTests: XCTestCase {
                        ["conductor"])
     }
 
+    /// The fixture's `config.toml` also contains a `[[marketplace.sources]]`
+    /// array-of-tables block — a shape real Grok configs contain. It must
+    /// not be picked up as a server: this is the only place that exercises
+    /// the scanner ignoring an unrelated `[[...]]` header.
     func testGrokReadsServersAndPlugins() {
         let items = GrokContextSource().scan(home: home, project: nil)
         XCTAssertEqual(items.filter { $0.kind == .mcpServer }.map(\.name), ["drawio"])
@@ -102,5 +106,17 @@ final class OtherContextSourceTests: XCTestCase {
         let items = GrokContextSource().scan(home: bad, project: nil)
         XCTAssertTrue(items.contains { $0.kind == .unreadable && $0.name == "config.toml" })
         XCTAssertTrue(items.filter { $0.kind == .mcpServer }.isEmpty)
+    }
+
+    /// An extension manifest is read the same way every other config in this
+    /// task is: a corrupt `gemini-extension.json` must surface as
+    /// `.unreadable`, not vanish via `compactMap`'s nil the way a missing
+    /// one correctly does.
+    func testGeminiReportsUndecodableExtensionManifestAsUnreadable() throws {
+        let items = GeminiContextSource().scan(home: home, project: nil)
+        let item = try XCTUnwrap(items.first {
+            $0.kind == .unreadable && $0.path.path.contains("broken")
+        })
+        XCTAssertEqual(item.name, "broken")
     }
 }
