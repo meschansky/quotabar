@@ -4,6 +4,10 @@ import SwiftUI
 struct SettingsView: View {
     let settings: SettingsStore
     var onCheckForUpdates: () -> Void = {}
+    /// Called after the evidence toggle changes, so the caller can refresh
+    /// the context data immediately rather than leaving it stale until the
+    /// app is relaunched.
+    var onEvidenceToggleChanged: (Bool) -> Void = { _ in }
 
     @State private var refreshInterval: TimeInterval = 300
     @State private var alertsEnabled = false
@@ -85,16 +89,17 @@ struct SettingsView: View {
             }
 
             Section("Context") {
-                Toggle("Detect unused skills and MCP servers", isOn: $evidenceEnabled)
-                    .accessibilityLabel("Detect unused skills and MCP servers")
+                Toggle("Detect unused MCP servers", isOn: $evidenceEnabled)
+                    .accessibilityLabel("Detect unused MCP servers")
                     .onChange(of: evidenceEnabled) { newValue in
-                        settings.sessionEvidenceEnabled = newValue
+                        onEvidenceToggleChanged(newValue)
                     }
 
                 Text("""
                     Reads your Claude Code session logs to see which tools you actually \
-                    call. Only tool names, timestamps and token totals are read — never \
-                    message text — and nothing is included in a support export.
+                    call. Each file is read and parsed in full, but only tool names, \
+                    timestamps and token totals are kept — message text never leaves \
+                    that step — and nothing is included in a support export.
                     """)
                     .font(.caption)
                     .foregroundStyle(Palette.subdued.color)

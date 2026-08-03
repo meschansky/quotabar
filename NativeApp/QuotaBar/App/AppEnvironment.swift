@@ -116,6 +116,15 @@ final class AppEnvironment: ObservableObject {
         context = ContextPresentation(ledger: ledger, evidence: summary, now: Date())
     }
 
+    /// The one place the evidence toggle takes effect: persists the choice
+    /// and immediately reflects it, so turning it on populates the
+    /// evidence-derived fields and turning it off clears them right away —
+    /// rather than leaving stale data on screen until the app is relaunched.
+    func setSessionEvidenceEnabled(_ enabled: Bool) async {
+        settings.sessionEvidenceEnabled = enabled
+        await refreshContext()
+    }
+
     /// Asks each provider whether it could report at all — no network, no
     /// Keychain, just whether the source is there.
     func detectProviders() async -> [ProviderID: ConnectionState] {

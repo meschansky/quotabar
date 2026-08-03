@@ -43,23 +43,6 @@ final class ContextWiringTests: XCTestCase {
         XCTAssertTrue(settings.sessionEvidenceEnabled)
     }
 
-    /// With evidence off, no transcript is opened and nothing is accused of
-    /// being unused.
-    func testContextRefreshWithEvidenceOffNamesNothingUnused() async throws {
-        let home = try ContextHomeFixture.make()
-        defer { ContextHomeFixture.remove(home) }
-
-        let settings = store()
-        let ledger = ContextEngine().ledger(home: home, project: nil, measured: nil)
-        let presentation = ContextPresentation(
-            ledger: ledger,
-            evidence: settings.sessionEvidenceEnabled ? SessionEvidence.Summary() : nil,
-            now: Date())
-
-        XCTAssertTrue(presentation.unusedServers.isEmpty)
-        XCTAssertTrue(presentation.headline.hasPrefix("~"))
-    }
-
     /// The real proof of the gate: with the flag off, `refreshContext()` must
     /// never open the transcript file at all — not merely return an empty
     /// result. `SessionEvidence` remembers, per file, whether it has ever
@@ -106,5 +89,48 @@ final class ContextWiringTests: XCTestCase {
             "refreshContext() must already have opened and consumed the transcript")
         XCTAssertFalse(environment.context.rows.isEmpty,
             "the ledger side must still have run and produced rows")
+    }
+
+    /// Flipping the toggle must not require an app restart to take effect.
+    /// `setSessionEvidenceEnabled` is the one place that happens, so this
+    /// exercises it directly rather than through SwiftUI's `onChange`, which
+    /// isn't reachable from a headless test. Before any refresh has run,
+    /// `context` is still the default empty ledger, so seeing every
+    /// configured MCP server turn up as unused is proof the toggle's `true`
+    /// path actually re-scanned rather than a no-op.
+    func testTogglingEvidenceOnTriggersARefresh() async throws {
+        let home = try homeWithTranscript()
+        defer { ContextHomeFixture.remove(home) }
+
+        let settings = store()
+        let environment = try environment(settings: settings, home: home)
+        XCTAssertTrue(environment.context.unusedServers.isEmpty,
+            "nothing has been scanned yet")
+
+        await environment.setSessionEvidenceEnabled(true)
+
+        XCTAssertTrue(settings.sessionEvidenceEnabled)
+        XCTAssertFalse(environment.context.unusedServers.isEmpty,
+            "the fixture's MCP servers were never called in the transcript, so " +
+            "turning evidence on must flag them unused right away")
+    }
+
+    /// The other direction: turning the toggle back off must clear the
+    /// evidence-derived unused-server verdicts immediately too, not just stop
+    /// updating them.
+    func testTogglingEvidenceOffClearsEvidenceDerivedFields() async throws {
+        let home = try homeWithTranscript()
+        defer { ContextHomeFixture.remove(home) }
+
+        let settings = store()
+        let environment = try environment(settings: settings, home: home)
+        await environment.setSessionEvidenceEnabled(true)
+        XCTAssertFalse(environment.context.unusedServers.isEmpty, "sanity: evidence ran")
+
+        await environment.setSessionEvidenceEnabled(false)
+
+        XCTAssertFalse(settings.sessionEvidenceEnabled)
+        XCTAssertTrue(environment.context.unusedServers.isEmpty,
+            "with evidence off nothing may be called unused")
     }
 }

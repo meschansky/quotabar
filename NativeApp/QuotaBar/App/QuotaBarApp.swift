@@ -161,7 +161,10 @@ private struct SettingsRoot: View {
     @ObservedObject var environment: AppEnvironment
 
     var body: some View {
-        SettingsView(settings: environment.settings)
+        SettingsView(settings: environment.settings,
+                    onEvidenceToggleChanged: { enabled in
+                        Task { await environment.setSessionEvidenceEnabled(enabled) }
+                    })
     }
 }
 
