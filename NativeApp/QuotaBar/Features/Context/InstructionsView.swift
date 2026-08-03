@@ -1,15 +1,20 @@
+import AppKit
 import SwiftUI
 
 /// Reads the instruction files that load in full on every request.
 ///
 /// `read` is injected so tests render without touching a real file, and so the
-/// view itself has no filesystem access of its own.
+/// view itself has no filesystem access of its own. Marked `@Sendable` so it
+/// can be handed to the `Task.detached` that parses the file off the main
+/// actor.
 struct InstructionsView: View {
     let presentation: ContextPresentation
-    var read: (URL) -> String? = { try? String(contentsOf: $0, encoding: .utf8) }
+    var read: @Sendable (URL) -> String? = { try? String(contentsOf: $0, encoding: .utf8) }
 
     @State private var selected: String?
     @State private var handler: URL?
+    @State private var doc: MarkdownDoc?
+    @State private var readFailed = false
 
     private var files: [ContextPresentation.Row] {
         presentation.rows
@@ -77,29 +82,56 @@ struct InstructionsView: View {
                         Text(current.item.path.path)
                             .font(.caption)
                             .foregroundStyle(Palette.subdued.color)
-                            .textSelection(.enabled)
                         Spacer(minLength: 8)
                         openButton(for: current)
                     }
 
-                    if let body = read(current.item.path) {
-                        Text(body)
-                            .font(.system(.body, design: .monospaced))
-                            .foregroundStyle(Palette.foreground.color)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    } else {
+                    if let doc {
+                        MarkdownView(doc: doc)
+                    } else if readFailed {
                         Text("This file could not be read.")
                             .font(.callout)
                             .foregroundStyle(Palette.subdued.color)
+                    } else {
+                        ProgressView()
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 .padding(22)
             }
+            .textSelection(.enabled)
+            // Rendering turns one `Text` into many, so a drag-selection can
+            // no longer cross block boundaries — this menu item is the
+            // escape hatch, reusing the same injected `read` closure.
+            .contextMenu {
+                Button("Copy File Contents") { copyFileContents(current) }
+            }
+            // Text auto-colours links with the environment tint; without
+            // this they inherit the system accent, which can be near-
+            // invisible on Palette.background.
+            .tint(Palette.accent.color)
             .frame(maxWidth: .infinity)
             // Keyed on the selected file's id so switching files re-resolves
             // the handler; resolved here, never in `body`.
             .task(id: current.id) { handler = FileOpener.handler(for: current.item.path) }
+            // Parses once per selection, off the main actor, and caches the
+            // result — this view re-renders on every usage tick, and the
+            // previous synchronous disk read plus parse inside `body` would
+            // be a dropped frame on a recurring timer.
+            .task(id: current.id) {
+                doc = nil
+                readFailed = false
+                let path = current.item.path
+                let readFile = read
+                let parsed = await Task.detached {
+                    readFile(path).map { MarkdownDoc.parsing($0, baseURL: path) }
+                }.value
+                if let parsed {
+                    doc = parsed
+                } else {
+                    readFailed = true
+                }
+            }
         } else {
             VStack {
                 Spacer()
@@ -130,5 +162,14 @@ struct InstructionsView: View {
         .disabled(!enabled)
         .help(title)
         .accessibilityLabel(title)
+    }
+
+    /// The selection escape hatch: block-level rendering means a drag can no
+    /// longer select across blocks, so this reads the whole file fresh
+    /// through the same injected `read` closure and copies it verbatim.
+    private func copyFileContents(_ row: ContextPresentation.Row) {
+        guard let text = read(row.item.path) else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
     }
 }
