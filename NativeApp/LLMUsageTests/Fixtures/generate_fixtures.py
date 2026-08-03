@@ -15,7 +15,9 @@ import json
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[2]
+REPO_ROOT = HERE.parents[2]
+# The reference implementation the golden values come from.
+ROOT = REPO_ROOT / "python-widget"
 
 
 def _load(name, filename):

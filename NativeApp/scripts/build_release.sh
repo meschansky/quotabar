@@ -15,9 +15,9 @@ require_numeric "$BUILD_NUMBER"
 require_clean_worktree
 
 echo "==> Running Python tests"
-(cd "$REPO_ROOT" && python3 test_llm_usage.py)
-(cd "$REPO_ROOT" && python3 test_llm_panel.py)
-(cd "$REPO_ROOT" && python3 test_llm_advisor.py)
+(cd "$REPO_ROOT/python-widget" && python3 test_llm_usage.py)
+(cd "$REPO_ROOT/python-widget" && python3 test_llm_panel.py)
+(cd "$REPO_ROOT/python-widget" && python3 test_llm_advisor.py)
 
 echo "==> Generating app icons and Xcode project"
 bash "$SCRIPT_DIR/generate_app_icons.sh"

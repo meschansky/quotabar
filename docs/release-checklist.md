@@ -6,9 +6,9 @@ recorded here with its date and left failing — it is not waived.
 ## Provider accuracy
 
 The native providers are compared against the Python reference
-(`./llm_usage.5m.py --json`), read at the same moment from the same local
-sources. Record percentages, reset timestamps and status only — never a token,
-a path, or session content.
+(`./python-widget/llm_usage.5m.py --json`), read at the same moment from the
+same local sources. Record percentages, reset timestamps and status only —
+never a token, a path, or session content.
 
 To run the native side:
 

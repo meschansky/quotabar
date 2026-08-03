@@ -44,9 +44,11 @@ mv "<SwiftBar plugin folder>/llm_usage.5m.py.disabled" \
 The widget's own files were never touched, so it resumes exactly where it was.
 Quit the native app and you are fully back on the Python implementation.
 
-The Python implementation is kept in this repository for at least one native
-release, both as the rollback path and as the reference the native engines are
-tested against.
+The Python implementation lives in `python-widget/` and is kept for at least one
+native release, both as the rollback path and as the reference the native
+engines are tested against. Its files were only moved, never changed in
+behaviour — the `capacity-advisor` branch still has the original flat layout if
+you want it exactly as it was.
 
 ## Where the native app keeps its data
 

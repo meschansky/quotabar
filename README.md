@@ -1,15 +1,50 @@
 <img src="assets/llm-usage-icon.png" alt="LLM Usage icon" width="112">
 
-# LLM Usage — menu bar widget
+# LLM Usage
 
-SwiftBar plugin showing usage-limit percentages and reset countdowns for
-Claude Code, Codex, Grok, and Gemini CLI. Reads each CLI's existing local
-credentials/logs — no keys to paste, nothing leaves your machine except the
-providers' own usage endpoints.
+Usage-limit percentages, burn-rate forecasts and subscription advice for
+Claude Code, Codex, Grok and Gemini CLI. Reads each CLI's existing local
+credentials and logs — no keys to paste, and nothing leaves your machine except
+the providers' own usage endpoints.
+
+## Layout
+
+    NativeApp/       the macOS app — where the work happens now
+    python-widget/   the original SwiftBar implementation, kept as reference
+                     and rollback
+    assets/          brand assets, shared by both
+    docs/            privacy, support, provider accuracy, release gates
+
+## The macOS app
+
+A native Swift/SwiftUI app in `NativeApp/`, on the `native-macos-app` branch. It
+carries the same forecasting, advisor and subscription logic as the widget —
+verified against it with golden fixtures generated *from* it — and adds a
+dashboard, notifications and launch-at-login.
+
+```bash
+cd NativeApp && xcodegen generate
+xcodebuild test -project LLMUsage.xcodeproj -scheme LLMUsage \
+  -destination 'platform=macOS' -only-testing:LLMUsageTests CODE_SIGNING_ALLOWED=NO
+```
+
+- [Privacy](docs/privacy.md) — what is read, stored and sent
+- [Support](docs/support.md) — supported systems and troubleshooting
+- [Provider support](docs/provider-support.md) — per-provider accuracy and limits
+- [Migration](docs/migration-from-swiftbar.md) — moving across, and back
+- [Release checklist](docs/release-checklist.md) — the go/no-go gates
+
+---
+
+# The SwiftBar widget
+
+The original implementation, in `python-widget/`. It stays until the app has had
+a stable release: it is both the rollback path and the reference the app's
+engines are tested against. Everything below describes it.
 
 ## Install
 1. `brew install --cask swiftbar` and pick a plugin folder on first launch.
-2. `ln -sf "$(pwd)/llm_usage.5m.py" "<plugin folder>/llm_usage.5m.py"`
+2. `ln -sf "$(pwd)/python-widget/llm_usage.5m.py" "<plugin folder>/llm_usage.5m.py"`
 
 Refreshes every 5 min (rename `5m` in the filename to change).
 
@@ -99,37 +134,14 @@ utilization across completed billing periods, and a verdict — **cancel**
 **keep**. Period peaks are kept indefinitely, so the verdict sharpens over
 months even though raw samples expire after 14 days.
 
-To see money instead of just percentages, copy `plans.example.json` to
+To see money instead of just percentages, copy `python-widget/plans.example.json` to
 `~/.config/llm-usage/plans.json` and put in what you actually pay. Nothing is
 guessed and no prices are fetched; without the file you get utilization only.
 
-## Native macOS app
-
-A native Swift/SwiftUI rewrite lives in `NativeApp/` on the `native-macos-app`
-branch. It carries the same forecasting, advisor and subscription logic —
-verified against this implementation with golden fixtures generated *from* it —
-and adds a real dashboard, notifications and launch-at-login.
-
-This Python implementation stays as the rollback path and as the reference the
-native engines are tested against. It is not going anywhere until the native app
-has had a stable release.
-
-```bash
-cd NativeApp && xcodegen generate
-xcodebuild test -project LLMUsage.xcodeproj -scheme LLMUsage \
-  -destination 'platform=macOS' -only-testing:LLMUsageTests CODE_SIGNING_ALLOWED=NO
-```
-
-- [Privacy](docs/privacy.md) — what is read, stored and sent
-- [Support](docs/support.md) — supported systems and troubleshooting
-- [Provider support](docs/provider-support.md) — per-provider accuracy and limits
-- [Migration](docs/migration-from-swiftbar.md) — moving across, and back
-- [Release checklist](docs/release-checklist.md) — the go/no-go gates
-
 ## Dev
-- `./llm_usage.5m.py` — prints menu text; `--json` for raw data.
-- `python3 test_llm_usage.py` — offline unit tests (widget + coach).
-- `python3 test_llm_panel.py` — offline unit tests (panel).
-- `python3 test_llm_advisor.py` — offline unit tests (advisor).
+- `./python-widget/llm_usage.5m.py` — prints menu text; `--json` for raw data.
+- `cd python-widget && python3 test_llm_usage.py` — offline unit tests (widget + coach).
+- `cd python-widget && python3 test_llm_panel.py` — offline unit tests (panel).
+- `cd python-widget && python3 test_llm_advisor.py` — offline unit tests (advisor).
 - `python3 NativeApp/LLMUsageTests/Fixtures/generate_fixtures.py` — regenerates
   the golden fixtures the Swift tests compare against.
