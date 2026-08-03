@@ -1,5 +1,37 @@
 import Foundation
+import XCTest
 @testable import LLMUsage
+
+extension XCTestCase {
+    /// The golden cases computed by the Python reference implementation.
+    func loadAdvisorCases(file: StaticString = #filePath,
+                          line: UInt = #line) throws -> AdvisorCaseFile {
+        let bundle = Bundle(for: type(of: self))
+        let url = try XCTUnwrap(
+            bundle.url(forResource: "advisor-cases", withExtension: "json"),
+            "advisor-cases.json is not in the test bundle", file: file, line: line
+        )
+        return try JSONDecoder.llmUsage.decode(AdvisorCaseFile.self,
+                                               from: Data(contentsOf: url))
+    }
+
+    /// Compares optional doubles, where nil means "not knowable" and must not
+    /// silently compare equal to zero.
+    func assertClose(_ actual: Double?, _ expected: Double?, accuracy: Double = 1e-6,
+                     _ message: @autoclosure () -> String = "",
+                     file: StaticString = #filePath, line: UInt = #line) {
+        switch (actual, expected) {
+        case (nil, nil):
+            break
+        case let (actual?, expected?):
+            XCTAssertEqual(actual, expected, accuracy: accuracy, message(),
+                           file: file, line: line)
+        default:
+            XCTFail("\(message()): expected \(String(describing: expected)), "
+                    + "got \(String(describing: actual))", file: file, line: line)
+        }
+    }
+}
 
 /// Decodes `advisor-cases.json`, whose golden values are computed by the Python
 /// reference implementation (see `generate_fixtures.py`). The Swift engines are
@@ -126,21 +158,10 @@ struct AdvisorCaseFile: Decodable {
         let expected: SubscriptionVerdict
     }
 
-    struct PlanFixture: Decodable {
-        let plan: String?
-        let monthlyCost: Decimal?
-        let currency: String?
-
-        enum CodingKeys: String, CodingKey {
-            case plan, currency
-            case monthlyCost = "monthly_cost"
-        }
-    }
-
     struct SubscriptionCase: Decodable {
         let name: String
         let periods: [String: PeriodTracker]
-        let plans: [ProviderID: PlanFixture]
+        let plans: [ProviderID: SubscriptionPlan]
         let expected: [SubscriptionRow]
     }
 
@@ -150,7 +171,7 @@ struct AdvisorCaseFile: Decodable {
         let history: [ActivitySample]
         let now: Date
         let periods: [String: PeriodTracker]
-        let plans: [ProviderID: PlanFixture]
+        let plans: [ProviderID: SubscriptionPlan]
         let expected: ExpectedAdvisor
     }
 

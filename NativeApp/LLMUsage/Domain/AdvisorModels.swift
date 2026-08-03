@@ -125,6 +125,27 @@ enum PaceNote: Equatable, Sendable {
     case wellWithinPace
 }
 
+/// What the user pays a provider. Prices are never fetched or guessed — this
+/// comes only from what the user entered (or from their `plans.json`).
+struct SubscriptionPlan: Codable, Equatable, Sendable {
+    let name: String?
+    let monthlyCost: Decimal?
+    /// ISO 4217, e.g. "USD".
+    let currency: String?
+
+    enum CodingKeys: String, CodingKey {
+        case name = "plan"
+        case monthlyCost = "monthly_cost"
+        case currency
+    }
+
+    init(name: String?, monthlyCost: Decimal?, currency: String?) {
+        self.name = name
+        self.monthlyCost = monthlyCost
+        self.currency = currency
+    }
+}
+
 /// Whether a subscription earns its price, from completed billing periods.
 enum SubscriptionVerdict: String, Codable, Sendable {
     case unknown, cancel, downgrade, keep, upgrade
