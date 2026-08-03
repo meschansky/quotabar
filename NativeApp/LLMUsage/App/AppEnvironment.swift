@@ -10,6 +10,8 @@ final class AppEnvironment: ObservableObject {
     let settings: SettingsStore
     let history: HistoryStore
     let coordinator: UsageCoordinator
+    let notifications: NotificationService
+    let loginItem: LoginItemService
 
     /// Set when the database could not be opened at all, so the UI can say so
     /// instead of showing an empty dashboard that never fills.
@@ -38,10 +40,14 @@ final class AppEnvironment: ObservableObject {
         self.history = store
         self.startupError = failure
 
+        let notifications = NotificationService()
+        self.notifications = notifications
+        self.loginItem = LoginItemService(settings: settings)
         self.coordinator = UsageCoordinator(
             providers: providers ?? Self.liveProviders(settings: settings),
             history: store,
-            settings: settings)
+            settings: settings,
+            notifications: notifications)
     }
 
     static func liveProviders(settings: SettingsStore) -> [any UsageProvider] {
@@ -57,7 +63,22 @@ final class AppEnvironment: ObservableObject {
         hasStarted = true
         importPlansIfNeeded()
         await importLegacyDataIfNeeded()
+        // Asked for only because the user turned alerts on, never at first launch.
+        if settings.alertsEnabled {
+            await notifications.requestAuthorizationIfNeeded()
+        }
         await coordinator.refresh()
+        coordinator.startScheduling()
+    }
+
+    /// Applies a changed refresh interval without leaving the old loop running.
+    func rescheduleRefresh() {
+        coordinator.startScheduling()
+    }
+
+    func enableAlerts(_ enabled: Bool) async {
+        settings.alertsEnabled = enabled
+        if enabled { await notifications.requestAuthorizationIfNeeded() }
     }
 
     /// Carries the widget's `plans.json` prices across, once. The file is read

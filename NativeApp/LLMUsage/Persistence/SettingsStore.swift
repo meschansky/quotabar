@@ -104,9 +104,9 @@ final class SettingsStore: @unchecked Sendable {
         set { encode(newValue, for: Key.periodTrackers) }
     }
 
-    /// Which alerts have already fired for which period.
-    var alertState: [String: AlertRecord] {
-        get { decode(Key.alertState) ?? [:] }
+    /// Which alerts have already fired, so none repeats across a relaunch.
+    var alertMemory: NotificationPlanning.Memory {
+        get { decode(Key.alertState) ?? NotificationPlanning.Memory() }
         set { encode(newValue, for: Key.alertState) }
     }
 

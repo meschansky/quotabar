@@ -21,6 +21,8 @@ final class UsageCoordinator: ObservableObject {
     private let providerTimeout: TimeInterval
     private let now: @Sendable () -> Date
 
+    private let notifications: NotificationService?
+    private let planner = NotificationPlanning()
     private let forecastEngine = ForecastEngine()
     private let advisorEngine = AdvisorEngine()
     private let subscriptionEngine = SubscriptionEngine()
@@ -29,15 +31,18 @@ final class UsageCoordinator: ObservableObject {
     private var lastGood: [ProviderID: UsageSnapshot] = [:]
     private var refreshTask: Task<Void, Never>?
     private var lastPrune: Date?
+    private var scheduledTask: Task<Void, Never>?
 
     init(providers: [any UsageProvider],
          history: HistoryStore,
          settings: SettingsStore,
+         notifications: NotificationService? = nil,
          providerTimeout: TimeInterval = UsageCoordinator.defaultProviderTimeout,
          now: @escaping @Sendable () -> Date = { Date() }) {
         self.providers = providers
         self.history = history
         self.settings = settings
+        self.notifications = notifications
         self.providerTimeout = providerTimeout
         self.now = now
     }
@@ -82,6 +87,39 @@ final class UsageCoordinator: ObservableObject {
 
         await record(fresh, at: timestamp)
         await recomputeDerivedState(at: timestamp)
+        await raiseAlerts(at: timestamp)
+    }
+
+    /// Says only what the policy allows, and only if the user asked to be told.
+    private func raiseAlerts(at timestamp: Date) async {
+        guard settings.alertsEnabled, let notifications else { return }
+        var memory = settings.alertMemory
+        let alerts = planner.plan(snapshots: snapshots, forecasts: forecasts,
+                                  advisor: advisor, memory: &memory, now: timestamp,
+                                  threshold: settings.alertThreshold)
+        settings.alertMemory = memory
+        await notifications.deliver(alerts)
+    }
+
+    // MARK: - Scheduling
+
+    /// One owned task, so changing the interval never leaves two refresh loops
+    /// running against each other.
+    func startScheduling() {
+        stopScheduling()
+        let interval = settings.refreshInterval
+        scheduledTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(interval))
+                guard !Task.isCancelled else { return }
+                await self?.refresh()
+            }
+        }
+    }
+
+    func stopScheduling() {
+        scheduledTask?.cancel()
+        scheduledTask = nil
     }
 
     private func fetchAll(
@@ -217,7 +255,7 @@ final class UsageCoordinator: ObservableObject {
                 let key = Self.alertKey(provider: snapshot.provider, window: window)
                 return forecastEngine.forecast(
                     window: window, samples: windowSamples, now: timestamp,
-                    previousState: settings.alertState[key]?.state)
+                    previousState: settings.alertMemory.alerts[key]?.state)
             }
         }
         forecasts = computed
