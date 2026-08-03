@@ -27,53 +27,50 @@ struct ContextEngine: Sendable {
     /// Those names encode a path with `/` rewritten to `-`, which is lossy: a
     /// directory legitimately containing a hyphen decodes ambiguously. Rather
     /// than guess, every candidate split is tested against the filesystem and
-    /// only an existing directory is offered.
+    /// only an existing directory is offered. Two encoded names that resolve
+    /// to the same real directory are deduplicated.
     func projects(home: URL) -> [ProjectRef] {
         let root = home.appendingPathComponent(".claude/projects")
+        var seenPaths = Set<URL>()
         return ContextFile.directories(in: root)
             .compactMap { Self.decodePath($0.lastPathComponent) }
+            .filter { seenPaths.insert($0.path).inserted }
             .sorted { $0.name < $1.name }
     }
 
-    /// Rebuilds a `/`-to-`-` encoded path left to right, one directory
-    /// component at a time.
-    ///
-    /// For each component, the shortest reading — the next raw `-`-separated
-    /// segment on its own — is tried first. Only when that path does not
-    /// exist on disk does the segment get folded into a growing buffer with
-    /// the segments that follow it (not the ones before it: the ambiguity a
-    /// real hyphen creates is with what comes *after* it, e.g. `my-app` is
-    /// `my` + `app`, not the previous directory + `my`). The buffer keeps
-    /// absorbing segments until a match appears or the input runs out.
-    ///
-    /// This means when two readings both exist on disk — `a/b/c` and
-    /// `a/b-c` for the same encoded `a-b-c` — the decoder deterministically
-    /// prefers the one with more path separators, because it always tries a
-    /// segment alone before trying to merge it with what follows.
-    ///
-    /// A directory that no longer exists never partially resolves: if any
-    /// component's buffer never finds a match, the whole name is dropped.
     private static func decodePath(_ encoded: String) -> ProjectRef? {
-        let segments = encoded
-            .split(separator: "-", omittingEmptySubsequences: false)
-            .filter { !$0.isEmpty }
-        guard !segments.isEmpty else { return nil }
-
-        var resolved = ""
-        var pending = ""
-        for segment in segments {
-            let candidate = pending.isEmpty ? String(segment) : pending + "-" + segment
-            let candidatePath = resolved + "/" + candidate
-            if FileManager.default.fileExists(atPath: candidatePath) {
-                resolved = candidatePath
-                pending = ""
-            } else {
-                pending = candidate
-            }
-        }
-        guard pending.isEmpty, !resolved.isEmpty else { return nil }
-
+        guard let resolved = resolve(Array(encoded.split(separator: "-")), from: "")
+        else { return nil }
         let url = URL(fileURLWithPath: resolved)
         return ProjectRef(name: url.lastPathComponent, path: url)
+    }
+
+    /// Resolves `segments` onto real directories under `base`, one component
+    /// at a time. A segment is tried alone first — the "/" reading — so when
+    /// two readings both exist on disk (`a/b/c` and `a/b-c` for the same
+    /// encoded `a-b-c`), the shallower split with more path separators wins.
+    ///
+    /// Only when a greedy commit leads to a dead end further down the path
+    /// does it backtrack and grow the current component by absorbing the
+    /// segments that follow it — which is both how a directory name
+    /// containing a real hyphen (`my-app`) still resolves, and how a sibling
+    /// that shadows a shorter prefix (`dev` next to `dev-tools`) doesn't
+    /// silently drop the longer one. A component whose buffer never matches
+    /// anything on disk fails the whole name rather than a truncated path.
+    private static func resolve<S: StringProtocol>(_ segments: [S], from base: String) -> String? {
+        guard !segments.isEmpty else { return base.isEmpty ? nil : base }
+        var buffer = ""
+        for (index, segment) in segments.enumerated() {
+            buffer = buffer.isEmpty ? String(segment) : buffer + "-" + segment
+            let candidate = base + "/" + buffer
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: candidate, isDirectory: &isDirectory),
+                  isDirectory.boolValue
+            else { continue }
+            if let result = resolve(Array(segments[(index + 1)...]), from: candidate) {
+                return result
+            }
+        }
+        return nil
     }
 }

@@ -169,7 +169,50 @@ final class ContextEngineTests: XCTestCase {
                 base.replacingOccurrences(of: "-work-", with: "--work--")),
             withIntermediateDirectories: true)
 
+        // Both variants decode to the same real directory, so the
+        // deduplicated result reports it once.
         let found = engine.projects(home: home)
-        XCTAssertEqual(found.map(\.name), ["demo", "demo"])
+        XCTAssertEqual(found.map(\.name), ["demo"])
+    }
+
+    /// A sibling directory that shadows a shorter prefix must not shadow the
+    /// longer one too: the greedy split has to backtrack, not give up.
+    func testProjectDiscoveryBacktracksWhenSiblingShadowsLongerName() throws {
+        let projects = home.appendingPathComponent(".claude/projects")
+        let short = home.appendingPathComponent("h/dev")
+        let long = home.appendingPathComponent("h/dev-tools")
+        try FileManager.default.createDirectory(
+            at: short, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: long, withIntermediateDirectories: true)
+
+        let encoded = long.path.replacingOccurrences(of: "/", with: "-")
+        try FileManager.default.createDirectory(
+            at: projects.appendingPathComponent(encoded),
+            withIntermediateDirectories: true)
+
+        let found = engine.projects(home: home)
+        XCTAssertEqual(found.map(\.name), ["dev-tools"])
+        XCTAssertEqual(found.first?.path.path, long.path)
+    }
+
+    /// `fileExists` alone accepts regular files, not just directories. A
+    /// project ref must never point at a file.
+    func testProjectDiscoveryRejectsRegularFileTarget() throws {
+        let projects = home.appendingPathComponent(".claude/projects")
+        try FileManager.default.createDirectory(
+            at: home.appendingPathComponent("work"),
+            withIntermediateDirectories: true)
+        try "not a directory".write(
+            to: home.appendingPathComponent("work/demo"),
+            atomically: true, encoding: .utf8)
+
+        let encoded = home.appendingPathComponent("work/demo").path
+            .replacingOccurrences(of: "/", with: "-")
+        try FileManager.default.createDirectory(
+            at: projects.appendingPathComponent(encoded),
+            withIntermediateDirectories: true)
+
+        XCTAssertTrue(engine.projects(home: home).isEmpty)
     }
 }
