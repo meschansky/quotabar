@@ -1,0 +1,16 @@
+{
+  // Deploys the landing page as a static-assets Worker.
+  //
+  // There is no Worker script: `assets` alone serves the directory, so the site
+  // stays plain HTML and CSS with no build step. `website/_headers` is honoured,
+  // which is what applies the Content-Security-Policy and HSTS.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "quotabar",
+  "compatibility_date": "2026-08-03",
+  "assets": {
+    "directory": "./website"
+  },
+  "observability": {
+    "enabled": false
+  }
+}
