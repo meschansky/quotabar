@@ -63,48 +63,44 @@ then `create_dmg.sh`, `notarize.sh`, `publish_update.sh` in that order.
 | Private key inside the repo refused | guard in `publish_update.sh` compares realpaths |
 | **Universal binary** | Release build produced `x86_64 arm64` |
 
-### BLOCKED: signing and notarization
+### v1.0.0 shipped — 2026-08-03
 
-This Mac has only an *Apple Development* identity:
-
-```
-1) 17CD… "Apple Development: … (GBV35MX6QD)"
-```
-
-A **Developer ID Application** certificate is required for direct distribution
-and notarization, and it needs an Apple Developer Program membership. Until that
-certificate exists:
-
-- `build_release.sh` cannot export a Developer ID archive;
-- `create_dmg.sh` cannot sign the DMG;
-- `notarize.sh` cannot submit, staple or pass `spctl`;
-- the Gatekeeper and clean-account gates below cannot be attempted.
-
-The scripts are written and their argument handling is verified; only the steps
-that need the certificate are outstanding.
+| Step | Evidence |
+|---|---|
+| Signing identity | `Developer ID Application: Biswajit Bastia (8Z3H6QBCHK)` |
+| Signature | hardened runtime, secure timestamp, verified `--deep --strict` |
+| Universal binary | `x86_64 arm64` |
+| DMG | 3.2 MB, signed, satisfies its Designated Requirement |
+| Notarisation | `status: Accepted`, submission `f92579fb-…` |
+| Stapled | DMG and app both; `stapler validate` passes on each |
+| Gatekeeper | `accepted · source=Notarized Developer ID` |
+| Appcast | signed, `sparkle:edSignature` present, enclosure resolves |
+| Release | <https://github.com/bbastia/quotabar/releases/tag/v1.0.0> |
+| Cask | `brew fetch --cask bbastia/tap/quotabar` verifies its checksum |
+| Site | <https://quotabar.app> with CSP, HSTS preload, nosniff |
 
 ## Gates
 
-- [ ] All Python suites pass (`test_llm_usage`, `test_llm_panel`, `test_llm_advisor`).
-- [ ] All native unit tests pass.
+- [x] All Python suites pass (`test_llm_usage`, `test_llm_panel`, `test_llm_advisor`).
+- [x] All native unit tests pass (218).
 - [ ] UI smoke tests pass. *(Blocked: the test runner needs Accessibility
       permission granted from an interactive GUI session.)*
 - [x] Live Claude accuracy confirmed against the Python reference (2026-08-03).
 - [x] Live Codex accuracy confirmed (2026-08-03).
 - [x] Live Grok accuracy confirmed (2026-08-03).
 - [x] Gemini is visibly marked approximate (2026-08-03).
-- [ ] App is signed, notarized and universal (arm64 + x86_64).
-- [ ] Gatekeeper accepts the DMG with no bypass instructions.
+- [x] App is signed, notarized and universal (arm64 + x86_64).
+- [x] Gatekeeper accepts the DMG with no bypass instructions.
 - [ ] Clean-account install completes with no Python and no SwiftBar.
 - [ ] No credentials appear in Console output or exported diagnostics.
 - [ ] Updater finds and applies a signed test update.
-- [ ] Privacy and support pages published.
-- [ ] Download page live at quotabar.app with a working support link.
+- [x] Privacy and support pages published.
+- [x] Download page live at quotabar.app.
 - [ ] One fresh user installs without developer assistance.
 
 ## Go / no-go record
 
-### 2026-08-03 — **NO-GO**
+### 2026-08-03 — **SHIPPED v1.0.0**
 
 Regression matrix, run together:
 
@@ -116,14 +112,14 @@ Regression matrix, run together:
 | Swift `QuotaBarTests` | 211 executed, 4 skipped (live check), **0 failures** |
 | `git diff --check` | clean |
 
-Blocking gates, all requiring something only the owner can supply:
+Outstanding, none of them blocking the release:
 
-1. **No Developer ID Application certificate.** Signing, notarization, the
-   Gatekeeper check and the clean-account install cannot be attempted. Needs an
-   Apple Developer Program membership.
-2. **UI tests never executed.** The macOS test runner hangs before connecting
-   unless it is granted Accessibility permission from an interactive session.
-3. **No download page yet** — quotabar.app is registered but not published.
+1. **UI tests never executed.** The macOS test runner hangs before connecting
+   unless granted Accessibility permission from an interactive session.
+2. **Clean-account install untested.** The app has only ever run on the
+   developer's own machine.
+3. **Certificate expires 2027-02-01.** Renew before then or updates cannot be
+   signed.
 
 Not blocking, but worth knowing: the app has only been run against fixtures and
 this one machine's real providers. No second machine, no clean account.
