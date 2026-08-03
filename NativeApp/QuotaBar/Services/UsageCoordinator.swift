@@ -87,18 +87,18 @@ final class UsageCoordinator: ObservableObject {
 
         await record(fresh, at: timestamp)
         await recomputeDerivedState(at: timestamp)
-        await raiseAlerts(at: timestamp)
+        raiseAlerts(at: timestamp)
     }
 
     /// Says only what the policy allows, and only if the user asked to be told.
-    private func raiseAlerts(at timestamp: Date) async {
+    private func raiseAlerts(at timestamp: Date) {
         guard settings.alertsEnabled, let notifications else { return }
         var memory = settings.alertMemory
         let alerts = planner.plan(snapshots: snapshots, forecasts: forecasts,
                                   advisor: advisor, memory: &memory, now: timestamp,
                                   threshold: settings.alertThreshold)
         settings.alertMemory = memory
-        await notifications.deliver(alerts)
+        notifications.deliver(alerts)
     }
 
     // MARK: - Scheduling

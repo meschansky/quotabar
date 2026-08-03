@@ -251,7 +251,7 @@ final class NotificationServiceTests: XCTestCase {
         await service.requestAuthorizationIfNeeded()
         await service.requestAuthorizationIfNeeded()
         XCTAssertFalse(service.isAuthorized)
-        await service.deliver([NotificationPlanning.Alert(
+        service.deliver([NotificationPlanning.Alert(
             id: "x", kind: .threshold, title: "t", body: "b")])
     }
 }

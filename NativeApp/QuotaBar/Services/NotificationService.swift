@@ -182,14 +182,22 @@ final class NotificationService {
     }
 
     /// Asks only when the user has enabled alerts — never at launch.
+    ///
+    /// Uses the completion-handler API rather than the `async` one on purpose:
+    /// `UNUserNotificationCenter` is not `Sendable` on every SDK this builds
+    /// against, so awaiting its async methods would send it out of this actor.
+    /// Calling it synchronously and resuming a continuation keeps it here.
     func requestAuthorizationIfNeeded() async {
         guard let center, !hasRequestedAuthorization else { return }
         hasRequestedAuthorization = true
-        isAuthorized = (try? await center.requestAuthorization(
-            options: [.alert, .sound])) ?? false
+        isAuthorized = await withCheckedContinuation { continuation in
+            center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+                continuation.resume(returning: granted)
+            }
+        }
     }
 
-    func deliver(_ alerts: [NotificationPlanning.Alert]) async {
+    func deliver(_ alerts: [NotificationPlanning.Alert]) {
         guard isAuthorized, let center, !alerts.isEmpty else { return }
         for alert in alerts {
             let content = UNMutableNotificationContent()
@@ -197,7 +205,7 @@ final class NotificationService {
             content.body = alert.body
             let request = UNNotificationRequest(identifier: alert.id,
                                                 content: content, trigger: nil)
-            try? await center.add(request)
+            center.add(request)
         }
     }
 }
