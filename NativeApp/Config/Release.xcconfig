@@ -1,3 +1,9 @@
 ONLY_ACTIVE_ARCH = NO
 ARCHS = arm64 x86_64
 ENABLE_HARDENED_RUNTIME = YES
+
+// Supplied by scripts/build_release.sh, which refuses to archive if either the
+// feed URL or the public key is missing.
+UPDATE_BASE_URL = $(UPDATE_BASE_URL)
+SPARKLE_PUBLIC_KEY = $(SPARKLE_PUBLIC_KEY)
+SPARKLE_AUTOMATIC_CHECKS = YES

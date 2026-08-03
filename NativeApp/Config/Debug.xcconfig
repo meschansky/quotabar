@@ -1,3 +1,9 @@
 CODE_SIGNING_ALLOWED = NO
 ONLY_ACTIVE_ARCH = YES
 ENABLE_TESTABILITY = YES
+
+// An inert feed: SparkleUpdateChecker requires an http(s) URL and a non-empty
+// key, so a Debug build never starts the updater at all.
+UPDATE_BASE_URL = file:///dev/null
+SPARKLE_PUBLIC_KEY =
+SPARKLE_AUTOMATIC_CHECKS = NO

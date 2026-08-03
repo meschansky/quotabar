@@ -33,6 +33,12 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         INFOPLIST_KEY_LSUIElement: YES
         INFOPLIST_KEY_CFBundleDisplayName: LLM Usage
+        # Both come from the environment at release time; the release script
+        # refuses to archive when either is empty, and a Debug build gets an
+        # inert file:// feed so it can never self-update.
+        INFOPLIST_KEY_SUFeedURL: $(UPDATE_BASE_URL)/appcast.xml
+        INFOPLIST_KEY_SUPublicEDKey: $(SPARKLE_PUBLIC_KEY)
+        INFOPLIST_KEY_SUEnableAutomaticChecks: $(SPARKLE_AUTOMATIC_CHECKS)
     dependencies:
       - package: Sparkle
         product: Sparkle

@@ -12,6 +12,7 @@ final class AppEnvironment: ObservableObject {
     let coordinator: UsageCoordinator
     let notifications: NotificationService
     let loginItem: LoginItemService
+    let updates: UpdateController
 
     /// Set when the database could not be opened at all, so the UI can say so
     /// instead of showing an empty dashboard that never fills.
@@ -43,6 +44,8 @@ final class AppEnvironment: ObservableObject {
         let notifications = NotificationService()
         self.notifications = notifications
         self.loginItem = LoginItemService(settings: settings)
+        self.updates = UpdateController(checker: SparkleUpdateChecker(),
+                                        settings: settings)
         self.coordinator = UsageCoordinator(
             providers: providers ?? Self.liveProviders(settings: settings),
             history: store,
