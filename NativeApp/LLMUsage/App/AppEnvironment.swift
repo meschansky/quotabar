@@ -1,0 +1,62 @@
+import Foundation
+
+/// Builds the object graph once and hands it to the UI.
+///
+/// Nothing here reaches the network or the Keychain on its own — that only
+/// happens when a refresh runs.
+@MainActor
+final class AppEnvironment: ObservableObject {
+
+    let settings: SettingsStore
+    let history: HistoryStore
+    let coordinator: UsageCoordinator
+
+    /// Set when the database could not be opened at all, so the UI can say so
+    /// instead of showing an empty dashboard that never fills.
+    @Published private(set) var startupError: String?
+    @Published private(set) var didImportLegacyData = false
+
+    init(settings: SettingsStore = SettingsStore(),
+         history: HistoryStore? = nil,
+         providers: [any UsageProvider]? = nil) {
+        self.settings = settings
+
+        let store: HistoryStore
+        var failure: String?
+        if let history {
+            store = history
+        } else {
+            do {
+                store = try HistoryStore(path: try HistoryStore.defaultDatabaseURL().path)
+            } catch {
+                // An in-memory database keeps the app usable for this launch;
+                // history simply will not persist.
+                failure = "usage history is unavailable this session"
+                store = (try? HistoryStore(path: ":memory:"))!
+            }
+        }
+        self.history = store
+        self.startupError = failure
+
+        self.coordinator = UsageCoordinator(
+            providers: providers ?? Self.liveProviders(settings: settings),
+            history: store,
+            settings: settings)
+    }
+
+    static func liveProviders(settings: SettingsStore) -> [any UsageProvider] {
+        var gemini = GeminiProvider()
+        gemini.dailyCap = settings.geminiDailyCap
+        // Declaration order is display order.
+        return [ClaudeProvider(), CodexProvider(), GrokProvider(), gemini]
+    }
+
+    /// Brings the SwiftBar widget's history across on first launch. The source
+    /// files are only read; the widget keeps working either way.
+    func importLegacyDataIfNeeded() async {
+        let importer = LegacyImporter(store: history, settings: settings)
+        if let result = try? await importer.importIfNeeded() {
+            didImportLegacyData = result.didImport && result.samplesImported > 0
+        }
+    }
+}

@@ -9,7 +9,15 @@ struct GeminiLogEntry: Decodable, Equatable, Sendable {
 /// Gemini publishes no quota at all, so this counts today's requests from the
 /// CLI's local logs against a cap the user tells us. Every number it produces is
 /// explicitly approximate, and it is never offered as the provider to switch to.
-struct GeminiProvider {
+struct GeminiProvider: UsageProvider {
+
+    let id = ProviderID.gemini
+
+    var temporaryDirectory = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".gemini/tmp")
+    /// The user's own plan limit; there is nothing to ask Google for.
+    var dailyCap = SettingsStore.defaultGeminiDailyCap
+    var calendar = Calendar.current
 
     static let label = "~day"
 
@@ -52,5 +60,43 @@ struct GeminiProvider {
         let components = calendar.dateComponents([.year, .month, .day], from: now)
         return String(format: "%04d-%02d-%02d", components.year ?? 0,
                       components.month ?? 0, components.day ?? 0)
+    }
+
+    // MARK: - UsageProvider
+
+    func detect() async -> ConnectionState {
+        var isDirectory: ObjCBool = false
+        let exists = FileManager.default.fileExists(atPath: temporaryDirectory.path,
+                                                    isDirectory: &isDirectory)
+        return exists && isDirectory.boolValue ? .connected : .notInstalled
+    }
+
+    func fetchUsage(now: Date) async throws -> UsageSnapshot {
+        guard await detect() == .connected else {
+            throw ProviderError.notInstalled("gemini CLI not found")
+        }
+        let count = Self.countRequests(logs: readLogs(),
+                                       localDay: Self.localDay(for: now,
+                                                               calendar: calendar))
+        return UsageSnapshot(
+            provider: id,
+            windows: [Self.window(requestCount: count, cap: dailyCap, now: now,
+                                  calendar: calendar)],
+            status: .ok,
+            detail: Self.detail(requestCount: count, cap: dailyCap),
+            fetchedAt: now)
+    }
+
+    /// Every session's `logs.json`. A log this build cannot read is skipped
+    /// rather than failing the whole count.
+    func readLogs() -> [[GeminiLogEntry]] {
+        let contents = (try? FileManager.default.contentsOfDirectory(
+            at: temporaryDirectory, includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles])) ?? []
+        return contents.compactMap { directory in
+            let file = directory.appendingPathComponent("logs.json")
+            guard let data = try? Data(contentsOf: file) else { return nil }
+            return try? JSONDecoder().decode([GeminiLogEntry].self, from: data)
+        }
     }
 }

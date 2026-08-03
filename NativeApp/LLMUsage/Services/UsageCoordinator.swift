@@ -1,0 +1,258 @@
+import Foundation
+
+/// Owns one refresh cycle: fetch every provider, keep the failures contained,
+/// record history, and publish what the UI shows.
+@MainActor
+final class UsageCoordinator: ObservableObject {
+
+    /// Long enough for a slow network, short enough that one stuck provider
+    /// never holds up the others.
+    nonisolated static let defaultProviderTimeout: TimeInterval = 8
+
+    @Published private(set) var snapshots: [UsageSnapshot] = []
+    @Published private(set) var forecasts: [ProviderID: [UsageForecast]] = [:]
+    @Published private(set) var advisor = AdvisorSummary()
+    @Published private(set) var isRefreshing = false
+    @Published private(set) var lastRefresh: Date?
+
+    private let providers: [any UsageProvider]
+    private let history: HistoryStore
+    private let settings: SettingsStore
+    private let providerTimeout: TimeInterval
+    private let now: @Sendable () -> Date
+
+    private let forecastEngine = ForecastEngine()
+    private let advisorEngine = AdvisorEngine()
+    private let subscriptionEngine = SubscriptionEngine()
+
+    /// Last successful fetch per provider — the source of stale fallback.
+    private var lastGood: [ProviderID: UsageSnapshot] = [:]
+    private var refreshTask: Task<Void, Never>?
+    private var lastPrune: Date?
+
+    init(providers: [any UsageProvider],
+         history: HistoryStore,
+         settings: SettingsStore,
+         providerTimeout: TimeInterval = UsageCoordinator.defaultProviderTimeout,
+         now: @escaping @Sendable () -> Date = { Date() }) {
+        self.providers = providers
+        self.history = history
+        self.settings = settings
+        self.providerTimeout = providerTimeout
+        self.now = now
+    }
+
+    func snapshot(for provider: ProviderID) -> UsageSnapshot? {
+        snapshots.first { $0.provider == provider }
+    }
+
+    // MARK: - Refresh
+
+    /// Concurrent refreshes join the one already running rather than stacking up.
+    func refresh() async {
+        if let refreshTask {
+            return await refreshTask.value
+        }
+        let task = Task { await performRefresh() }
+        refreshTask = task
+        await task.value
+        refreshTask = nil
+    }
+
+    private func performRefresh() async {
+        isRefreshing = true
+        defer { isRefreshing = false }
+
+        let timestamp = now()
+        let results = await fetchAll(at: timestamp)
+
+        var fresh: [UsageSnapshot] = []
+        for provider in ProviderID.allCases {
+            guard let result = results[provider] else { continue }
+            switch result {
+            case .success(let snapshot):
+                lastGood[provider] = snapshot
+                fresh.append(snapshot)
+            case .failure(let error):
+                fresh.append(fallback(for: provider, error: error, at: timestamp))
+            }
+        }
+        snapshots = fresh
+        lastRefresh = timestamp
+
+        await record(fresh, at: timestamp)
+        await recomputeDerivedState(at: timestamp)
+    }
+
+    private func fetchAll(
+        at timestamp: Date
+    ) async -> [ProviderID: Result<UsageSnapshot, any Error>] {
+        let timeout = providerTimeout
+        return await withTaskGroup(
+            of: (ProviderID, Result<UsageSnapshot, any Error>).self
+        ) { group in
+            for provider in providers {
+                group.addTask {
+                    do {
+                        let snapshot = try await Self.withTimeout(timeout) {
+                            try await provider.fetchUsage(now: timestamp)
+                        }
+                        return (provider.id, .success(snapshot))
+                    } catch {
+                        return (provider.id, .failure(error))
+                    }
+                }
+            }
+            var results: [ProviderID: Result<UsageSnapshot, any Error>] = [:]
+            for await (id, result) in group { results[id] = result }
+            return results
+        }
+    }
+
+    /// Races the work against a sleep so a provider that never returns — a
+    /// hung socket, an unanswered Keychain prompt — cannot stall the refresh.
+    private static func withTimeout<T: Sendable>(
+        _ seconds: TimeInterval,
+        operation: @escaping @Sendable () async throws -> T
+    ) async throws -> T {
+        try await withThrowingTaskGroup(of: T.self) { group in
+            group.addTask { try await operation() }
+            group.addTask {
+                try await Task.sleep(for: .seconds(seconds))
+                throw ProviderError.timedOut
+            }
+            defer { group.cancelAll() }
+            guard let first = try await group.next() else { throw ProviderError.timedOut }
+            return first
+        }
+    }
+
+    /// Last-known-good data, relabelled with its age; otherwise an error row.
+    private func fallback(for provider: ProviderID, error: any Error,
+                          at timestamp: Date) -> UsageSnapshot {
+        if let cached = lastGood[provider] {
+            let age = timestamp.timeIntervalSince(cached.fetchedAt)
+            return UsageSnapshot(provider: provider, windows: cached.windows,
+                                 status: .stale,
+                                 detail: "stale \(Self.shortDuration(age))",
+                                 fetchedAt: cached.fetchedAt)
+        }
+        return UsageSnapshot(provider: provider, windows: [],
+                             status: Self.status(for: error),
+                             detail: Self.safeMessage(for: error),
+                             fetchedAt: timestamp)
+    }
+
+    private static func status(for error: any Error) -> ProviderStatus {
+        if case .notInstalled = error as? ProviderError { return .notConnected }
+        return .error
+    }
+
+    /// Never let an error's text reach the UI unless we wrote it ourselves.
+    ///
+    /// A URL or underlying-library error can quote the request that failed —
+    /// headers included — so anything we did not author is reduced to its
+    /// domain and code.
+    nonisolated static func safeMessage(for error: any Error) -> String {
+        if let providerError = error as? ProviderError {
+            return providerError.displayMessage
+        }
+        if let urlError = error as? URLError {
+            return "network error \(urlError.errorCode)"
+        }
+        return "unavailable (error \((error as NSError).code))"
+    }
+
+    nonisolated static func shortDuration(_ seconds: TimeInterval) -> String {
+        let total = Int(max(0, seconds))
+        if total >= 86_400 { return "\(total / 86_400)d" }
+        if total >= 3_600 {
+            let hours = total / 3_600, minutes = (total % 3_600) / 60
+            return minutes > 0 ? "\(hours)h \(minutes)m" : "\(hours)h"
+        }
+        if total >= 60 { return "\(total / 60)m" }
+        return "\(total)s"
+    }
+
+    // MARK: - Recording
+
+    private func record(_ snapshots: [UsageSnapshot], at timestamp: Date) async {
+        // Stale rows keep their original fetch time, so re-recording them is a
+        // no-op rather than a fabricated flat reading at the current instant.
+        let samples = snapshots.flatMap { $0.samples() }
+        try? await history.append(samples: samples)
+
+        var trackers = settings.periodTrackers
+        for snapshot in snapshots where snapshot.hasUsableUsage {
+            subscriptionEngine.updatePeriods(&trackers, snapshot: snapshot)
+        }
+        // A finished period moves out of settings and into the database, where
+        // it outlives both the raw samples and any preference reset.
+        for (key, tracker) in trackers where !tracker.done.isEmpty {
+            guard let (provider, label) = Self.split(key) else { continue }
+            for period in tracker.done {
+                try? await history.upsertCompletedPeriod(provider: provider,
+                                                         label: label, period: period)
+            }
+            trackers[key]?.done = []
+        }
+        settings.periodTrackers = trackers
+
+        if lastPrune == nil || timestamp.timeIntervalSince(lastPrune!) >= 86_400 {
+            lastPrune = timestamp
+            try? await history.pruneSamples(
+                olderThan: timestamp.addingTimeInterval(-HistoryStore.retention))
+        }
+    }
+
+    private func recomputeDerivedState(at timestamp: Date) async {
+        let samples = (try? await history.samples()) ?? []
+
+        var computed: [ProviderID: [UsageForecast]] = [:]
+        for snapshot in snapshots where snapshot.hasUsableUsage {
+            computed[snapshot.provider] = snapshot.windows.map { window in
+                let windowSamples = samples.filter {
+                    $0.provider == snapshot.provider && $0.label == window.label
+                }
+                let key = Self.alertKey(provider: snapshot.provider, window: window)
+                return forecastEngine.forecast(
+                    window: window, samples: windowSamples, now: timestamp,
+                    previousState: settings.alertState[key]?.state)
+            }
+        }
+        forecasts = computed
+        advisor = advisorEngine.summarize(snapshots: snapshots, forecasts: computed,
+                                          history: samples,
+                                          periods: await reportPeriods(),
+                                          plans: settings.plans, now: timestamp)
+    }
+
+    /// Completed periods live in the database; the in-flight one lives in
+    /// settings. The report needs both.
+    private func reportPeriods() async -> [String: PeriodTracker] {
+        var combined = settings.periodTrackers
+        for (key, tracker) in combined {
+            guard let (provider, label) = Self.split(key) else { continue }
+            let done = (try? await history.completedPeriods(provider: provider,
+                                                            label: label)) ?? []
+            combined[key] = PeriodTracker(currentEnd: tracker.currentEnd,
+                                          currentPeak: tracker.currentPeak,
+                                          done: done)
+        }
+        return combined
+    }
+
+    /// Identifies one provider/window/billing-period for alert debouncing.
+    nonisolated static func alertKey(provider: ProviderID, window: UsageWindow) -> String {
+        let reset = window.resetsAt.map { Int($0.timeIntervalSince1970) } ?? 0
+        return "\(provider.rawValue):\(window.label):\(reset)"
+    }
+
+    private static func split(_ key: String) -> (ProviderID, String)? {
+        let parts = key.split(separator: ":", maxSplits: 1)
+        guard parts.count == 2,
+              let provider = ProviderID(caseInsensitive: String(parts[0]))
+        else { return nil }
+        return (provider, String(parts[1]))
+    }
+}
