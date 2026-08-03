@@ -110,8 +110,8 @@ final class HistoryStoreTests: XCTestCase {
         ])
         try await store.pruneSamples(olderThan: now.addingTimeInterval(-14 * 86_400))
         let samples = try await store.samples()
-        XCTAssertEqual(samples.map(\.timestamp.timeIntervalSince1970),
-                       [2 * 86_400, 14 * 86_400])
+        let expected: [TimeInterval] = [2 * 86_400, 14 * 86_400]
+        XCTAssertEqual(samples.map(\.timestamp.timeIntervalSince1970), expected)
     }
 
     // The whole point of keeping period peaks separately: they outlive the raw
