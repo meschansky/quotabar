@@ -21,9 +21,6 @@ nothing leaves your Mac except Claude's own usage endpoint.
           before it resets and its weekly window at 64%; Codex, Grok and Gemini are
           well under. Across the top: Use Codex now, fallback Grok.">
 
-*Rendered from the app's own SwiftUI views with fixture data, so it shows nobody's
-real account — see
-[`ReadmeSnapshotTests`](NativeApp/QuotaBarTests/Features/ReadmeSnapshotTests.swift).*
 
 ## Install
 
