@@ -215,4 +215,65 @@ final class ContextEngineTests: XCTestCase {
 
         XCTAssertTrue(engine.projects(home: home).isEmpty)
     }
+
+    /// "." and ".." always exist as a side effect of the filesystem, not as
+    /// real project names. Treating either as a resolved component would let
+    /// a decoded name walk out of the directory it actually names — here,
+    /// landing on a sibling ("secret") the encoded name never mentioned.
+    func testProjectDiscoveryRejectsDotDotTraversal() throws {
+        let projects = home.appendingPathComponent(".claude/projects")
+        try FileManager.default.createDirectory(
+            at: home.appendingPathComponent("work"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: home.appendingPathComponent("secret"), withIntermediateDirectories: true)
+
+        let encoded = home.appendingPathComponent("work").path
+            .replacingOccurrences(of: "/", with: "-") + "-..-secret"
+        try FileManager.default.createDirectory(
+            at: projects.appendingPathComponent(encoded),
+            withIntermediateDirectories: true)
+
+        // Without the ".."/"." guard this resolves to work/../secret, i.e.
+        // home/secret — a directory the encoded name never actually named.
+        XCTAssertTrue(engine.projects(home: home).isEmpty)
+    }
+
+    /// A pathological on-disk shape — only "a" and "a-a" exist as sibling
+    /// directories, so every remaining suffix can be split as 1s or 2s —
+    /// turns the backtracking search into a Fibonacci-sized exploration.
+    /// The probe budget must be what stops it, not a lucky early exit.
+    func testProjectDiscoveryCapsPathologicalBacktrackingWithProbeBudget() throws {
+        // One real directory plus two self-referential symlinks, both
+        // named after the same token pair the tail below repeats, makes
+        // every "a" ambiguously resolve against the very same node —
+        // unlike plain sibling directories, this keeps the ambiguity alive
+        // at every depth instead of dead-ending one level in.
+        let node = home.appendingPathComponent("pathological/node")
+        try FileManager.default.createDirectory(at: node, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: node.appendingPathComponent("a"), withDestinationURL: node)
+        try FileManager.default.createSymbolicLink(
+            at: node.appendingPathComponent("a-a"), withDestinationURL: node)
+
+        // 16 "a" tokens, then one token nothing on disk matches: no
+        // decomposition of the whole name ever completes, so every one of
+        // the exponentially many ways to split the leading "a"s into 1s and
+        // 2s must be tried against the self-referential node and must fail.
+        let tail = Array(repeating: "a", count: 16) + ["zzz"]
+        let encoded = node.path.replacingOccurrences(of: "/", with: "-")
+            + "-" + tail.joined(separator: "-")
+
+        let capped = ContextEngine.decodeProbeCount(encoded, budget: 1_000)
+        XCTAssertFalse(capped.resolved)
+        XCTAssertEqual(capped.probesUsed, 1_000,
+                       "the budget must be what stops the search")
+
+        // Confirms the tree is genuinely pathological — a generous budget
+        // spends far more than 1,000 probes on the very same name — so the
+        // capped run above isn't just a search that would have finished
+        // under 1,000 probes on its own.
+        let uncapped = ContextEngine.decodeProbeCount(encoded, budget: 1_000_000)
+        XCTAssertFalse(uncapped.resolved)
+        XCTAssertGreaterThan(uncapped.probesUsed, 1_000)
+    }
 }
