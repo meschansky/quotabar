@@ -205,6 +205,8 @@ struct DashboardView: View {
             SubscriptionReportView(presentation: report)
         case .context:
             ContextOverviewView(presentation: context)
+        case .contextList(.instructions):
+            InstructionsView(presentation: context)
         case .contextList(let kind):
             ContextListView(presentation: context, kind: kind,
                             title: Self.title(for: kind))
