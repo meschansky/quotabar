@@ -27,6 +27,14 @@ final class SettingsStore: @unchecked Sendable {
         static let periodTrackers = "periodTrackers"
         static let alertState = "alertState"
         static let hasCompletedOnboarding = "hasCompletedOnboarding"
+        static let hasImportedPlans = "hasImportedPlans"
+    }
+
+    /// The user's `plans.json` is read once and then left alone; after that the
+    /// prices are theirs to edit here.
+    var hasImportedPlans: Bool {
+        get { defaults.bool(forKey: Key.hasImportedPlans) }
+        set { defaults.set(newValue, forKey: Key.hasImportedPlans) }
     }
 
     // MARK: - Preferences

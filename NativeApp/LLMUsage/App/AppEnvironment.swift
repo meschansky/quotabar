@@ -55,8 +55,19 @@ final class AppEnvironment: ObservableObject {
     func start() async {
         guard !hasStarted else { return }
         hasStarted = true
+        importPlansIfNeeded()
         await importLegacyDataIfNeeded()
         await coordinator.refresh()
+    }
+
+    /// Carries the widget's `plans.json` prices across, once. The file is read
+    /// and left exactly as it was.
+    private func importPlansIfNeeded() {
+        guard !settings.hasImportedPlans else { return }
+        settings.hasImportedPlans = true
+        let plans = LegacyImporter.readPlans()
+        guard !plans.isEmpty else { return }
+        settings.plans = settings.plans.merging(plans) { existing, _ in existing }
     }
 
     private var hasStarted = false

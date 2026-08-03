@@ -36,6 +36,27 @@ struct LegacyImporter {
             .appendingPathComponent(".cache/llm-usage/state.json")
     }
 
+    static var defaultPlansURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".config/llm-usage/plans.json")
+    }
+
+    /// Reads the plan prices the user wrote for the SwiftBar widget.
+    ///
+    /// Read-only and best-effort: a missing or malformed file simply means no
+    /// prices, never an error. Nothing is ever written back to it.
+    static func readPlans(at url: URL = defaultPlansURL) -> [ProviderID: SubscriptionPlan] {
+        guard let data = try? Data(contentsOf: url),
+              let decoded = try? JSONDecoder.llmUsage
+                .decode([String: SubscriptionPlan].self, from: data)
+        else { return [:] }
+        return decoded.reduce(into: [:]) { result, entry in
+            if let provider = ProviderID(caseInsensitive: entry.key) {
+                result[provider] = entry.value
+            }
+        }
+    }
+
     @discardableResult
     func importIfNeeded(historyURL: URL? = defaultHistoryURL,
                         stateURL: URL? = defaultStateURL) async throws -> Result {

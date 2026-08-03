@@ -10,7 +10,71 @@ enum AppIdentity {
 struct LLMUsageApp: App {
 
     @StateObject private var environment = AppEnvironment.forCurrentLaunch()
+
+    var body: some Scene {
+        MenuBarExtra {
+            MenuBarRoot(environment: environment)
+        } label: {
+            MenuBarLabel(coordinator: environment.coordinator)
+        }
+        .menuBarExtraStyle(.window)
+
+        Window(AppIdentity.name, id: DashboardWindow.id) {
+            DashboardRoot(environment: environment)
+        }
+        .defaultSize(width: 920, height: 600)
+
+        Settings {
+            SettingsRoot(environment: environment)
+        }
+    }
+}
+
+enum DashboardWindow {
+    static let id = "dashboard"
+}
+
+/// The menu-bar title. No provider trademark appears here — only our own mark.
+private struct MenuBarLabel: View {
+    @ObservedObject var coordinator: UsageCoordinator
+
+    var body: some View {
+        let presentation = MenuBarPresentation(snapshots: coordinator.snapshots,
+                                               forecasts: coordinator.forecasts,
+                                               advisor: coordinator.advisor)
+        HStack(spacing: 3) {
+            Image("MenuBarIcon")
+                .renderingMode(.template)
+            Text(presentation.showsWarning
+                 ? "\(presentation.title) !" : presentation.title)
+        }
+        .accessibilityLabel(presentation.accessibilityLabel)
+    }
+}
+
+private struct MenuBarRoot: View {
+    @ObservedObject var environment: AppEnvironment
+    @Environment(\.openWindow) private var openWindow
     @State private var now = Date()
+
+    var body: some View {
+        MenuBarView(presentation: presentation,
+                    now: now,
+                    isRefreshing: environment.coordinator.isRefreshing,
+                    lastRefresh: environment.coordinator.lastRefresh,
+                    onRefresh: { Task { await environment.coordinator.refresh() } },
+                    onOpenDashboard: {
+                        openWindow(id: DashboardWindow.id)
+                        NSApplication.shared.activate(ignoringOtherApps: true)
+                    },
+                    onOpenSettings: Self.openSettings,
+                    onQuit: { NSApplication.shared.terminate(nil) })
+            .task { await environment.start() }
+            // Countdowns would otherwise freeze at the last refresh.
+            .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) {
+                now = $0
+            }
+    }
 
     private var presentation: MenuBarPresentation {
         MenuBarPresentation(snapshots: environment.coordinator.snapshots,
@@ -19,40 +83,61 @@ struct LLMUsageApp: App {
                             now: now)
     }
 
-    var body: some Scene {
-        MenuBarExtra {
-            MenuBarView(presentation: presentation,
-                        now: now,
-                        isRefreshing: environment.coordinator.isRefreshing,
-                        lastRefresh: environment.coordinator.lastRefresh,
-                        onRefresh: { Task { await environment.coordinator.refresh() } },
-                        onOpenDashboard: openDashboard,
-                        onOpenSettings: openSettings,
-                        onQuit: { NSApplication.shared.terminate(nil) })
-                .task { await environment.start() }
-                // Countdowns would otherwise freeze at the last refresh.
-                .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) {
-                    now = $0
-                }
-        } label: {
-            // No provider trademark in the top-level label — only our own mark.
-            HStack(spacing: 3) {
-                Image("MenuBarIcon")
-                    .renderingMode(.template)
-                Text(presentation.showsWarning
-                     ? "\(presentation.title) !" : presentation.title)
-            }
-            .accessibilityLabel(presentation.accessibilityLabel)
+    static func openSettings() {
+        NSApplication.shared.activate(ignoringOtherApps: true)
+        // The selector differs between macOS 13 and 14+.
+        let modern = Selector(("showSettingsWindow:"))
+        let legacy = Selector(("showPreferencesWindow:"))
+        if NSApplication.shared.responds(to: modern) {
+            NSApplication.shared.perform(modern, with: nil)
+        } else {
+            NSApplication.shared.perform(legacy, with: nil)
         }
-        .menuBarExtraStyle(.window)
+    }
+}
+
+private struct DashboardRoot: View {
+    @ObservedObject var environment: AppEnvironment
+    @State private var now = Date()
+    @State private var series: [ProviderID: HistorySeries] = [:]
+
+    var body: some View {
+        DashboardView(presentation: presentation,
+                      report: SubscriptionReportPresentation(
+                        rows: environment.coordinator.advisor.subscriptions),
+                      now: now,
+                      seriesProvider: { series[$0] ?? HistorySeries(samples: []) },
+                      onOpenSettings: MenuBarRoot.openSettings)
+            .task(id: environment.coordinator.lastRefresh) { await loadSeries() }
     }
 
-    private func openDashboard() {
-        NSApplication.shared.activate(ignoringOtherApps: true)
+    private var presentation: MenuBarPresentation {
+        MenuBarPresentation(snapshots: environment.coordinator.snapshots,
+                            forecasts: environment.coordinator.forecasts,
+                            advisor: environment.coordinator.advisor,
+                            now: now)
     }
 
-    private func openSettings() {
-        NSApplication.shared.activate(ignoringOtherApps: true)
+    private func loadSeries() async {
+        now = Date()
+        let cutoff = now.addingTimeInterval(-14 * 86_400)
+        guard let samples = try? await environment.history.samples(since: cutoff) else {
+            return
+        }
+        var built: [ProviderID: HistorySeries] = [:]
+        for provider in ProviderID.allCases {
+            built[provider] = HistorySeries(
+                samples: samples.filter { $0.provider == provider })
+        }
+        series = built
+    }
+}
+
+private struct SettingsRoot: View {
+    @ObservedObject var environment: AppEnvironment
+
+    var body: some View {
+        SettingsView(settings: environment.settings)
     }
 }
 
