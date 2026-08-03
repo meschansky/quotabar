@@ -36,7 +36,7 @@ struct ContextPresentation: Equatable {
             subhead = "Measured by \(measured.cli.displayName), not estimated"
         } else {
             headline = "~\(Self.compact(ledger.alwaysTokens)) tokens before you type"
-            subhead = "Estimated from file sizes · \(Self.compact(ledger.onInvokeTokens)) more only if invoked"
+            subhead = "Estimated from file sizes · ~\(Self.compact(ledger.onInvokeTokens)) more only if invoked"
         }
 
         rows = ledger.items.map { item in
@@ -54,7 +54,9 @@ struct ContextPresentation: Equatable {
         // Absence of a usage record is not evidence of disuse, so with the
         // scanner off nothing is ever accused of being unused.
         if let evidence {
-            unusedServers = ledger.items(kind: .mcpServer).filter { item in
+            // A server the user has already disabled isn't "unused" advice
+            // worth giving — it's already been acted on.
+            unusedServers = ledger.items(kind: .mcpServer).filter(\.enabled).filter { item in
                 let last = evidence.lastUsed[Self.key(for: item)]
                 guard let last else { return true }
                 return now.timeIntervalSince(last) > Self.unusedAfter
