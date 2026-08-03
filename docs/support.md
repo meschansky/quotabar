@@ -54,10 +54,11 @@ Export diagnostics from Settings, read the file (it is plain, readable JSON with
 no credentials in it), then email it with a short description of what you
 expected and what you saw.
 
-Support and refunds: **biswajitbastia2@gmail.com**
+Support: **biswajitbastia2@gmail.com**
 
-## Refunds
+## Cost
 
-If the app does not do what this page says it does, ask for a refund within 30
-days of purchase and you will get one. Include your purchase email. No
-diagnostics are required for a refund request.
+QuotaBar is free and open source under Apache-2.0. There is nothing to buy and
+nothing to refund. If it has saved you a surprise rate limit, there is a support
+link at [quotabar.app](https://quotabar.app) — entirely optional, and it changes
+nothing about the app.

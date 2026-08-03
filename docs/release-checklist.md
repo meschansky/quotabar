@@ -99,7 +99,7 @@ that need the certificate are outstanding.
 - [ ] No credentials appear in Console output or exported diagnostics.
 - [ ] Updater finds and applies a signed test update.
 - [ ] Privacy and support pages published.
-- [ ] Purchase delivery and refund email tested end to end.
+- [ ] Download page live at quotabar.app with a working support link.
 - [ ] One fresh user installs without developer assistance.
 
 ## Go / no-go record
@@ -123,7 +123,7 @@ Blocking gates, all requiring something only the owner can supply:
    Apple Developer Program membership.
 2. **UI tests never executed.** The macOS test runner hangs before connecting
    unless it is granted Accessibility permission from an interactive session.
-3. **Purchase delivery and refund flow untested** — no store exists yet.
+3. **No download page yet** — quotabar.app is registered but not published.
 
 Not blocking, but worth knowing: the app has only been run against fixtures and
 this one machine's real providers. No second machine, no clean account.

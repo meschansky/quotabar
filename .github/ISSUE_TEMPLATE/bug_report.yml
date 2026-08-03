@@ -1,0 +1,79 @@
+name: Bug report
+description: Something QuotaBar does that it should not
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug.
+
+        **Do not file security problems here.** Report them privately via
+        [SECURITY.md](https://github.com/bbastia/quotabar/blob/main/SECURITY.md)
+        instead of opening a public issue.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Describe the unexpected behaviour.
+    validations:
+      required: true
+  - type: textarea
+    id: what-expected
+    attributes:
+      label: What you expected
+      description: Describe what should have happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the steps that lead to the problem.
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: input
+    id: quotabar-version
+    attributes:
+      label: QuotaBar version
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version
+      placeholder: "26.5.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: provider
+    attributes:
+      label: Which provider
+      options:
+        - Claude
+        - Codex
+        - Grok
+        - Gemini
+        - Not provider-specific
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: >
+        Settings → Export Diagnostics produces a redacted JSON file with no
+        credentials in it. Please read the file before pasting any of it here.
+    validations:
+      required: false
+  - type: checkboxes
+    id: before-you-file
+    attributes:
+      label: Before you file
+      options:
+        - label: I have confirmed this is not a security issue
+          required: true

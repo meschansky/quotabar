@@ -1,0 +1,27 @@
+name: Feature request
+description: Something QuotaBar should do
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve
+      description: >
+        Describe the problem you are trying to solve, not the solution you have
+        in mind. What are you stuck on today?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What would you expect it to do
+      description: Describe the behaviour that would address the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: already-tried
+    attributes:
+      label: Anything you have already tried
+      description: Workarounds, related issues, or approaches you have considered.
+    validations:
+      required: false

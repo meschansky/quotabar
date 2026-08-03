@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/bbastia/quotabar/security/advisories/new
+    about: Do not open a public issue for security problems. Use the private advisory form.
+  - name: Documentation and downloads
+    url: https://quotabar.app
+    about: Project website, documentation and download links.

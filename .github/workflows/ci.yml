@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: QuotaBar tests
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate icons and project
+        working-directory: NativeApp
+        run: |
+          bash scripts/generate_app_icons.sh
+          xcodegen generate
+
+      # Unsigned: CI has no Developer ID, and the unit tests need none.
+      - name: Test
+        working-directory: NativeApp
+        run: |
+          xcodebuild test \
+            -project QuotaBar.xcodeproj \
+            -scheme QuotaBar \
+            -destination 'platform=macOS' \
+            -only-testing:QuotaBarTests \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Release build is universal
+        working-directory: NativeApp
+        run: |
+          xcodebuild build \
+            -project QuotaBar.xcodeproj -scheme QuotaBar -configuration Release \
+            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
+            UPDATE_BASE_URL=https://example.invalid SPARKLE_PUBLIC_KEY=placeholder
+          APP=$(find ~/Library/Developer/Xcode/DerivedData -name 'QuotaBar.app' \
+                -path '*/Release/*' | head -1)
+          ARCHS_FOUND=$(lipo -archs "$APP/Contents/MacOS/QuotaBar")
+          echo "architectures: $ARCHS_FOUND"
+          [[ "$ARCHS_FOUND" == *arm64* && "$ARCHS_FOUND" == *x86_64* ]]
+
+  parity:
+    name: Reference implementation
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      # The golden fixtures the Swift tests compare against are generated from
+      # this implementation, so it has to keep passing too.
+      - name: Python suites
+        working-directory: python-widget
+        run: |
+          python3 test_llm_usage.py
+          python3 test_llm_panel.py
+          python3 test_llm_advisor.py
+
+      - name: Fixtures are reproducible
+        run: |
+          python3 NativeApp/QuotaBarTests/Fixtures/generate_fixtures.py
+          git diff --exit-code -- NativeApp/QuotaBarTests/Fixtures
