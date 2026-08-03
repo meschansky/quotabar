@@ -28,6 +28,7 @@ final class SettingsStore: @unchecked Sendable {
         static let alertState = "alertState"
         static let hasCompletedOnboarding = "hasCompletedOnboarding"
         static let hasImportedPlans = "hasImportedPlans"
+        static let sessionEvidenceEnabled = "sessionEvidenceEnabled"
     }
 
     /// The user's `plans.json` is read once and then left alone; after that the
@@ -88,6 +89,13 @@ final class SettingsStore: @unchecked Sendable {
     var hasCompletedOnboarding: Bool {
         get { defaults.bool(forKey: Key.hasCompletedOnboarding) }
         set { defaults.set(newValue, forKey: Key.hasCompletedOnboarding) }
+    }
+
+    /// Off by default. Reading transcripts means opening files that contain
+    /// everything the user has typed, so this is theirs to turn on knowingly.
+    var sessionEvidenceEnabled: Bool {
+        get { defaults.bool(forKey: Key.sessionEvidenceEnabled) }
+        set { defaults.set(newValue, forKey: Key.sessionEvidenceEnabled) }
     }
 
     // MARK: - Stored values
