@@ -33,6 +33,53 @@ Claude's stored token expired on 2026-06-16, so neither implementation can
 reach the usage endpoint. **Claude live accuracy is therefore unverified** and
 must be re-checked after logging in to Claude Code — it is a release gate.
 
+## Release pipeline
+
+Four scripts under `NativeApp/scripts`, each `set -euo pipefail` and fail-closed:
+
+```bash
+VERSION=1.0.0 BUILD_NUMBER=1 \
+DEVELOPER_ID_APPLICATION="Developer ID Application: NAME (TEAMID)" \
+UPDATE_BASE_URL="https://example.com/updates" \
+SPARKLE_PUBLIC_KEY="..." \
+  bash NativeApp/scripts/build_release.sh
+```
+
+then `create_dmg.sh`, `notarize.sh`, `publish_update.sh` in that order.
+
+### Verified 2026-08-03
+
+| Gate | Evidence |
+|---|---|
+| Missing variable refuses to run | `error: required environment variable is unset or empty: VERSION` |
+| Non-semver version refused | `error: VERSION must be semver (X.Y.Z): 1.0` |
+| Non-numeric build number refused | `error: BUILD_NUMBER must be numeric: abc` |
+| Empty Sparkle key refused | `error: required environment variable is unset or empty: SPARKLE_PUBLIC_KEY` |
+| Dirty worktree refused | `error: worktree is not clean; offending paths: …` |
+| Missing app/DMG refused | `error: required file not found: …` |
+| Private key inside the repo refused | guard in `publish_update.sh` compares realpaths |
+| **Universal binary** | Release build produced `x86_64 arm64` |
+
+### BLOCKED: signing and notarization
+
+This Mac has only an *Apple Development* identity:
+
+```
+1) 17CD… "Apple Development: … (GBV35MX6QD)"
+```
+
+A **Developer ID Application** certificate is required for direct distribution
+and notarization, and it needs an Apple Developer Program membership. Until that
+certificate exists:
+
+- `build_release.sh` cannot export a Developer ID archive;
+- `create_dmg.sh` cannot sign the DMG;
+- `notarize.sh` cannot submit, staple or pass `spctl`;
+- the Gatekeeper and clean-account gates below cannot be attempted.
+
+The scripts are written and their argument handling is verified; only the steps
+that need the certificate are outstanding.
+
 ## Gates
 
 - [ ] All Python suites pass (`test_llm_usage`, `test_llm_panel`, `test_llm_advisor`).
