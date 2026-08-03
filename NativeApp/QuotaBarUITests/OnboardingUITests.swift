@@ -5,6 +5,7 @@ import XCTest
 ///
 /// macOS UI tests need the runner granted Accessibility permission from an
 /// interactive session; without it the runner hangs before connecting.
+@MainActor
 final class OnboardingUITests: XCTestCase {
 
     private func launchOnboarding() -> XCUIApplication {

@@ -5,6 +5,7 @@ import XCTest
 ///
 /// macOS UI tests need the test runner granted Accessibility permission from an
 /// interactive session; without it the runner hangs before connecting.
+@MainActor
 final class MenuBarSmokeTests: XCTestCase {
 
     private func launch(fixture: String) -> XCUIApplication {
