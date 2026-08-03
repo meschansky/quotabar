@@ -11,6 +11,7 @@ struct SettingsView: View {
     @State private var geminiDailyCap: Int = 1_000
     @State private var launchAtLogin = false
     @State private var automaticUpdates = true
+    @State private var evidenceEnabled = false
 
     var body: some View {
         Form {
@@ -83,6 +84,22 @@ struct SettingsView: View {
                     }
             }
 
+            Section("Context") {
+                Toggle("Detect unused skills and MCP servers", isOn: $evidenceEnabled)
+                    .accessibilityLabel("Detect unused skills and MCP servers")
+                    .onChange(of: evidenceEnabled) { newValue in
+                        settings.sessionEvidenceEnabled = newValue
+                    }
+
+                Text("""
+                    Reads your Claude Code session logs to see which tools you actually \
+                    call. Only tool names, timestamps and token totals are read — never \
+                    message text — and nothing is included in a support export.
+                    """)
+                    .font(.caption)
+                    .foregroundStyle(Palette.subdued.color)
+            }
+
             Section("Updates") {
                 Toggle(
                     "Check for updates automatically",
@@ -108,6 +125,7 @@ struct SettingsView: View {
             geminiDailyCap = settings.geminiDailyCap
             launchAtLogin = settings.launchAtLogin
             automaticUpdates = settings.automaticUpdates
+            evidenceEnabled = settings.sessionEvidenceEnabled
         }
     }
 

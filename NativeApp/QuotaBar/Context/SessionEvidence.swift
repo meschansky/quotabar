@@ -22,6 +22,9 @@ actor SessionEvidence {
         var filesOpened = 0
     }
 
+    /// Far enough back to judge a 30-day unused window with margin.
+    static let lookback: TimeInterval = 45 * 86_400
+
     /// Byte offset already consumed per file, so each pass reads only what is
     /// new. Without this the scan would re-read hundreds of megabytes.
     private var offsets: [String: Int] = [:]

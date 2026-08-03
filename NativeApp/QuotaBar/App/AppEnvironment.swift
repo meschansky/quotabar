@@ -13,16 +13,30 @@ final class AppEnvironment: ObservableObject {
     let notifications: NotificationService
     let loginItem: LoginItemService
     let updates: UpdateController
+    let contextEngine = ContextEngine()
+    let evidence = SessionEvidence()
 
     /// Set when the database could not be opened at all, so the UI can say so
     /// instead of showing an empty dashboard that never fills.
     @Published private(set) var startupError: String?
     @Published private(set) var didImportLegacyData = false
 
+    /// Everything the context pages show. Empty until the first
+    /// `refreshContext()` completes.
+    @Published private(set) var context = ContextPresentation(
+        ledger: ContextLedger(items: [], scope: .global, measured: nil),
+        evidence: nil, now: Date())
+
+    /// Overridable only so tests can point scanning at a fixture instead of
+    /// the real home directory; production always uses the real one.
+    private let homeDirectory: URL
+
     init(settings: SettingsStore = SettingsStore(),
          history: HistoryStore? = nil,
-         providers: [any UsageProvider]? = nil) {
+         providers: [any UsageProvider]? = nil,
+         homeDirectory: URL = URL(fileURLWithPath: NSHomeDirectory())) {
         self.settings = settings
+        self.homeDirectory = homeDirectory
 
         let store: HistoryStore
         var failure: String?
@@ -72,6 +86,34 @@ final class AppEnvironment: ObservableObject {
         }
         await coordinator.refresh()
         coordinator.startScheduling()
+        await refreshContext()
+    }
+
+    /// Rebuilds the context ledger. Scanning is filesystem work, so it
+    /// happens off the main actor and only the finished presentation comes
+    /// back.
+    ///
+    /// The evidence scan opens Claude Code transcripts — everything the user
+    /// has ever typed to it — so it is opt-in: `evidence.scan(...)` is only
+    /// ever reached when `settings.sessionEvidenceEnabled` is true. With the
+    /// flag off, this function does not construct the scan call at all, not
+    /// merely discard its result.
+    func refreshContext() async {
+        let home = homeDirectory
+        let wantsEvidence = settings.sessionEvidenceEnabled
+
+        let summary: SessionEvidence.Summary? = wantsEvidence
+            ? await evidence.scan(
+                projectsRoot: home.appendingPathComponent(".claude/projects"),
+                since: Date().addingTimeInterval(-SessionEvidence.lookback))
+            : nil
+
+        let engine = contextEngine
+        let ledger = await Task.detached(priority: .utility) {
+            engine.ledger(home: home, project: nil, measured: summary?.measured)
+        }.value
+
+        context = ContextPresentation(ledger: ledger, evidence: summary, now: Date())
     }
 
     /// Asks each provider whether it could report at all — no network, no

@@ -129,11 +129,7 @@ private struct DashboardRoot: View {
         DashboardView(presentation: presentation,
                       report: SubscriptionReportPresentation(
                         rows: environment.coordinator.advisor.subscriptions),
-                      // Empty until context engine wiring lands in
-                      // AppEnvironment; the rail entries render regardless.
-                      context: ContextPresentation(
-                        ledger: ContextLedger(items: [], scope: .global, measured: nil),
-                        evidence: nil, now: now),
+                      context: environment.context,
                       now: now,
                       seriesProvider: { series[$0] ?? HistorySeries(samples: []) })
             .task(id: environment.coordinator.lastRefresh) { await loadSeries() }
