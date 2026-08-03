@@ -5,6 +5,7 @@ import SwiftUI
 struct DashboardView: View {
     let presentation: MenuBarPresentation
     let report: SubscriptionReportPresentation
+    let context: ContextPresentation
     let now: Date
     var seriesProvider: (ProviderID) -> HistorySeries = { _ in
         HistorySeries(samples: [])
@@ -13,6 +14,18 @@ struct DashboardView: View {
     private enum Selection: Hashable {
         case provider(ProviderID)
         case report
+        case context
+        case contextList(ContextKind)
+    }
+
+    static func title(for kind: ContextKind) -> String {
+        switch kind {
+        case .skill: "Skills"
+        case .pluginSkill: "Plugins"
+        case .mcpServer: "MCP servers"
+        case .instructions: "Instructions"
+        default: "Context"
+        }
     }
 
     @State private var selection: Selection = .provider(.claude)
@@ -49,10 +62,50 @@ struct DashboardView: View {
                 .padding(.horizontal, 10)
 
             reportButton
+            contextGroup
             Spacer()
         }
         .frame(width: 210)
         .background(Palette.railBackground.color)
+    }
+
+    private var contextGroup: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Divider()
+                .background(Palette.line.color)
+                .padding(.vertical, 10)
+                .padding(.horizontal, 10)
+
+            contextButton(.context, label: "Context")
+            contextButton(.contextList(.skill), label: "Skills")
+            contextButton(.contextList(.pluginSkill), label: "Plugins")
+            contextButton(.contextList(.mcpServer), label: "MCP servers")
+            contextButton(.contextList(.instructions), label: "Instructions")
+        }
+    }
+
+    private func contextButton(_ target: Selection, label: String) -> some View {
+        let isSelected = selection == target
+        return Button { selection = target } label: {
+            HStack(spacing: 10) {
+                Text(label)
+                    .font(.callout.weight(isSelected ? .semibold : .regular))
+                    .foregroundStyle(Palette.foreground.color)
+                Spacer()
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(isSelected ? Palette.accent.color.opacity(0.2) : Color.clear)
+            .overlay(alignment: .leading) {
+                Rectangle()
+                    .fill(isSelected ? Palette.accent.color : Color.clear)
+                    .frame(width: 3)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 6)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
     private func railButton(for row: MenuBarPresentation.Row) -> some View {
@@ -150,6 +203,11 @@ struct DashboardView: View {
             }
         case .report:
             SubscriptionReportView(presentation: report)
+        case .context:
+            ContextOverviewView(presentation: context)
+        case .contextList(let kind):
+            ContextListView(presentation: context, kind: kind,
+                            title: Self.title(for: kind))
         }
     }
 
