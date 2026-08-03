@@ -28,7 +28,7 @@ command below.
 
 ## Running the tests
 
-All 217 tests must pass before a PR is merged:
+All 219 tests must pass before a PR is merged:
 
 ```bash
 xcodebuild test -project QuotaBar.xcodeproj -scheme QuotaBar \
@@ -41,6 +41,17 @@ Run this from the `NativeApp/` directory after generating the project.
 `LiveProviderCheck` is skipped by default. It only runs when
 `/tmp/quotabar-live-check` exists, because it touches your own credentials and
 network. Do not enable it unless you intend to.
+
+`ReadmeSnapshotTests` is also skipped unless you are regenerating the README
+image. It renders the real menu bar view from fixture data, so the picture in
+the README is never anyone's actual usage and cannot drift from the UI:
+
+```bash
+TEST_RUNNER_QUOTABAR_SNAPSHOT_DIR="$PWD/../docs/images" \
+  xcodebuild test -project QuotaBar.xcodeproj -scheme QuotaBar \
+  -destination 'platform=macOS' \
+  -only-testing:QuotaBarTests/ReadmeSnapshotTests
+```
 
 ## How this project is tested
 

@@ -16,6 +16,15 @@ nothing leaves your Mac except Claude's own usage endpoint.
 [![CI](https://github.com/bbastia/quotabar/actions/workflows/ci.yml/badge.svg)](https://github.com/bbastia/quotabar/actions/workflows/ci.yml)
 [![Licence](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
 
+<img src="docs/images/menu-bar.png" width="372"
+     alt="The QuotaBar dropdown. Claude's 5-hour window is at 95% with 45 minutes
+          before it resets and its weekly window at 64%; Codex, Grok and Gemini are
+          well under. Across the top: Use Codex now, fallback Grok.">
+
+*Rendered from the app's own SwiftUI views with fixture data, so it shows nobody's
+real account — see
+[`ReadmeSnapshotTests`](NativeApp/QuotaBarTests/Features/ReadmeSnapshotTests.swift).*
+
 ## Install
 
 ```bash
@@ -94,7 +103,7 @@ xcodebuild test -project QuotaBar.xcodeproj -scheme QuotaBar \
 
     NativeApp/         the app
       QuotaBar/        source
-      QuotaBarTests/   217 tests
+      QuotaBarTests/   219 tests
       Artwork/         source artwork
       scripts/         release, signing, notarisation, appcast
     python-widget/     the superseded SwiftBar implementation — see below
