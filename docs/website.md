@@ -14,6 +14,10 @@ social-512.png    Open Graph image
 _headers          security headers for Cloudflare Pages
 ```
 
+The page itself lives in `website/`. This file is deliberately *not* in that
+directory — everything there is served publicly, so maintainer notes would be
+too.
+
 ## Preview locally
 
 ```bash
@@ -22,19 +26,16 @@ cd website && python3 -m http.server 8787
 
 ## Deploying
 
-Hosted on **Cloudflare Pages**, where the domain is already registered — so DNS
-and the certificate are handled without touching a nameserver.
+A static-assets Worker on Cloudflare, configured by `wrangler.jsonc` at the
+repository root. There is no Worker script and no build step — `assets` serves
+the directory directly.
 
-1. Cloudflare dashboard → **Workers & Pages** → **Create** → **Pages** →
-   **Connect to Git** → the `bbastia/quotabar` repository
-2. Build settings:
-   - Framework preset: **None**
-   - Build command: *(leave empty)*
-   - Build output directory: `website`
-3. Deploy, then **Custom domains** → **Set up a custom domain** → `quotabar.app`
-   and `www.quotabar.app`
+```bash
+npx wrangler deploy
+```
 
-Every push to `main` redeploys. Pull requests get their own preview URL.
+Live at <https://quotabar.biswajitbastia2.workers.dev> and, once the custom
+domain is attached, <https://quotabar.app>.
 
 `.app` is on the HSTS preload list, so HTTPS is not optional — Cloudflare issues
 the certificate automatically, and `_headers` sets HSTS with `preload`.

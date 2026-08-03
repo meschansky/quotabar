@@ -10,6 +10,12 @@
   "assets": {
     "directory": "./website"
   },
+  // Cloudflare creates the DNS records and issues the certificate; .app is on
+  // the HSTS preload list, so these are HTTPS-only from the first request.
+  "routes": [
+    { "pattern": "quotabar.app", "custom_domain": true },
+    { "pattern": "www.quotabar.app", "custom_domain": true }
+  ],
   "observability": {
     "enabled": false
   }
