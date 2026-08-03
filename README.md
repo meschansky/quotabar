@@ -103,7 +103,33 @@ To see money instead of just percentages, copy `plans.example.json` to
 `~/.config/llm-usage/plans.json` and put in what you actually pay. Nothing is
 guessed and no prices are fetched; without the file you get utilization only.
 
+## Native macOS app
+
+A native Swift/SwiftUI rewrite lives in `NativeApp/` on the `native-macos-app`
+branch. It carries the same forecasting, advisor and subscription logic —
+verified against this implementation with golden fixtures generated *from* it —
+and adds a real dashboard, notifications and launch-at-login.
+
+This Python implementation stays as the rollback path and as the reference the
+native engines are tested against. It is not going anywhere until the native app
+has had a stable release.
+
+```bash
+cd NativeApp && xcodegen generate
+xcodebuild test -project LLMUsage.xcodeproj -scheme LLMUsage \
+  -destination 'platform=macOS' -only-testing:LLMUsageTests CODE_SIGNING_ALLOWED=NO
+```
+
+- [Privacy](docs/privacy.md) — what is read, stored and sent
+- [Support](docs/support.md) — supported systems and troubleshooting
+- [Provider support](docs/provider-support.md) — per-provider accuracy and limits
+- [Migration](docs/migration-from-swiftbar.md) — moving across, and back
+- [Release checklist](docs/release-checklist.md) — the go/no-go gates
+
 ## Dev
 - `./llm_usage.5m.py` — prints menu text; `--json` for raw data.
 - `python3 test_llm_usage.py` — offline unit tests (widget + coach).
 - `python3 test_llm_panel.py` — offline unit tests (panel).
+- `python3 test_llm_advisor.py` — offline unit tests (advisor).
+- `python3 NativeApp/LLMUsageTests/Fixtures/generate_fixtures.py` — regenerates
+  the golden fixtures the Swift tests compare against.

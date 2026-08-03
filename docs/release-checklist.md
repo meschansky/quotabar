@@ -99,6 +99,34 @@ that need the certificate are outstanding.
 - [ ] Purchase delivery and refund email tested end to end.
 - [ ] One fresh user installs without developer assistance.
 
+## Go / no-go record
+
+### 2026-08-03 — **NO-GO**
+
+Regression matrix, run together:
+
+| Suite | Result |
+|---|---|
+| `test_llm_usage.py` | all tests passed |
+| `test_llm_panel.py` | all tests passed |
+| `test_llm_advisor.py` | all tests passed |
+| Swift `LLMUsageTests` | 202 executed, 4 skipped (live check), **0 failures** |
+| `git diff --check` | clean |
+
+Blocking gates, all requiring something only the owner can supply:
+
+1. **No Developer ID Application certificate.** Signing, notarization, the
+   Gatekeeper check and the clean-account install cannot be attempted. Needs an
+   Apple Developer Program membership.
+2. **Claude live accuracy unverified.** Its stored token expired 2026-06-16;
+   re-check after logging in to Claude Code.
+3. **UI tests never executed.** The macOS test runner hangs before connecting
+   unless it is granted Accessibility permission from an interactive session.
+4. **Purchase delivery and refund flow untested** — no store exists yet.
+
+Not blocking, but worth knowing: the app has only been run against fixtures and
+this one machine's real providers. No second machine, no clean account.
+
 ## Known issues carried into review
 
 - Background refresh never reads the Keychain. Reading Claude Code's item from
