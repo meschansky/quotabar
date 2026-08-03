@@ -136,10 +136,14 @@ final class SessionEvidenceTests: XCTestCase {
     /// The privacy promise: only tool-use names, timestamps and usage totals
     /// are ever retained. This fixture carries realistic user message text,
     /// assistant prose, an absolute path, and populated tool `input`
-    /// arguments — none of that may reach the returned Summary. Nothing
-    /// currently touches `message["content"][n]["text"]` or
-    /// `block["input"]`, but this is the regression guard that keeps it that
-    /// way: it would fail the moment a future change starts reading either.
+    /// arguments — none of that may reach the returned Summary. The check is
+    /// two layers: hand-enumerated fields (better failure messages when they
+    /// fire) plus `String(describing: summary)`, which reflects over the
+    /// struct as it exists at test time — so a field added to `Summary`
+    /// later is covered automatically, not just the fields known when this
+    /// test was written. A positive assertion on `callCounts["Bash"]` proves
+    /// the fixture actually got parsed, so a typo that made it parse nothing
+    /// couldn't pass this test vacuously.
     func testNoMessageTextOrToolInputLeaksIntoTheSummary() async throws {
         let secretProse = "Sure, I will rename that file and delete the old backup for you."
         let secretUserText = "My API key is sk-ABC123XYZ and I live at 42 Wallaby Way, Sydney."
@@ -152,15 +156,23 @@ final class SessionEvidenceTests: XCTestCase {
         let assistantLine = """
         {"type":"assistant","timestamp":"2026-08-03T09:00:00.000Z","message":{"usage":{"cache_creation_input_tokens":10,"cache_read_input_tokens":20},"content":[{"type":"text","text":"\(secretProse)"},{"type":"tool_use","name":"Bash","input":{"command":"cat \(secretPath)","password":"\(secretInput)"}}]}}
         """
+        // Deliberately only one tool_use block carries "input": a second,
+        // secret-free block placed after it would overwrite a hypothetical
+        // "last value wins" leak field before the summary is even returned,
+        // hiding exactly the regression this test exists to catch.
         try (userLine + "\n" + assistantLine + "\n").write(
             to: session.appendingPathComponent("secret.jsonl"),
             atomically: true, encoding: .utf8)
 
         let summary = await SessionEvidence().scan(projectsRoot: root, since: nil)
 
-        // Walk every string the Summary actually retains — dictionary keys
-        // and values, plus the measured record — rather than trusting that
-        // the fields we know about today are still the only ones tomorrow.
+        // The fixture must actually have been parsed — otherwise every
+        // "doesn't contain the secret" assertion below passes vacuously.
+        // (1 from the shared setUp fixture's a.jsonl + 1 from this test's
+        // own secret.jsonl.)
+        XCTAssertEqual(summary.callCounts["Bash"], 2)
+
+        // Hand-enumerated fields, for a readable failure message...
         var retained: [String] = []
         for (key, _) in summary.callCounts { retained.append(key) }
         for (key, date) in summary.lastUsed {
@@ -168,6 +180,10 @@ final class SessionEvidenceTests: XCTestCase {
             retained.append("\(date)")
         }
         if let measured = summary.measured { retained.append("\(measured)") }
+        // ...plus a reflective dump of the whole struct, so a new field
+        // that starts retaining text is caught even before this test is
+        // updated to enumerate it by hand.
+        retained.append(String(describing: summary))
         let haystack = retained.joined(separator: "\n")
 
         XCTAssertFalse(haystack.contains(secretProse), "assistant prose leaked into the summary")
