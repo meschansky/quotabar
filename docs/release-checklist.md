@@ -27,11 +27,14 @@ touch /tmp/llmusage-live-check && \
 | Codex | `week=4.0000% resets_at=1786165244` | `week=4.0000% resets_at=1786165244` | yes |
 | Grok | `week=35.0000% resets_at=1785769856.996154` | `week=35.0000% resets_at=1785769857` | yes |
 | Gemini | `~day=0.0000% resets_at=1785781800.0` | `~day=0.0000% resets_at=1785781800` (approx) | yes |
-| Claude | `status=stale` (live fetch failed, cache shown) | `needsLogin` | consistent |
+| Claude | `5h=14.0000% resets_at=1785754800.91`, `week=65.0000% resets_at=1785801599.91` | `5h=14.0000% resets_at=1785754800`, `week=65.0000% resets_at=1785801599` | yes |
 
-Claude's stored token expired on 2026-06-16, so neither implementation can
-reach the usage endpoint. **Claude live accuracy is therefore unverified** and
-must be re-checked after logging in to Claude Code — it is a release gate.
+All four providers now agree with the reference implementation exactly.
+
+Claude initially read as `needsLogin` because the native app used only
+`~/.claude/.credentials.json`, which Claude Code had left 7 weeks stale while
+keeping a valid token in the Keychain. Fixed by reading both and preferring the
+later expiry.
 
 ## Release pipeline
 
@@ -86,7 +89,7 @@ that need the certificate are outstanding.
 - [ ] All native unit tests pass.
 - [ ] UI smoke tests pass. *(Blocked: the test runner needs Accessibility
       permission granted from an interactive GUI session.)*
-- [ ] Live Claude accuracy confirmed against the Python reference.
+- [x] Live Claude accuracy confirmed against the Python reference (2026-08-03).
 - [x] Live Codex accuracy confirmed (2026-08-03).
 - [x] Live Grok accuracy confirmed (2026-08-03).
 - [x] Gemini is visibly marked approximate (2026-08-03).
@@ -110,7 +113,7 @@ Regression matrix, run together:
 | `test_llm_usage.py` | all tests passed |
 | `test_llm_panel.py` | all tests passed |
 | `test_llm_advisor.py` | all tests passed |
-| Swift `LLMUsageTests` | 202 executed, 4 skipped (live check), **0 failures** |
+| Swift `LLMUsageTests` | 211 executed, 4 skipped (live check), **0 failures** |
 | `git diff --check` | clean |
 
 Blocking gates, all requiring something only the owner can supply:
@@ -118,19 +121,16 @@ Blocking gates, all requiring something only the owner can supply:
 1. **No Developer ID Application certificate.** Signing, notarization, the
    Gatekeeper check and the clean-account install cannot be attempted. Needs an
    Apple Developer Program membership.
-2. **Claude live accuracy unverified.** Its stored token expired 2026-06-16;
-   re-check after logging in to Claude Code.
-3. **UI tests never executed.** The macOS test runner hangs before connecting
+2. **UI tests never executed.** The macOS test runner hangs before connecting
    unless it is granted Accessibility permission from an interactive session.
-4. **Purchase delivery and refund flow untested** — no store exists yet.
+3. **Purchase delivery and refund flow untested** — no store exists yet.
 
 Not blocking, but worth knowing: the app has only been run against fixtures and
 this one machine's real providers. No second machine, no clean account.
 
 ## Known issues carried into review
 
-- Background refresh never reads the Keychain. Reading Claude Code's item from
-  another binary makes `SecItemCopyMatching` block on an approval dialog — a
-  measured ten-minute hang — so credentials come from
-  `~/.claude/.credentials.json`, and the Keychain is consulted only from an
-  explicit user action.
+- The Keychain is read through `/usr/bin/security` with a five-second deadline
+  rather than `SecItemCopyMatching`, which blocks uninterruptibly on the
+  approval dialog macOS raises when one app reads another's item (measured at
+  ten minutes). macOS may ask the user once to allow access.

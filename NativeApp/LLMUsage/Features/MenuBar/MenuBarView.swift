@@ -64,7 +64,8 @@ struct MenuBarView: View {
     @ViewBuilder
     private func providerBlock(_ row: MenuBarPresentation.Row) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .center, spacing: 7) {
+                ProviderMark(provider: row.provider, size: 18, isSelected: true)
                 Text(row.name)
                     .font(.subheadline)
                     .fontWeight(.semibold)
@@ -96,11 +97,9 @@ struct MenuBarView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .frame(width: 44, alignment: .leading)
-                UsageMeter(
-                    percent: window.usedPercent,
-                    tint: meterTint(for: window),
-                    approximate: window.approximate
-                )
+                UsageMeter(percent: window.usedPercent,
+                           approximate: window.approximate,
+                           height: 8)
                 Text(window.percentText)
                     .font(.caption)
                     .monospacedDigit()
@@ -136,18 +135,6 @@ struct MenuBarView: View {
         return parts.joined(separator: ", ")
     }
 
-    private func meterTint(for window: MenuBarPresentation.Window) -> Color {
-        if window.forecast?.state == .unsafe {
-            return .red
-        }
-        if window.usedPercent < 60 {
-            return .green
-        }
-        if window.usedPercent <= 85 {
-            return .orange
-        }
-        return .red
-    }
 
     // MARK: - Footer
 

@@ -417,6 +417,24 @@ GEMINI_LOGS = [
 ]
 
 
+def _gauge_cases():
+    """The panel's own segment colours, so the native gauge cannot drift."""
+    panel = _load("llm_panel", "llm_panel.py")
+    return {
+        "segments": [
+            {"percent": pct, "expected": panel.gauge_segments(pct)}
+            for pct in [0.0, 0.1, 6.25, 12.5, 33.3, 50.0, 64.0, 85.0, 99.9, 100.0,
+                        150.0, -5.0]
+        ],
+        "dots": [
+            {"percent": pct, "expected": panel.dot_color(pct)}
+            for pct in [0.0, 59.9, 60.0, 84.9, 85.0, 100.0]
+        ],
+        "dot_unknown": panel.dot_color(None),
+        "brand_colors": {p["name"]: p["color"] for p in panel.PROVIDERS},
+    }
+
+
 def _provider_cases():
     claude = usage.map_claude_usage(CLAUDE_USAGE)
     codex_windows, codex_ts = usage.parse_codex_rate_limits(CODEX_LINES)
@@ -447,6 +465,8 @@ def main():
     (HERE / "gemini-logs.json").write_text(json.dumps(GEMINI_LOGS, indent=2) + "\n")
     (HERE / "provider-cases.json").write_text(
         json.dumps(_provider_cases(), indent=2) + "\n")
+    (HERE / "palette-cases.json").write_text(
+        json.dumps(_gauge_cases(), indent=2) + "\n")
     cases = {
         "generated_by": "NativeApp/LLMUsageTests/Fixtures/generate_fixtures.py",
         "reference": ["llm_usage.5m.py", "llm_advisor.py"],

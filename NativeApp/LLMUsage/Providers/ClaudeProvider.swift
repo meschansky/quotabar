@@ -1,5 +1,4 @@
 import Foundation
-import Security
 
 /// Claude Code's usage, from the account's own usage endpoint.
 ///
@@ -15,9 +14,6 @@ struct ClaudeProvider: UsageProvider {
     var credentialsFile = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent(".claude/.credentials.json")
     var session: URLSession = .shared
-    /// Whether the Keychain may be consulted. Off for background refreshes; a
-    /// user-initiated "Connect Claude" action turns it on for one read.
-    var allowsKeychainPrompt = false
 
     /// Response key to window label, in display order.
     static let windowKeys: [(key: String, label: String)] = [
@@ -69,43 +65,68 @@ struct ClaudeProvider: UsageProvider {
 
     // MARK: - Credentials
 
-    /// Reads Claude Code's own credentials — the file first, the Keychain only
-    /// if the user has asked for it.
+    /// Reads Claude Code's own credentials from both places it keeps them and
+    /// uses whichever is actually current.
+    ///
+    /// Claude Code writes to the Keychain and leaves `~/.claude/.credentials.json`
+    /// behind, so the file is routinely months out of date while the Keychain is
+    /// fresh. Preferring the later expiry is what makes this agree with the CLI.
     ///
     /// Deliberately read-only, and deliberately without an OAuth refresh:
     /// Anthropic rotates refresh tokens, so spending Claude Code's would log the
     /// user out of their own CLI. An expired token becomes "please log in", and
     /// the stale cache covers the gap.
     func credentials() -> Credentials? {
-        if let data = try? Data(contentsOf: credentialsFile),
-           let parsed = Self.parseCredentials(data) {
-            return parsed
+        let candidates = [keychainCredentials(), fileCredentials()].compactMap { $0 }
+        return candidates.max {
+            ($0.expiresAt ?? .distantPast) < ($1.expiresAt ?? .distantPast)
         }
-        guard allowsKeychainPrompt, let data = keychainData() else { return nil }
+    }
+
+    func fileCredentials() -> Credentials? {
+        guard let data = try? Data(contentsOf: credentialsFile) else { return nil }
         return Self.parseCredentials(data)
     }
 
-    /// Reads the Keychain item. **Only ever call this from a user-initiated
-    /// action**, never from a background refresh.
+    /// Reads the Keychain item through `/usr/bin/security`, with a deadline.
     ///
-    /// The item belongs to Claude Code, so reading it from another binary makes
-    /// securityd raise an approval dialog, and `SecItemCopyMatching` blocks
-    /// until the user answers — indefinitely if nobody is at the keyboard.
-    /// `kSecUseAuthenticationUIFail` does not prevent this: it governs the
-    /// data-protection keychain, not a legacy ACL prompt. Measured: a refresh
-    /// that reached this call sat blocked for ten minutes.
-    private func keychainData() -> Data? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: keychainService,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
-        var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess else {
+    /// `SecItemCopyMatching` is not used here: the item belongs to Claude Code,
+    /// so reading it from another binary makes securityd raise an approval
+    /// dialog, and that call blocks uninterruptibly until someone answers —
+    /// measured at ten minutes. A subprocess can simply be killed, which bounds
+    /// the worst case to `timeout` no matter what the dialog does.
+    func keychainCredentials(timeout: TimeInterval = 5) -> Credentials? {
+        guard let data = Self.runSecurity(service: keychainService, timeout: timeout)
+        else { return nil }
+        return Self.parseCredentials(data)
+    }
+
+    private static func runSecurity(service: String, timeout: TimeInterval) -> Data? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/security")
+        process.arguments = ["find-generic-password", "-s", service, "-w"]
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = Pipe()
+
+        do {
+            try process.run()
+        } catch {
             return nil
         }
-        return item as? Data
+
+        let deadline = DispatchWorkItem { [weak process] in
+            guard let process, process.isRunning else { return }
+            process.terminate()
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: deadline)
+
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        deadline.cancel()
+
+        guard process.terminationStatus == 0, !data.isEmpty else { return nil }
+        return data
     }
 
     // MARK: - UsageProvider

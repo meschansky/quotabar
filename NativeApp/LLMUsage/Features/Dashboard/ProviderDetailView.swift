@@ -1,125 +1,225 @@
 import SwiftUI
 
-/// Detail pane for a single provider: windows, notes, and history chart.
+/// One provider in full: its windows as large gauges, what the advisor makes of
+/// them, and the history behind it.
 struct ProviderDetailView: View {
     let row: MenuBarPresentation.Row
     let now: Date
-    var forecastNote: String? = nil
-    var recommendation: String? = nil
-    var readiness: String? = nil
-    var paceNote: String? = nil
-    var series: HistorySeries = HistorySeries(samples: [])
-    var onOpen: (URL) -> Void = { _ in }
+    var recommendation: String?
+    var readiness: String?
+    var paceNote: String?
+    var series = HistorySeries(samples: [])
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                titleRow
-
+                header
                 if row.isUnavailable {
                     unavailableCard
                 } else {
-                    ForEach(row.windows) { window in
-                        windowBlock(window)
+                    windowCards
+                    if recommendation != nil || readiness != nil || paceNote != nil {
+                        advisorCard
                     }
-
-                    if let forecastNote {
-                        Text(forecastNote)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    }
-                    if let recommendation {
-                        Text(recommendation)
-                            .font(.callout)
-                    }
-                    if let readiness {
-                        Text(readiness)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    }
-                    if let paceNote {
-                        Text(paceNote)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    Text("History")
-                        .font(.headline)
-                    HistoryChart(
-                        series: series,
-                        accessibilityLabel:
-                            "\(row.name) usage history"
-                    )
                 }
+                historyCard
             }
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(22)
+        }
+        .frame(maxWidth: .infinity)
+        .background(Palette.background.color)
+    }
+
+    // MARK: - Header
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            ProviderMark(provider: row.provider, size: 34, isSelected: true)
+            Text(row.name)
+                .font(.system(size: 30, weight: .bold))
+                .foregroundStyle(Palette.foreground.color)
+            statusPill
+            Spacer()
         }
     }
 
-    private var titleRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(row.name)
-                .font(.title2)
-                .bold()
-            if !row.detail.isEmpty {
-                Text(row.detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
+    /// Mirrors the control panel's pill: the tightest window, in one phrase.
+    private var statusPill: some View {
+        Text(pillText)
+            .font(.callout.weight(.semibold))
+            .foregroundStyle(pillTint.color)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(pillTint.color.opacity(0.16))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .accessibilityLabel("\(row.name) status: \(pillText)")
     }
+
+    private var worstWindow: MenuBarPresentation.Window? {
+        row.windows.max { $0.usedPercent < $1.usedPercent }
+    }
+
+    private var pillText: String {
+        guard let worst = worstWindow else {
+            return row.detail.isEmpty ? "no usage data yet" : row.detail
+        }
+        let suffix = switch worst.forecast?.state {
+        case .unsafe: " — runs out early"
+        case .tight: " — tight"
+        case .safe: " — on pace"
+        default: ""
+        }
+        return "\(worst.label) at \(worst.percentText)\(suffix)"
+    }
+
+    private var pillTint: RGB {
+        if worstWindow?.forecast?.state == .unsafe { return Palette.over }
+        return Palette.statusDot(percent: worstWindow?.usedPercent)
+    }
+
+    // MARK: - Cards
 
     private var unavailableCard: some View {
-        Text(row.detail)
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quaternary.opacity(0.4))
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-    }
-
-    private func windowBlock(
-        _ window: MenuBarPresentation.Window
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(window.label)
-                .font(.subheadline)
-                .fontWeight(.medium)
-
-            HStack(spacing: 10) {
-                UsageMeter(
-                    percent: window.usedPercent,
-                    tint: meterTint(for: window),
-                    approximate: window.approximate
-                )
-                Text(window.percentText)
+        card {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(row.detail.isEmpty ? "Not connected" : row.detail)
                     .font(.callout)
-                    .monospacedDigit()
-                    .frame(width: 48, alignment: .trailing)
-            }
-
-            if let countdown = window.countdown(at: now) {
-                Text(countdown)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.foreground.color)
+                if let hint = RecoveryAction.instruction(
+                    for: row.provider,
+                    state: row.status == .notConnected
+                        ? .notInstalled : .unavailable(row.detail)) {
+                    Text(hint)
+                        .font(.caption)
+                        .foregroundStyle(Palette.subdued.color)
+                }
             }
         }
     }
 
-    private func meterTint(
-        for window: MenuBarPresentation.Window
-    ) -> Color {
-        if window.forecast?.state == .unsafe {
-            return .red
+    private var windowCards: some View {
+        HStack(alignment: .top, spacing: 14) {
+            ForEach(row.windows) { window in
+                windowCard(window)
+            }
         }
-        if window.usedPercent < 60 {
-            return .green
+    }
+
+    private func windowCard(_ window: MenuBarPresentation.Window) -> some View {
+        card {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text(window.label.uppercased() + " WINDOW")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Palette.subdued.color)
+                    Spacer()
+                    if let countdown = window.countdown(at: now) {
+                        Text(countdown)
+                            .font(.caption)
+                            .foregroundStyle(Palette.subdued.color)
+                    }
+                }
+
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text("\(Int(Statistics.roundHalfToEven(window.usedPercent)))")
+                        .font(.system(size: 44, weight: .bold))
+                        .foregroundStyle(Palette.foreground.color)
+                    Text(window.approximate ? "% approx" : "%")
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(Palette.subdued.color)
+                }
+
+                UsageMeter(percent: window.usedPercent,
+                           approximate: window.approximate)
+
+                if let forecast = window.forecast {
+                    Text(headline(for: forecast))
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(Palette.foreground.color)
+                    if let pace = paceLine(for: forecast) {
+                        Text(pace)
+                            .font(.caption)
+                            .foregroundStyle(Palette.subdued.color)
+                    }
+                }
+            }
         }
-        if window.usedPercent <= 85 {
-            return .orange
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(row.name) \(window.label) window, "
+                            + "\(window.percentText) used"
+                            + (window.countdown(at: now).map { ", \($0)" } ?? ""))
+    }
+
+    private var advisorCard: some View {
+        card(tint: Palette.accent) {
+            VStack(alignment: .leading, spacing: 6) {
+                if let recommendation {
+                    Text(recommendation)
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(Palette.accent.color)
+                }
+                HStack(spacing: 8) {
+                    if let readiness { Text(readiness) }
+                    if readiness != nil && paceNote != nil { Text("·") }
+                    if let paceNote { Text(paceNote) }
+                }
+                .font(.caption)
+                .foregroundStyle(Palette.subdued.color)
+            }
         }
-        return .red
+    }
+
+    private var historyCard: some View {
+        card {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("History")
+                    .font(.headline)
+                    .foregroundStyle(Palette.foreground.color)
+                HistoryChart(series: series,
+                             accessibilityLabel: "\(row.name) usage history")
+            }
+        }
+    }
+
+    // MARK: - Wording
+
+    private func headline(for forecast: UsageForecast) -> String {
+        switch forecast.state {
+        case .gathering:
+            "gathering data…"
+        case .safe:
+            forecast.sparePercent.map {
+                "lasts to reset with \(Int(Statistics.roundHalfToEven($0)))% spare"
+            } ?? "on pace"
+        case .unsafe, .tight:
+            forecast.emptyIn.map {
+                "empty in ~\(UsageCoordinator.shortDuration($0))"
+            } ?? "on pace"
+        }
+    }
+
+    private func paceLine(for forecast: UsageForecast) -> String? {
+        guard let rate = forecast.rate else { return nil }
+        var text = rate < ForecastEngine.idleRate
+            ? "no meaningful burn"
+            : String(format: "%.1f%%/h now", rate)
+        if let safe = forecast.safeRate {
+            text += String(format: " · safe ≤%.1f%%/h", safe)
+        }
+        return text
+    }
+
+    private func card<Content: View>(
+        tint: RGB? = nil,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        content()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .background((tint ?? Palette.card).color.opacity(tint == nil ? 1 : 0.14))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(Palette.line.color, lineWidth: 1))
     }
 }

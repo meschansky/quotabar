@@ -10,22 +10,22 @@ Last live verification: **2026-08-03**.
 | | |
 |---|---|
 | Data source | `https://api.anthropic.com/api/oauth/usage`, using the token Claude Code already stored |
-| Credential source | `~/.claude/.credentials.json` (read-only) |
+| Credential source | macOS Keychain and `~/.claude/.credentials.json`, whichever is current (both read-only) |
 | Accuracy | Live and exact |
 | Windows | `5h`, `week`, and `opus` when the account has it |
 | Login recovery | Open Claude Code and log in. The app never signs in for you. |
-| Last live verification | **Not verified.** The stored token expired 2026-06-16, so neither this app nor the Python reference could reach the endpoint. |
+| Last live verification | 2026-08-03 — `5h=14.0000% resets_at=1785754800`, `week=65.0000% resets_at=1785801599`, identical to the Python reference |
 
 Known limitations:
 
 - **No token refresh, by design.** Anthropic rotates refresh tokens, so spending
   Claude Code's would log you out of your own CLI. An expired token becomes
   "re-login" and the last-known-good reading is shown as stale.
-- **The Keychain is not read during a refresh.** Claude Code also keeps its
-  credentials in the Keychain, but reading another app's item makes macOS raise
-  an approval dialog that blocks until answered — measured at ten minutes in
-  testing. Credentials therefore come from the file; the Keychain is consulted
-  only if you ask from Settings.
+- **The Keychain is read through `/usr/bin/security`, with a deadline.**
+  `SecItemCopyMatching` blocks uninterruptibly on the approval dialog macOS
+  raises when one app reads another's item — measured at ten minutes. A
+  subprocess can be killed, so the worst case is five seconds. The file alone is
+  not enough: Claude Code leaves it weeks stale while the Keychain stays fresh.
 - Only plans whose usage the endpoint reports are supported. No plan tier has
   been verified beyond the one on this machine.
 

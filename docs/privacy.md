@@ -33,10 +33,19 @@ Nothing in that list is ever modified, moved or deleted.
 
 ### About the Keychain
 
-Claude Code also stores its credentials in the macOS Keychain. LLM Usage does
-**not** read the Keychain during a background refresh, because doing so makes
-macOS raise an approval dialog and blocks until you answer it. The Keychain is
-consulted only if you explicitly ask the app to, from Settings.
+Claude Code keeps its current credentials in the macOS Keychain and leaves an
+older copy in `~/.claude/.credentials.json`, so the file alone is routinely
+weeks out of date. LLM Usage reads both and uses whichever is actually current.
+
+The Keychain is read through `/usr/bin/security` with a five-second deadline,
+not through `SecItemCopyMatching`. Reading another app's Keychain item makes
+macOS raise an approval dialog, and the direct API call blocks uninterruptibly
+until someone answers it — measured at ten minutes in testing. A subprocess can
+be killed, so the worst case is bounded and a refresh can never hang.
+
+macOS may ask you once to allow access to Claude Code's credentials. Choosing
+"Always Allow" stops it asking again; declining simply falls back to the file,
+and then to "please log in".
 
 ## What it stores
 

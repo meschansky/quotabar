@@ -1,34 +1,46 @@
 import SwiftUI
 
-/// Horizontal usage bar for a single window. Hidden from VoiceOver because
-/// the parent row already speaks the percentage.
+/// One window's usage as sixteen segments running cool to warm.
+///
+/// Segments rather than a plain bar because position alone tells you the zone:
+/// you can see "amber territory" without reading the number. The colours are the
+/// control panel's, verified against it segment by segment.
 struct UsageMeter: View {
     let percent: Double
-    let tint: Color
-    var approximate: Bool = false
+    var approximate = false
+    var height: CGFloat = 10
+    var showsDangerLine = true
 
     var body: some View {
         GeometryReader { geometry in
-            let fraction = min(max(percent / 100, 0), 1)
-            let fillWidth = geometry.size.width * fraction
-            let dangerX = geometry.size.width * 0.85
+            let spacing: CGFloat = 2
+            let count = CGFloat(Palette.segmentCount)
+            let width = max(1, (geometry.size.width - spacing * (count - 1)) / count)
 
             ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(Color.primary.opacity(0.12))
+                HStack(spacing: spacing) {
+                    ForEach(Array(Palette.gaugeSegments(percent: percent).enumerated()),
+                            id: \.offset) { _, segment in
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(segment.color)
+                            .frame(width: width, height: height)
+                    }
+                }
+                // An inferred number reads as less solid than a measured one.
+                .opacity(approximate ? 0.55 : 1)
 
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(tint)
-                    .frame(width: fillWidth)
-                    .opacity(approximate ? 0.55 : 1)
-
-                Rectangle()
-                    .fill(Color.primary.opacity(0.25))
-                    .frame(width: 1)
-                    .offset(x: dangerX)
+                if showsDangerLine {
+                    Rectangle()
+                        .fill(Palette.over.color.opacity(0.9))
+                        .frame(width: 1, height: height + 6)
+                        .offset(x: geometry.size.width
+                                * CGFloat(Palette.dangerThreshold / 100))
+                }
             }
+            .frame(height: height + 6)
         }
-        .frame(height: 6)
+        .frame(height: height + 6)
+        // The row states the number in words; the meter must not repeat it.
         .accessibilityHidden(true)
     }
 }
