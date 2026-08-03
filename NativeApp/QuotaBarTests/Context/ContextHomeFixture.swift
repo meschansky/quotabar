@@ -25,11 +25,44 @@ enum ContextHomeFixture {
         // No frontmatter: must be reported, not skipped.
         try write(root, ".claude/skills/broken/SKILL.md", "no frontmatter here")
 
+        // Present but not valid UTF-8: a distinct failure mode from a missing
+        // frontmatter fence — must also be reported, not skipped.
+        try writeBytes(root, ".claude/skills/corrupt/SKILL.md", [0xFF, 0xFE, 0xFD, 0xFC])
+
+        // A project's own CLAUDE.md, undecodable. Project instructions live
+        // at `<project>/CLAUDE.md` (no `.claude/` prefix), so this sits at
+        // the fixture root — distinct from the global CLAUDE.md above — and
+        // is exercised by pointing a ProjectRef's path at this same root.
+        try writeBytes(root, "CLAUDE.md", [0xFF, 0xFE, 0xFD, 0xFC])
+
         try write(root,
                   ".claude/plugins/cache/mkt/plug/1.0.0/skills/beta/SKILL.md", """
             ---
             name: beta
             description: A plugin skill.
+            ---
+
+            body
+            """)
+
+        // Explicitly disabled by "off@mkt": false in settings.json below.
+        try write(root,
+                  ".claude/plugins/cache/mkt/off/1.0.0/skills/gamma/SKILL.md", """
+            ---
+            name: gamma
+            description: A disabled plugin skill.
+            ---
+
+            body
+            """)
+
+        // Not mentioned in settings.json at all: absence must default to
+        // enabled, not disabled.
+        try write(root,
+                  ".claude/plugins/cache/mkt/unlisted/1.0.0/skills/delta/SKILL.md", """
+            ---
+            name: delta
+            description: A plugin skill with no settings entry.
             ---
 
             body
@@ -65,5 +98,14 @@ enum ContextHomeFixture {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try body.write(to: url, atomically: true, encoding: .utf8)
+    }
+
+    /// A `String` can't hold invalid UTF-8, so undecodable fixtures are
+    /// written as raw bytes. 0xFF and 0xFE never appear in valid UTF-8.
+    private static func writeBytes(_ root: URL, _ path: String, _ bytes: [UInt8]) throws {
+        let url = root.appendingPathComponent(path)
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(bytes).write(to: url)
     }
 }

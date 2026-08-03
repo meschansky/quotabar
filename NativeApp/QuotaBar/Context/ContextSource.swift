@@ -12,8 +12,20 @@ protocol ContextSource: Sendable {
 /// Shared file reading. Every function here is read-only by construction.
 enum ContextFile {
 
-    static func text(at url: URL) -> String? {
-        try? String(contentsOf: url, encoding: .utf8)
+    /// Distinguishes "nothing here" from "something here QuotaBar can't
+    /// read". A plain `String?` collapses both to nil — exactly the silent
+    /// drop `ContextKind.unreadable` exists to prevent — so every reader
+    /// routes through this instead.
+    enum ReadResult: Equatable {
+        case missing
+        case unreadable
+        case text(String)
+    }
+
+    static func read(at url: URL) -> ReadResult {
+        guard FileManager.default.fileExists(atPath: url.path) else { return .missing }
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return .unreadable }
+        return .text(text)
     }
 
     static func directories(in url: URL) -> [URL] {

@@ -24,12 +24,18 @@ struct ClaudeContextSource: ContextSource {
     }
 
     private func instructions(_ url: URL, scope: Scope) -> [ContextItem] {
-        guard let text = ContextFile.text(at: url) else { return [] }
-        return [ContextItem(
-            cli: cli, kind: .instructions, name: url.lastPathComponent,
-            detail: "Loaded in full on every request", path: url,
-            alwaysTokens: TokenEstimator.tokens(of: text), onInvokeTokens: 0,
-            enabled: true, scope: scope)]
+        switch ContextFile.read(at: url) {
+        case .missing:
+            return []
+        case .unreadable:
+            return [unreadable(url, name: url.lastPathComponent, enabled: true, scope: scope)]
+        case .text(let text):
+            return [ContextItem(
+                cli: cli, kind: .instructions, name: url.lastPathComponent,
+                detail: "Loaded in full on every request", path: url,
+                alwaysTokens: TokenEstimator.tokens(of: text), onInvokeTokens: 0,
+                enabled: true, scope: scope)]
+        }
     }
 
     /// Skills and agents share a layout: a directory per item holding a
@@ -62,21 +68,38 @@ struct ClaudeContextSource: ContextSource {
 
     private func skill(at file: URL, name: String,
                        kind: ContextKind, enabled: Bool) -> ContextItem? {
-        guard let text = ContextFile.text(at: file) else { return nil }
-        guard let parts = ContextFile.frontmatter(text) else {
+        switch ContextFile.read(at: file) {
+        case .missing:
+            return nil
+        case .unreadable:
+            return unreadable(file, name: name, enabled: enabled, scope: .global)
+        case .text(let text):
+            guard let parts = ContextFile.frontmatter(text) else {
+                return ContextItem(
+                    cli: cli, kind: .unreadable, name: name,
+                    detail: "No YAML frontmatter — cannot tell what this loads",
+                    path: file, alwaysTokens: 0, onInvokeTokens: 0,
+                    enabled: enabled, scope: .global)
+            }
             return ContextItem(
-                cli: cli, kind: .unreadable, name: name,
-                detail: "No YAML frontmatter — cannot tell what this loads",
-                path: file, alwaysTokens: 0, onInvokeTokens: 0,
+                cli: cli, kind: kind, name: name,
+                detail: ContextFile.value("description", in: parts.yaml) ?? "",
+                path: file,
+                alwaysTokens: TokenEstimator.tokens(of: parts.yaml),
+                onInvokeTokens: TokenEstimator.tokens(of: parts.body),
                 enabled: enabled, scope: .global)
         }
-        return ContextItem(
-            cli: cli, kind: kind, name: name,
-            detail: ContextFile.value("description", in: parts.yaml) ?? "",
-            path: file,
-            alwaysTokens: TokenEstimator.tokens(of: parts.yaml),
-            onInvokeTokens: TokenEstimator.tokens(of: parts.body),
-            enabled: enabled, scope: .global)
+    }
+
+    /// A file that exists but couldn't be decoded — surfaced so a broken
+    /// config reads as "could not read this" rather than silently shrinking
+    /// the total.
+    private func unreadable(_ path: URL, name: String, enabled: Bool, scope: Scope) -> ContextItem {
+        ContextItem(
+            cli: cli, kind: .unreadable, name: name,
+            detail: "Could not read this file — bad encoding or permissions",
+            path: path, alwaysTokens: 0, onInvokeTokens: 0,
+            enabled: enabled, scope: scope)
     }
 
     /// Plugin skills live at
