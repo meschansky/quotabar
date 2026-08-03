@@ -41,7 +41,7 @@ guess at your pace. It stays quiet rather than guessing badly.
 
 **I get no notifications.**
 Check Settings → alerts are on, and macOS System Settings → Notifications →
-LLM Usage. Alerts never fire for Gemini, because an estimate should not wake
+QuotaBar. Alerts never fire for Gemini, because an estimate should not wake
 anyone.
 
 **Usage looks different from the CLI's own `/usage`.**

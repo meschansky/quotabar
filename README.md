@@ -1,6 +1,6 @@
-<img src="NativeApp/Artwork/llm-usage-icon.png" alt="LLM Usage icon" width="112">
+<img src="NativeApp/Artwork/quotabar-icon.png" alt="QuotaBar icon" width="112">
 
-# LLM Usage
+# QuotaBar
 
 Usage-limit percentages, burn-rate forecasts and subscription advice for
 Claude Code, Codex, Grok and Gemini CLI. Reads each CLI's existing local
@@ -27,8 +27,8 @@ dashboard, notifications and launch-at-login.
 
 ```bash
 cd NativeApp && xcodegen generate
-xcodebuild test -project LLMUsage.xcodeproj -scheme LLMUsage \
-  -destination 'platform=macOS' -only-testing:LLMUsageTests CODE_SIGNING_ALLOWED=NO
+xcodebuild test -project QuotaBar.xcodeproj -scheme QuotaBar \
+  -destination 'platform=macOS' -only-testing:QuotaBarTests CODE_SIGNING_ALLOWED=NO
 ```
 
 - [Privacy](docs/privacy.md) — what is read, stored and sent
@@ -146,5 +146,5 @@ guessed and no prices are fetched; without the file you get utilization only.
 - `cd python-widget && python3 test_llm_usage.py` — offline unit tests (widget + coach).
 - `cd python-widget && python3 test_llm_panel.py` — offline unit tests (panel).
 - `cd python-widget && python3 test_llm_advisor.py` — offline unit tests (advisor).
-- `python3 NativeApp/LLMUsageTests/Fixtures/generate_fixtures.py` — regenerates
+- `python3 NativeApp/QuotaBarTests/Fixtures/generate_fixtures.py` — regenerates
   the golden fixtures the Swift tests compare against.

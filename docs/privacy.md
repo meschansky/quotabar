@@ -1,6 +1,6 @@
 # Privacy
 
-LLM Usage is a local-first app. It has no account, no server of its own, and no
+QuotaBar is a local-first app. It has no account, no server of its own, and no
 analytics. This page describes exactly what it reads, what it stores, and what
 leaves your Mac.
 
@@ -35,7 +35,7 @@ Nothing in that list is ever modified, moved or deleted.
 
 Claude Code keeps its current credentials in the macOS Keychain and leaves an
 older copy in `~/.claude/.credentials.json`, so the file alone is routinely
-weeks out of date. LLM Usage reads both and uses whichever is actually current.
+weeks out of date. QuotaBar reads both and uses whichever is actually current.
 
 The Keychain is read through `/usr/bin/security` with a five-second deadline,
 not through `SecItemCopyMatching`. Reading another app's Keychain item makes
@@ -51,8 +51,8 @@ and then to "please log in".
 
 | Path | Contents |
 |---|---|
-| `~/Library/Application Support/com.biswajitbastia.LLMUsage/history.sqlite3` | Usage percentages over time, and completed billing-period peaks |
-| macOS preferences for `com.biswajitbastia.LLMUsage` | Your settings, plan prices you entered, and which alerts have already fired |
+| `~/Library/Application Support/app.quotabar.QuotaBar/history.sqlite3` | Usage percentages over time, and completed billing-period peaks |
+| macOS preferences for `app.quotabar.QuotaBar` | Your settings, plan prices you entered, and which alerts have already fired |
 
 Your access tokens are **never** stored by this app. It reads them at the moment
 of a request and keeps nothing.
@@ -79,11 +79,11 @@ whole thing before deciding to send it.
 
 ## Deleting your data
 
-Quit LLM Usage, then:
+Quit QuotaBar, then:
 
 ```bash
-rm -rf ~/Library/Application\ Support/com.biswajitbastia.LLMUsage
-defaults delete com.biswajitbastia.LLMUsage
+rm -rf ~/Library/Application\ Support/app.quotabar.QuotaBar
+defaults delete app.quotabar.QuotaBar
 ```
 
 That removes everything the app has ever stored. Your Claude, Codex, Grok and

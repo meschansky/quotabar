@@ -8,7 +8,7 @@ require_var VERSION
 require_var UPDATE_BASE_URL
 require_var SPARKLE_PRIVATE_KEY_FILE
 require_semver "$VERSION"
-require_file "$BUILD_DIR/LLM Usage.app"
+require_file "$BUILD_DIR/QuotaBar.app"
 require_file "$SPARKLE_PRIVATE_KEY_FILE"
 
 echo "==> Ensuring private key is outside the repository"
@@ -18,11 +18,11 @@ if [[ "$KEY_REALPATH" == "$REPO_REALPATH"/* ]]; then
   die "SPARKLE_PRIVATE_KEY_FILE must not live inside the repository (got $KEY_REALPATH under $REPO_REALPATH); the private key must never be committed"
 fi
 
-ZIP_PATH="$BUILD_DIR/LLM-Usage-$VERSION.zip"
+ZIP_PATH="$BUILD_DIR/QuotaBar-$VERSION.zip"
 PUBLISH_DIR="$BUILD_DIR/publish"
 
 echo "==> Creating zip of app"
-ditto -c -k --keepParent "$BUILD_DIR/LLM Usage.app" "$ZIP_PATH"
+ditto -c -k --keepParent "$BUILD_DIR/QuotaBar.app" "$ZIP_PATH"
 
 echo "==> Preparing publish directory"
 rm -rf "$PUBLISH_DIR"
@@ -60,6 +60,6 @@ if ! grep -q 'sparkle:edSignature' "$APPCAST"; then
 fi
 
 echo "==> Upload these two files:"
-echo "  $PUBLISH_DIR/LLM-Usage-$VERSION.zip"
+echo "  $PUBLISH_DIR/QuotaBar-$VERSION.zip"
 echo "  $APPCAST"
 echo "WARNING: The Sparkle private key must never be committed to the repository."

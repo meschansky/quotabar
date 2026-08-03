@@ -25,19 +25,19 @@ bash "$SCRIPT_DIR/generate_app_icons.sh"
 
 echo "==> Running native unit tests"
 xcodebuild test \
-  -project "$NATIVE_DIR/LLMUsage.xcodeproj" \
-  -scheme LLMUsage \
+  -project "$NATIVE_DIR/QuotaBar.xcodeproj" \
+  -scheme QuotaBar \
   -destination 'platform=macOS' \
-  -only-testing:LLMUsageTests \
+  -only-testing:QuotaBarTests \
   CODE_SIGNING_ALLOWED=NO
 
 echo "==> Archiving Release build"
 mkdir -p "$BUILD_DIR"
 xcodebuild archive \
-  -project "$NATIVE_DIR/LLMUsage.xcodeproj" \
-  -scheme LLMUsage \
+  -project "$NATIVE_DIR/QuotaBar.xcodeproj" \
+  -scheme QuotaBar \
   -configuration Release \
-  -archivePath "$BUILD_DIR/LLMUsage.xcarchive" \
+  -archivePath "$BUILD_DIR/QuotaBar.xcarchive" \
   ARCHS="arm64 x86_64" \
   ONLY_ACTIVE_ARCH=NO \
   MARKETING_VERSION="$VERSION" \
@@ -67,18 +67,18 @@ EXPORT_OPTIONS="$BUILD_DIR/ExportOptions.plist"
 } > "$EXPORT_OPTIONS"
 
 xcodebuild -exportArchive \
-  -archivePath "$BUILD_DIR/LLMUsage.xcarchive" \
+  -archivePath "$BUILD_DIR/QuotaBar.xcarchive" \
   -exportOptionsPlist "$EXPORT_OPTIONS" \
   -exportPath "$BUILD_DIR"
 
 echo "==> Verifying code signature"
-codesign --verify --deep --strict --verbose=2 "$BUILD_DIR/LLM Usage.app"
+codesign --verify --deep --strict --verbose=2 "$BUILD_DIR/QuotaBar.app"
 
 echo "==> Asserting universal binary (arm64 + x86_64)"
-ARCHS_FOUND="$(lipo -archs "$BUILD_DIR/LLM Usage.app/Contents/MacOS/LLM Usage")"
+ARCHS_FOUND="$(lipo -archs "$BUILD_DIR/QuotaBar.app/Contents/MacOS/QuotaBar")"
 echo "Architectures found: $ARCHS_FOUND"
 if [[ ! "$ARCHS_FOUND" =~ arm64 ]] || [[ ! "$ARCHS_FOUND" =~ x86_64 ]]; then
   die "binary is not universal; expected both arm64 and x86_64, got: $ARCHS_FOUND"
 fi
 
-echo "==> Build complete: $BUILD_DIR/LLM Usage.app (version $VERSION, build $BUILD_NUMBER)"
+echo "==> Build complete: $BUILD_DIR/QuotaBar.app (version $VERSION, build $BUILD_NUMBER)"

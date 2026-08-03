@@ -13,11 +13,11 @@ never a token, a path, or session content.
 To run the native side:
 
 ```bash
-touch /tmp/llmusage-live-check && \
-  xcodebuild test -project NativeApp/LLMUsage.xcodeproj -scheme LLMUsage \
+touch /tmp/quotabar-live-check && \
+  xcodebuild test -project NativeApp/QuotaBar.xcodeproj -scheme QuotaBar \
   -destination 'platform=macOS' \
-  -only-testing:LLMUsageTests/LiveProviderCheck CODE_SIGNING_ALLOWED=NO; \
-  rm -f /tmp/llmusage-live-check
+  -only-testing:QuotaBarTests/LiveProviderCheck CODE_SIGNING_ALLOWED=NO; \
+  rm -f /tmp/quotabar-live-check
 ```
 
 ### 2026-08-03
@@ -113,7 +113,7 @@ Regression matrix, run together:
 | `test_llm_usage.py` | all tests passed |
 | `test_llm_panel.py` | all tests passed |
 | `test_llm_advisor.py` | all tests passed |
-| Swift `LLMUsageTests` | 211 executed, 4 skipped (live check), **0 failures** |
+| Swift `QuotaBarTests` | 211 executed, 4 skipped (live check), **0 failures** |
 | `git diff --check` | clean |
 
 Blocking gates, all requiring something only the owner can supply:

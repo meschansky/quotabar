@@ -7,9 +7,9 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_common.sh"
 require_var VERSION
 require_var DEVELOPER_ID_APPLICATION
 require_semver "$VERSION"
-require_file "$BUILD_DIR/LLM Usage.app"
+require_file "$BUILD_DIR/QuotaBar.app"
 
-DMG_PATH="$BUILD_DIR/LLM-Usage-$VERSION.dmg"
+DMG_PATH="$BUILD_DIR/QuotaBar-$VERSION.dmg"
 STAGING_DIR="$BUILD_DIR/dmg"
 
 echo "==> Preparing DMG staging directory"
@@ -19,12 +19,12 @@ fi
 mkdir -p "$STAGING_DIR"
 
 echo "==> Copying app and Applications symlink"
-ditto "$BUILD_DIR/LLM Usage.app" "$STAGING_DIR/LLM Usage.app"
+ditto "$BUILD_DIR/QuotaBar.app" "$STAGING_DIR/QuotaBar.app"
 ln -s /Applications "$STAGING_DIR/Applications"
 
 echo "==> Creating DMG"
 hdiutil create \
-  -volname "LLM Usage" \
+  -volname "QuotaBar" \
   -srcfolder "$STAGING_DIR" \
   -ov \
   -format UDZO \

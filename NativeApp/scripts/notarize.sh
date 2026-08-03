@@ -8,7 +8,7 @@ require_var VERSION
 require_var NOTARY_PROFILE
 require_semver "$VERSION"
 
-DMG_PATH="$BUILD_DIR/LLM-Usage-$VERSION.dmg"
+DMG_PATH="$BUILD_DIR/QuotaBar-$VERSION.dmg"
 require_file "$DMG_PATH"
 
 echo "==> Submitting DMG for notarization"

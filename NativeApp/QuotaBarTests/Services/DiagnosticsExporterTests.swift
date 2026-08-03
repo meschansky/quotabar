@@ -1,0 +1,173 @@
+import XCTest
+@testable import QuotaBar
+
+final class DiagnosticsExporterTests: XCTestCase {
+
+    private let exporter = DiagnosticsExporter()
+    private let now = Date(timeIntervalSince1970: 1_785_715_200)
+    private var settings: SettingsStore!
+    private var suiteName: String!
+
+    /// Every one of these must be impossible to find in an exported report.
+    private let forbidden = [
+        "accessToken", "refreshToken", "Authorization", "Bearer",
+        "sk-ant-oat01-FIXTURE-SECRET", "biswajitbastia@example.com",
+        "/Users/someone",
+    ]
+
+    override func setUpWithError() throws {
+        suiteName = "diagnostics-\(UUID().uuidString)"
+        settings = SettingsStore(defaults: try XCTUnwrap(UserDefaults(suiteName: suiteName)))
+    }
+
+    override func tearDownWithError() throws {
+        UserDefaults().removePersistentDomain(forName: suiteName)
+    }
+
+    private func assertClean(_ text: String, file: StaticString = #filePath,
+                             line: UInt = #line) {
+        for term in forbidden {
+            XCTAssertFalse(text.localizedCaseInsensitiveContains(term),
+                           "leaked \"\(term)\" in: \(text)", file: file, line: line)
+        }
+    }
+
+    // MARK: - Redaction
+
+    func testCredentialsAreRemovedAlongWithTheirKeys() {
+        let leaky = """
+        request failed: Authorization: Bearer sk-ant-oat01-FIXTURE-SECRET-MARKER \
+        accessToken="sk-ant-oat01-FIXTURE-SECRET" refreshToken: abc123def
+        """
+        let clean = DiagnosticsExporter.redact(leaky, homeDirectory: "/Users/someone")
+        assertClean(clean)
+        XCTAssertTrue(clean.contains("request failed"), "context should survive")
+    }
+
+    func testEmailAddressesAreRemoved() {
+        let clean = DiagnosticsExporter.redact(
+            "logged in as biswajitbastia@example.com on device",
+            homeDirectory: "/Users/someone")
+        assertClean(clean)
+        XCTAssertTrue(clean.contains("logged in as"))
+        XCTAssertTrue(clean.contains("on device"))
+    }
+
+    func testTheHomeDirectoryBecomesATilde() {
+        let clean = DiagnosticsExporter.redact(
+            "could not read /Users/someone/.grok/logs/unified.jsonl",
+            homeDirectory: "/Users/someone")
+        assertClean(clean)
+        XCTAssertTrue(clean.contains("~/.grok/logs/unified.jsonl"),
+                      "the path should stay legible: \(clean)")
+    }
+
+    /// A path under a *different* user's home must not survive either.
+    func testAnyUsersHomePathIsRemoved() {
+        let clean = DiagnosticsExporter.redact(
+            "opened /Users/someone/Projects/secret-client/file.txt",
+            homeDirectory: "/Users/other")
+        assertClean(clean)
+        XCTAssertFalse(clean.contains("secret-client"))
+    }
+
+    func testRedactingIsIdempotent() {
+        let once = DiagnosticsExporter.redact("accessToken=abc", homeDirectory: "/Users/x")
+        let twice = DiagnosticsExporter.redact(once, homeDirectory: "/Users/x")
+        XCTAssertEqual(once, twice)
+    }
+
+    func testHarmlessTextIsLeftAlone() {
+        let text = "codex CLI not found"
+        XCTAssertEqual(DiagnosticsExporter.redact(text, homeDirectory: "/Users/x"), text)
+    }
+
+    // MARK: - Report contents
+
+    private func snapshots() -> [UsageSnapshot] {
+        [
+            UsageSnapshot(provider: .claude,
+                          windows: [UsageWindow(label: "5h", usedPercent: 41,
+                                                resetsAt: now, approximate: false)],
+                          status: .ok, detail: "",
+                          fetchedAt: now.addingTimeInterval(-120)),
+            UsageSnapshot(provider: .codex, windows: [], status: .error,
+                          detail: "Authorization: Bearer sk-ant-oat01-FIXTURE-SECRET",
+                          fetchedAt: now),
+            UsageSnapshot(provider: .grok, windows: [], status: .notConnected,
+                          detail: "could not read /Users/someone/.grok/logs/x.jsonl",
+                          fetchedAt: now),
+        ]
+    }
+
+    func testAnExportedReportCarriesNoSecrets() throws {
+        settings.plans = [.claude: SubscriptionPlan(name: "Max 20x",
+                                                    monthlyCost: 200, currency: "USD")]
+        let report = exporter.makeReport(snapshots: snapshots(), settings: settings,
+                                         historySampleCount: 685, now: now)
+        let json = String(decoding: try exporter.json(for: report), as: UTF8.self)
+        assertClean(json)
+    }
+
+    func testTheReportSaysWhatIsWrongWithoutSayingWhy() throws {
+        let report = exporter.makeReport(snapshots: snapshots(), settings: settings,
+                                         historySampleCount: 685, now: now)
+        XCTAssertEqual(report.providers.count, 4, "every provider is accounted for")
+
+        let claude = try XCTUnwrap(report.providers.first { $0.provider == "claude" })
+        XCTAssertEqual(claude.status, "ok")
+        XCTAssertEqual(claude.windowLabels, ["5h"])
+        XCTAssertTrue(claude.sourceAvailable)
+        XCTAssertEqual(claude.lastSuccessAgeSeconds, 120)
+
+        let codex = try XCTUnwrap(report.providers.first { $0.provider == "codex" })
+        XCTAssertEqual(codex.status, "error")
+        XCTAssertFalse(codex.sourceAvailable)
+        XCTAssertNil(codex.lastSuccessAgeSeconds, "a failure has no success age")
+        assertClean(codex.detail)
+
+        let gemini = try XCTUnwrap(report.providers.first { $0.provider == "gemini" })
+        XCTAssertEqual(gemini.status, "absent", "a provider that never ran says so")
+    }
+
+    /// Usage percentages are the user's own data and are not support material.
+    func testTheReportCarriesNoUsagePercentages() throws {
+        let report = exporter.makeReport(snapshots: snapshots(), settings: settings,
+                                         historySampleCount: 685, now: now)
+        let json = String(decoding: try exporter.json(for: report), as: UTF8.self)
+        XCTAssertFalse(json.contains("41"), "usage percentages must not be exported")
+    }
+
+    func testPlanPricesAreCountedNotListed() throws {
+        settings.plans = [
+            .claude: SubscriptionPlan(name: "Max 20x", monthlyCost: 200,
+                                      currency: "USD"),
+            .codex: SubscriptionPlan(name: "Plus", monthlyCost: 20, currency: "USD"),
+        ]
+        let report = exporter.makeReport(snapshots: snapshots(), settings: settings,
+                                         historySampleCount: 0, now: now)
+        XCTAssertEqual(report.settings.configuredPlanCount, 2)
+        let json = String(decoding: try exporter.json(for: report), as: UTF8.self)
+        XCTAssertFalse(json.contains("Max 20x"))
+        XCTAssertFalse(json.contains("200"))
+    }
+
+    func testTheReportIncludesEnoughToTriageAProblem() throws {
+        let report = exporter.makeReport(snapshots: snapshots(), settings: settings,
+                                         historySampleCount: 685, now: now,
+                                         systemVersion: "Version 14.5 (Build 23F79)")
+        XCTAssertEqual(report.systemVersion, "Version 14.5 (Build 23F79)")
+        XCTAssertTrue(["arm64", "x86_64", "unknown"].contains(report.architecture))
+        XCTAssertEqual(report.historySampleCount, 685)
+        XCTAssertEqual(report.settings.refreshIntervalSeconds, 300)
+        XCTAssertEqual(report.generatedAt, now)
+    }
+
+    func testTheExportIsReadableBeforeItIsSent() throws {
+        let report = exporter.makeReport(snapshots: snapshots(), settings: settings,
+                                         historySampleCount: 1, now: now)
+        let json = String(decoding: try exporter.json(for: report), as: UTF8.self)
+        XCTAssertTrue(json.contains("\n"), "pretty-printed so the user can read it")
+        XCTAssertTrue(json.contains("\"providers\""))
+    }
+}

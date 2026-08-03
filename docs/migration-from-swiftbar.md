@@ -53,10 +53,10 @@ you want it exactly as it was.
 ## Where the native app keeps its data
 
 ```
-~/Library/Application Support/com.biswajitbastia.LLMUsage/history.sqlite3
+~/Library/Application Support/app.quotabar.QuotaBar/history.sqlite3
 ```
 
-plus macOS preferences under `com.biswajitbastia.LLMUsage`. Raw samples are
+plus macOS preferences under `app.quotabar.QuotaBar`. Raw samples are
 pruned after 14 days; completed billing-period peaks are kept indefinitely,
 capped at 60 per provider and window.
 
@@ -72,8 +72,8 @@ it before you send it — that is what it is pretty-printed for.
 Quit the app, then:
 
 ```bash
-rm -rf ~/Library/Application\ Support/com.biswajitbastia.LLMUsage
-defaults delete com.biswajitbastia.LLMUsage
+rm -rf ~/Library/Application\ Support/app.quotabar.QuotaBar
+defaults delete app.quotabar.QuotaBar
 ```
 
 This removes only what the native app created. Your `~/.cache/llm-usage` files —
