@@ -24,21 +24,29 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.quotabar.QuotaBar
         PRODUCT_NAME: QuotaBar
-        # The product is "QuotaBar.app"; the Swift module stays QuotaBar so
-        # `@testable import QuotaBar` resolves.
         PRODUCT_MODULE_NAME: QuotaBar
-        GENERATE_INFOPLIST_FILE: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: Config/QuotaBar.entitlements
         ENABLE_HARDENED_RUNTIME: YES
-        INFOPLIST_KEY_LSUIElement: YES
-        INFOPLIST_KEY_CFBundleDisplayName: QuotaBar
-        # Both come from the environment at release time; the release script
-        # refuses to archive when either is empty, and a Debug build gets an
-        # inert file:// feed so it can never self-update.
-        INFOPLIST_KEY_SUFeedURL: $(UPDATE_BASE_URL)/appcast.xml
-        INFOPLIST_KEY_SUPublicEDKey: $(SPARKLE_PUBLIC_KEY)
-        INFOPLIST_KEY_SUEnableAutomaticChecks: $(SPARKLE_AUTOMATIC_CHECKS)
+        MARKETING_VERSION: 1.0.0
+        CURRENT_PROJECT_VERSION: 1
+    # A real Info.plist rather than GENERATE_INFOPLIST_FILE: Xcode's
+    # INFOPLIST_KEY_* settings only inject keys it knows about, and silently
+    # drop third-party ones — which left Sparkle's SUFeedURL absent and the
+    # updater permanently inert.
+    info:
+      path: Config/Info.plist
+      properties:
+        CFBundleDisplayName: QuotaBar
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSUIElement: true
+        NSHumanReadableCopyright: Copyright 2026 Biswajit Bastia. Apache-2.0.
+        # Supplied at release time. A Debug build gets an inert file:// feed and
+        # an empty key, so the updater refuses to start at all.
+        SUFeedURL: $(UPDATE_BASE_URL)/appcast.xml
+        SUPublicEDKey: $(SPARKLE_PUBLIC_KEY)
     dependencies:
       - package: Sparkle
         product: Sparkle

@@ -10,3 +10,4 @@ QuotaBar/Resources/Assets.xcassets/ProviderLogos/*.imageset/*.png
 build/
 DerivedData/
 *.xcuserstate
+Config/Info.plist

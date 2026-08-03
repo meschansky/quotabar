@@ -18,10 +18,12 @@ require_var() {
   fi
 }
 
+# `-e`, not `-f`: an .app is a directory, so every caller passing a bundle
+# would otherwise fail even when it is present.
 require_file() {
   local path="$1"
-  if [[ ! -f "$path" ]]; then
-    die "required file not found: $path"
+  if [[ ! -e "$path" ]]; then
+    die "required path not found: $path"
   fi
 }
 

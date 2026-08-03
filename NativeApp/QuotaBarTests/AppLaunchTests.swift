@@ -20,4 +20,16 @@ final class AppLaunchTests: XCTestCase {
         )
         XCTAssertEqual(info?["LSUIElement"] as? Bool, true)
     }
+
+    /// Sparkle reads its feed and signing key straight from the Info.plist.
+    /// Xcode's `INFOPLIST_KEY_*` settings silently drop keys it does not know,
+    /// which once left these absent and the updater permanently inert.
+    func testSparkleKeysReachTheInfoPlist() throws {
+        let info = try XCTUnwrap(Bundle.main.infoDictionary)
+        let feed = try XCTUnwrap(info["SUFeedURL"] as? String,
+                                 "SUFeedURL missing — the updater would never start")
+        XCTAssertTrue(feed.hasSuffix("/appcast.xml"), feed)
+        XCTAssertNotNil(info["SUPublicEDKey"] as? String,
+                        "SUPublicEDKey missing — updates could not be verified")
+    }
 }
