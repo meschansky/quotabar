@@ -26,7 +26,20 @@ actor SessionEvidence {
     /// new. Without this the scan would re-read hundreds of megabytes.
     private var offsets: [String: Int] = [:]
 
+    /// Real tool and MCP server names are well under 100 characters; this
+    /// gives headroom without letting a corrupt or hostile transcript retain
+    /// a megabyte-long "name" as a dictionary key.
+    private static let maxKeyLength = 200
+    /// A real project uses a few dozen tools and MCP servers at most. This
+    /// caps worst-case memory from a transcript that invents thousands of
+    /// distinct fake tool names — further new keys are dropped, existing
+    /// ones keep counting normally.
+    private static let maxDistinctKeys = 500
+
     func scan(projectsRoot: URL, since: Date?) -> Summary {
+        // Deleted transcripts must not keep their offset around forever.
+        offsets = offsets.filter { FileManager.default.fileExists(atPath: $0.key) }
+
         var summary = Summary()
         guard let walker = FileManager.default.enumerator(
             at: projectsRoot, includingPropertiesForKeys: nil) else { return summary }
@@ -63,21 +76,25 @@ actor SessionEvidence {
               let fresh = try? handle.readToEnd(), !fresh.isEmpty
         else { return }
 
+        // Physically read either way, so this counts against "how much did we
+        // pull off disk" even for a chunk that turns out to be one giant
+        // partial line below.
         summary.bytesRead += fresh.count
-        offsets[path] = consumed + fresh.count
+
+        // The offset only advances past whole lines. A chunk cut off
+        // mid-line (the file was written between passes) is left entirely
+        // unconsumed — offsets[path] stays where it was — so the next pass
+        // re-reads from the same point, sees the rest of the line that was
+        // appended meanwhile, and parses the complete record. Advancing past
+        // it here would drop that record's tool calls and usage for good.
+        guard let lastNewline = fresh.lastIndex(of: 0x0A) else { return }
+        let complete = fresh[fresh.startIndex...lastNewline]
+        offsets[path] = consumed + complete.count
 
         // Split on the newline byte rather than decoding to String first —
         // UTF-8 continuation bytes never collide with 0x0A, so this is safe
         // and avoids paying for a whole-chunk String conversion.
-        //
-        // ponytail: a line with no trailing "\n" (file written mid-line
-        // between passes) is parsed immediately rather than buffered for the
-        // next pass. If it really is a partial write, JSON parsing fails and
-        // it's counted in `linesSkipped` — never silently dropped, and never
-        // double-counted since a bisected JSON object essentially never
-        // parses validly on either side. Upgrade to a pending-tail buffer
-        // per file if real transcripts turn out to be written non-atomically.
-        for line in fresh.split(separator: 0x0A, omittingEmptySubsequences: true) {
+        for line in complete.split(separator: 0x0A, omittingEmptySubsequences: true) {
             parseLine(Data(line), into: &summary, since: since)
         }
     }
@@ -113,6 +130,14 @@ actor SessionEvidence {
         for block in blocks where block["type"] as? String == "tool_use" {
             guard let name = block["name"] as? String else { continue }
             let key = Self.attribution(for: name)
+
+            // Cap distinct keys retained: once at the limit, only tools
+            // already being tracked keep counting — a corrupt or hostile
+            // transcript inventing endless fake tool names can't grow
+            // retained memory without bound.
+            let isNewKey = summary.callCounts[key] == nil
+            guard !isNewKey || summary.callCounts.count < Self.maxDistinctKeys else { continue }
+
             summary.callCounts[key, default: 0] += 1
             if let stamp, stamp > (summary.lastUsed[key] ?? .distantPast) {
                 summary.lastUsed[key] = stamp
@@ -121,11 +146,13 @@ actor SessionEvidence {
     }
 
     /// `mcp__drawio__open` belongs to the `drawio` server; everything else
-    /// stands for itself.
+    /// stands for itself. The name is bounded first so an absurdly long
+    /// tool name can't retain unbounded text as a dictionary key.
     static func attribution(for toolName: String) -> String {
-        guard toolName.hasPrefix("mcp__") else { return toolName }
-        let parts = toolName.dropFirst(5).components(separatedBy: "__")
-        guard let server = parts.first, !server.isEmpty else { return toolName }
+        let bounded = String(toolName.prefix(Self.maxKeyLength))
+        guard bounded.hasPrefix("mcp__") else { return bounded }
+        let parts = bounded.dropFirst(5).components(separatedBy: "__")
+        guard let server = parts.first, !server.isEmpty else { return bounded }
         return "mcp:\(server)"
     }
 }
