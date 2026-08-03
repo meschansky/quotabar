@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A colour as components, so segments can be blended before becoming a `Color`.
+/// A colour as components, so colours can be blended before becoming a `Color`.
 struct RGB: Equatable, Sendable {
     let red: Double
     let green: Double
@@ -39,60 +39,56 @@ struct RGB: Equatable, Sendable {
     }
 }
 
-/// The control panel's palette, carried over so the native app looks like the
-/// tool it replaces rather than a default SwiftUI form.
+/// Shared colours and semantic state used by the native dashboard.
 enum Palette {
-    static let background = RGB(0x14161C)
-    static let railBackground = RGB(0x181B23)
+    // Surfaces
+    static let background = RGB(0x101216)
+    static let windowChrome = RGB(0x14161C)
+    static let popover = RGB(0x181B23)
+    static let cardFill = 0.035
+    static let cardStroke = 0.07
+    static let cardHoverFill = 0.055
+    static let cardHoverStroke = 0.12
+    static let groupFill = 0.04
+    static let railFill = 0.025
+    static let hairline = 0.06
+    static let rowSeparator = 0.05
+    static let track = 0.07
+
+    // Text
+    static let foreground = RGB(0xECEEF2)
+    static let secondary = RGB(0xB6BAC2)
+    static let tertiary = RGB(0x969BA6)
+    static let faint = RGB(0x6A7078)
+    static let bulletText = RGB(0xDFE2E8)
+
+    // Semantics
+    static let accent = RGB(0x3CC5AB)
+    static let ok = RGB(0x37B992)
+    static let watch = RGB(0xE2A13D)
+    static let over = RGB(0xE35D55)
+    static let unknown = RGB(0x4A4E58)
+    static let systemBlue = RGB(0x3478F6)
+
+    // Unchanged screens still use these names until their redesign steps.
+    static let railBackground = popover
     static let card = RGB(0x1B1E26)
     static let line = RGB(0x262A33)
-    static let foreground = RGB(0xECEEF2)
-    static let subdued = RGB(0x8B8F99)
-    static let accent = RGB(0x35C4A8)
-    static let track = RGB(0x262931)
+    static let subdued = tertiary
 
-    static let ok = RGB(0x4CD964)
-    static let watch = RGB(0xFFB340)
-    static let over = RGB(0xE8483F)
-    static let unknown = RGB(0x4A4E58)
-
-    static let dangerThreshold = 85.0
-    static let segmentCount = 16
-
-    /// Cool to warm, one entry per segment: position alone tells you the zone.
-    static let ramp: [RGB] = [
-        RGB(0x3B82F6), RGB(0x3B82F6), RGB(0x38A8E8), RGB(0x38A8E8),
-        RGB(0x35C4A8), RGB(0x35C4A8), RGB(0x4FC47F), RGB(0x4FC47F),
-        RGB(0xF5C242), RGB(0xF5C242), RGB(0xF0913A), RGB(0xF0913A),
-        RGB(0xE8613C), RGB(0xE8613C), RGB(0xE8483F), RGB(0xE8483F),
-    ]
-
-    /// Row accents for list bullets, same family as the ramp.
-    static let dots: [RGB] = [
-        RGB(0x35C4A8), RGB(0x3AA9C9), RGB(0x3B82F6),
-        RGB(0x4FC47F), RGB(0xF5C242), RGB(0xF0913A),
-    ]
-
-    /// Fill colours for the gauge's segments; the partly-filled one is dimmed
-    /// towards the track rather than snapping on.
-    static func gaugeSegments(percent: Double) -> [RGB] {
-        let filled = min(max(percent, 0), 100) / 100 * Double(segmentCount)
-        return (0..<segmentCount).map { index in
-            let position = Double(index)
-            if position + 1 <= filled { return ramp[index] }
-            if position < filled {
-                return ramp[index].blended(into: track, amount: filled - position)
-            }
-            return track
-        }
+    /// The capacity bar's colour. `threshold` is the user's alert threshold,
+    /// so the red zone begins exactly where the app has promised to warn them.
+    static func zone(percent: Double, threshold: Double) -> RGB {
+        if percent >= threshold { return over }
+        if percent >= 60 { return watch }
+        return ok
     }
 
-    /// The status dot beside a provider: green, amber, red — or grey for
-    /// "nothing to say yet", which is not the same as zero.
-    static func statusDot(percent: Double?) -> RGB {
+    /// The status dot beside a provider. The default keeps unchanged call sites
+    /// compatible until their threshold is plumbed from settings in step 2.
+    static func statusDot(percent: Double?, threshold: Double = 85) -> RGB {
         guard let percent else { return unknown }
-        if percent < 60 { return ok }
-        return percent < dangerThreshold ? watch : over
+        return zone(percent: percent, threshold: threshold)
     }
 }
 
@@ -129,13 +125,17 @@ struct ProviderMark: View {
     let provider: ProviderID
     var size: CGFloat = 22
     var isSelected = false
+    var fill: RGB?
+    var cornerRadius: CGFloat?
+
+    private var background: RGB {
+        fill ?? (isSelected ? ProviderStyle.brand(provider) : Palette.line)
+    }
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: size * 0.28)
-                .fill(isSelected
-                      ? ProviderStyle.brand(provider).color
-                      : Palette.line.color)
+            RoundedRectangle(cornerRadius: cornerRadius ?? size * 0.3)
+                .fill(background.color)
             if let image = NSImage(named: ProviderStyle.logo(provider)) {
                 Image(nsImage: image)
                     .renderingMode(.template)

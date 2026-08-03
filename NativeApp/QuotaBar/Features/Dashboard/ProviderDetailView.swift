@@ -129,8 +129,10 @@ struct ProviderDetailView: View {
                         .foregroundStyle(Palette.subdued.color)
                 }
 
-                UsageMeter(percent: window.usedPercent,
-                           approximate: window.approximate)
+                CapacityBar(percent: window.usedPercent,
+                            approximate: window.approximate,
+                            height: 14,
+                            verticalInset: 4)
 
                 if let forecast = window.forecast {
                     Text(headline(for: forecast))
