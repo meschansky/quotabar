@@ -86,6 +86,62 @@ enum ContextHomeFixture {
             \(String(repeating: "c", count: 200))
             """)
 
+        try write(root, ".codex/AGENTS.md", String(repeating: "x", count: 200))
+        try write(root, ".codex/config.toml", """
+            [features]
+            enabled = true
+
+            [mcp_servers.supabase]
+            command = "npx"
+
+            [mcp_servers.node_repl]
+            command = "node"
+
+            [mcp_servers.node_repl.env]
+            DEBUG = "1"
+            """)
+
+        try write(root, ".gemini/GEMINI.md", String(repeating: "y", count: 100))
+        try write(root, ".gemini/skills/gamma/SKILL.md", """
+            ---
+            name: gamma
+            description: A Gemini skill.
+            ---
+
+            body
+            """)
+        try write(root, ".gemini/settings.json", """
+            {"mcpServers": {"one": {"command": "a"}}}
+            """)
+        try write(root, ".gemini/extensions/conductor/gemini-extension.json", """
+            {"name": "conductor", "version": "0.4.1"}
+            """)
+        try write(root, ".gemini/extensions/extension-enablement.json", """
+            {"conductor": {"overrides": ["/Users/someone/*"]}}
+            """)
+
+        try write(root, ".grok/config.toml", """
+            [models]
+            default = "grok-4.5"
+
+            [mcp_servers.drawio]
+            command = "npx"
+            """)
+        try write(root, ".grok/installed-plugins/example/plugin.json", """
+            {"name": "example"}
+            """)
+
+        return root
+    }
+
+    /// A minimal home containing a single undecodable file at `path`, plus
+    /// nothing else. Isolated from `make()`'s fixture so it can corrupt a
+    /// file — such as `.codex/config.toml` — that `make()` needs valid for
+    /// its own happy-path tests.
+    static func makeWithUnreadableFile(at path: String) throws -> URL {
+        let root = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("quotabar-context-\(UUID().uuidString)")
+        try writeBytes(root, path, [0xFF, 0xFE, 0xFD, 0xFC])
         return root
     }
 

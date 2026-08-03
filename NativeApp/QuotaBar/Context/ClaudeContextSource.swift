@@ -9,12 +9,12 @@ struct ClaudeContextSource: ContextSource {
         var items: [ContextItem] = []
 
         items += instructions(root.appendingPathComponent("CLAUDE.md"), scope: .global)
-        items += skills(in: root.appendingPathComponent("skills"),
-                        kind: .skill, enabled: true)
+        items += ContextFile.skillItems(cli: cli, in: root.appendingPathComponent("skills"),
+                                        kind: .skill)
         items += pluginSkills(root: root)
         items += mcpServers(home.appendingPathComponent(".claude.json"))
-        items += skills(in: root.appendingPathComponent("agents"),
-                        kind: .agent, enabled: true)
+        items += ContextFile.skillItems(cli: cli, in: root.appendingPathComponent("agents"),
+                                        kind: .agent)
 
         if let project {
             items += instructions(project.path.appendingPathComponent("CLAUDE.md"),
@@ -35,59 +35,6 @@ struct ClaudeContextSource: ContextSource {
                 detail: "Loaded in full on every request", path: url,
                 alwaysTokens: TokenEstimator.tokens(of: text), onInvokeTokens: 0,
                 enabled: true, scope: scope)]
-        }
-    }
-
-    /// Skills and agents share a layout: a directory per item holding a
-    /// markdown file with YAML frontmatter.
-    private func skills(in directory: URL,
-                        kind: ContextKind,
-                        enabled: Bool) -> [ContextItem] {
-        var items: [ContextItem] = []
-        for entry in ContextFile.directories(in: directory) {
-            let file = entry.appendingPathComponent("SKILL.md")
-            if let item = skill(at: file, name: entry.lastPathComponent,
-                                kind: kind, enabled: enabled) {
-                items.append(item)
-            }
-        }
-        // Agents are flat `.md` files rather than directories.
-        let flat = (try? FileManager.default.contentsOfDirectory(
-            at: directory, includingPropertiesForKeys: nil))?
-            .filter { $0.pathExtension == "md" }
-            .sorted { $0.lastPathComponent < $1.lastPathComponent } ?? []
-        for file in flat {
-            if let item = skill(at: file,
-                                name: file.deletingPathExtension().lastPathComponent,
-                                kind: kind, enabled: enabled) {
-                items.append(item)
-            }
-        }
-        return items
-    }
-
-    private func skill(at file: URL, name: String,
-                       kind: ContextKind, enabled: Bool) -> ContextItem? {
-        switch ContextFile.read(at: file) {
-        case .missing:
-            return nil
-        case .unreadable:
-            return unreadable(file, name: name, enabled: enabled, scope: .global)
-        case .text(let text):
-            guard let parts = ContextFile.frontmatter(text) else {
-                return ContextItem(
-                    cli: cli, kind: .unreadable, name: name,
-                    detail: "No YAML frontmatter — cannot tell what this loads",
-                    path: file, alwaysTokens: 0, onInvokeTokens: 0,
-                    enabled: enabled, scope: .global)
-            }
-            return ContextItem(
-                cli: cli, kind: kind, name: name,
-                detail: ContextFile.value("description", in: parts.yaml) ?? "",
-                path: file,
-                alwaysTokens: TokenEstimator.tokens(of: parts.yaml),
-                onInvokeTokens: TokenEstimator.tokens(of: parts.body),
-                enabled: enabled, scope: .global)
         }
     }
 
@@ -115,8 +62,8 @@ struct ClaudeContextSource: ContextSource {
                 // Absent from settings means enabled: only explicit false disables.
                 let on = enabled[key] ?? true
                 for version in ContextFile.directories(in: plugin) {
-                    items += skills(in: version.appendingPathComponent("skills"),
-                                    kind: .pluginSkill, enabled: on)
+                    items += ContextFile.skillItems(cli: cli, in: version.appendingPathComponent("skills"),
+                                                    kind: .pluginSkill, enabled: on)
                 }
             }
         }
