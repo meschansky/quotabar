@@ -1,0 +1,5867 @@
+{
+  "generated_by": "NativeApp/LLMUsageTests/Fixtures/generate_fixtures.py",
+  "reference": [
+    "llm_usage.5m.py",
+    "llm_advisor.py"
+  ],
+  "now": 1785715200.0,
+  "percentile": [
+    {
+      "name": "p50 of []",
+      "values": [],
+      "p": 50.0,
+      "expected": null
+    },
+    {
+      "name": "p50 of [7.0]",
+      "values": [
+        7.0
+      ],
+      "p": 50.0,
+      "expected": 7.0
+    },
+    {
+      "name": "p50 of [1.0, 2.0, 3.0, 4.0]",
+      "values": [
+        1.0,
+        2.0,
+        3.0,
+        4.0
+      ],
+      "p": 50.0,
+      "expected": 2.5
+    },
+    {
+      "name": "p25 of [1.0, 2.0, 3.0, 4.0]",
+      "values": [
+        1.0,
+        2.0,
+        3.0,
+        4.0
+      ],
+      "p": 25.0,
+      "expected": 1.75
+    },
+    {
+      "name": "p90 of [1.0, 2.0, 3.0, 4.0]",
+      "values": [
+        1.0,
+        2.0,
+        3.0,
+        4.0
+      ],
+      "p": 90.0,
+      "expected": 3.7
+    },
+    {
+      "name": "p0 of [4.0, 1.0, 3.0, 2.0]",
+      "values": [
+        4.0,
+        1.0,
+        3.0,
+        2.0
+      ],
+      "p": 0.0,
+      "expected": 1.0
+    },
+    {
+      "name": "p100 of [4.0, 1.0, 3.0, 2.0]",
+      "values": [
+        4.0,
+        1.0,
+        3.0,
+        2.0
+      ],
+      "p": 100.0,
+      "expected": 4.0
+    }
+  ],
+  "forecast": [
+    {
+      "name": "gathering: no samples",
+      "window": {
+        "label": "5h",
+        "used_pct": 10.0,
+        "resets_at": 1785718800.0,
+        "approximate": false
+      },
+      "samples": [],
+      "now": 1785715200.0,
+      "previous_state": null,
+      "expected": {
+        "label": "5h",
+        "used_pct": 10.0,
+        "rate": null,
+        "resets_at": 1785718800.0,
+        "state": "GATHERING",
+        "empty_in": null,
+        "reset_in": null,
+        "spare_pct": null,
+        "lead_time": null,
+        "safe_rate": null
+      }
+    },
+    {
+      "name": "gathering: single sample",
+      "window": {
+        "label": "5h",
+        "used_pct": 10.0,
+        "resets_at": 1785718800.0,
+        "approximate": false
+      },
+      "samples": [
+        {
+          "ts": 1785714600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.0,
+          "resets_at": 1785718800.0
+        }
+      ],
+      "now": 1785715200.0,
+      "previous_state": null,
+      "expected": {
+        "label": "5h",
+        "used_pct": 10.0,
+        "rate": null,
+        "resets_at": 1785718800.0,
+        "state": "GATHERING",
+        "empty_in": null,
+        "reset_in": null,
+        "spare_pct": null,
+        "lead_time": null,
+        "safe_rate": null
+      }
+    },
+    {
+      "name": "gathering: span under 15 minutes",
+      "window": {
+        "label": "5h",
+        "used_pct": 13.0,
+        "resets_at": 1785718800.0,
+        "approximate": false
+      },
+      "samples": [
+        {
+          "ts": 1785714720.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.0,
+          "resets_at": 1785718800.0
+        },
+        {
+          "ts": 1785715200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 13.0,
+          "resets_at": 1785718800.0
+        }
+      ],
+      "now": 1785715200.0,
+      "previous_state": null,
+      "expected": {
+        "label": "5h",
+        "used_pct": 13.0,
+        "rate": null,
+        "resets_at": 1785718800.0,
+        "state": "GATHERING",
+        "empty_in": null,
+        "reset_in": null,
+        "spare_pct": null,
+        "lead_time": null,
+        "safe_rate": null
+      }
+    },
+    {
+      "name": "safe: slow burn, distant reset",
+      "window": {
+        "label": "5h",
+        "used_pct": 56.0,
+        "resets_at": 1785729600.0,
+        "approximate": false
+      },
+      "samples": [
+        {
+          "ts": 1785708000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 20.0,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785708600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 20.5,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785709200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 21.0,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785709800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 21.5,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785710400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 22.0,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785711000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 22.5,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785711600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 23.0,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785712200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 23.5,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785712800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 24.0,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785713400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 24.5,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785714000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 25.0,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785714600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 25.5,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785715200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 26.0,
+          "resets_at": 1785729600.0
+        }
+      ],
+      "now": 1785715200.0,
+      "previous_state": null,
+      "expected": {
+        "label": "5h",
+        "used_pct": 56.0,
+        "rate": 3.0,
+        "resets_at": 1785729600.0,
+        "state": "SAFE",
+        "empty_in": 52800.0,
+        "reset_in": 14400.0,
+        "spare_pct": 32.0,
+        "lead_time": null,
+        "safe_rate": 11.0
+      }
+    },
+    {
+      "name": "unsafe: fast burn, near reset",
+      "window": {
+        "label": "5h",
+        "used_pct": 90.0,
+        "resets_at": 1785722400.0,
+        "approximate": false
+      },
+      "samples": [
+        {
+          "ts": 1785711600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 60.0,
+          "resets_at": 1785722400.0
+        },
+        {
+          "ts": 1785712200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 65.0,
+          "resets_at": 1785722400.0
+        },
+        {
+          "ts": 1785712800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 70.0,
+          "resets_at": 1785722400.0
+        },
+        {
+          "ts": 1785713400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 75.0,
+          "resets_at": 1785722400.0
+        },
+        {
+          "ts": 1785714000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 80.0,
+          "resets_at": 1785722400.0
+        },
+        {
+          "ts": 1785714600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 85.0,
+          "resets_at": 1785722400.0
+        },
+        {
+          "ts": 1785715200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 90.0,
+          "resets_at": 1785722400.0
+        }
+      ],
+      "now": 1785715200.0,
+      "previous_state": null,
+      "expected": {
+        "label": "5h",
+        "used_pct": 90.0,
+        "rate": 30.0,
+        "resets_at": 1785722400.0,
+        "state": "UNSAFE",
+        "empty_in": 1200.0,
+        "reset_in": 7200.0,
+        "spare_pct": null,
+        "lead_time": 6000.0,
+        "safe_rate": 5.0
+      }
+    },
+    {
+      "name": "hysteresis: previous state SAFE holds",
+      "window": {
+        "label": "5h",
+        "used_pct": 90.0,
+        "resets_at": 1785722400.0,
+        "approximate": false
+      },
+      "samples": [
+        {
+          "ts": 1785711600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 60.0,
+          "resets_at": 1785722400.0
+        },
+        {
+          "ts": 1785712200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 65.0,
+          "resets_at": 1785722400.0
+        },
+        {
+          "ts": 1785712800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 70.0,
+          "resets_at": 1785722400.0
+        },
+        {
+          "ts": 1785713400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 75.0,
+          "resets_at": 1785722400.0
+        },
+        {
+          "ts": 1785714000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 80.0,
+          "resets_at": 1785722400.0
+        },
+        {
+          "ts": 1785714600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 85.0,
+          "resets_at": 1785722400.0
+        },
+        {
+          "ts": 1785715200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 90.0,
+          "resets_at": 1785722400.0
+        }
+      ],
+      "now": 1785715200.0,
+      "previous_state": "SAFE",
+      "expected": {
+        "label": "5h",
+        "used_pct": 90.0,
+        "rate": 30.0,
+        "resets_at": 1785722400.0,
+        "state": "TIGHT",
+        "empty_in": 1200.0,
+        "reset_in": 7200.0,
+        "spare_pct": null,
+        "lead_time": null,
+        "safe_rate": 5.0
+      }
+    },
+    {
+      "name": "hysteresis: previous state UNSAFE holds",
+      "window": {
+        "label": "5h",
+        "used_pct": 56.0,
+        "resets_at": 1785729600.0,
+        "approximate": false
+      },
+      "samples": [
+        {
+          "ts": 1785708000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 20.0,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785708600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 20.5,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785709200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 21.0,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785709800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 21.5,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785710400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 22.0,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785711000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 22.5,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785711600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 23.0,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785712200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 23.5,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785712800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 24.0,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785713400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 24.5,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785714000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 25.0,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785714600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 25.5,
+          "resets_at": 1785729600.0
+        },
+        {
+          "ts": 1785715200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 26.0,
+          "resets_at": 1785729600.0
+        }
+      ],
+      "now": 1785715200.0,
+      "previous_state": "UNSAFE",
+      "expected": {
+        "label": "5h",
+        "used_pct": 56.0,
+        "rate": 3.0,
+        "resets_at": 1785729600.0,
+        "state": "TIGHT",
+        "empty_in": 52800.0,
+        "reset_in": 14400.0,
+        "spare_pct": null,
+        "lead_time": null,
+        "safe_rate": 11.0
+      }
+    },
+    {
+      "name": "no reset time: idle rate is safe",
+      "window": {
+        "label": "week",
+        "used_pct": 12.0,
+        "resets_at": null,
+        "approximate": false
+      },
+      "samples": [
+        {
+          "ts": 1785693600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785695400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785697200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785699000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785700800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785702600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785704400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785706200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785708000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785709800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785711600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785713400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785715200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": null
+        }
+      ],
+      "now": 1785715200.0,
+      "previous_state": null,
+      "expected": {
+        "label": "week",
+        "used_pct": 12.0,
+        "rate": 0.0,
+        "resets_at": null,
+        "state": "SAFE",
+        "empty_in": null,
+        "reset_in": null,
+        "spare_pct": null,
+        "lead_time": null,
+        "safe_rate": null
+      }
+    },
+    {
+      "name": "no reset time: busy rate is tight",
+      "window": {
+        "label": "week",
+        "used_pct": 40.0,
+        "resets_at": null,
+        "approximate": false
+      },
+      "samples": [
+        {
+          "ts": 1785693600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785695400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.5,
+          "resets_at": null
+        },
+        {
+          "ts": 1785697200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 15.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785699000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 17.5,
+          "resets_at": null
+        },
+        {
+          "ts": 1785700800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 20.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785702600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 22.5,
+          "resets_at": null
+        },
+        {
+          "ts": 1785704400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 25.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785706200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 27.5,
+          "resets_at": null
+        },
+        {
+          "ts": 1785708000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 30.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785709800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 32.5,
+          "resets_at": null
+        },
+        {
+          "ts": 1785711600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 35.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785713400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 37.5,
+          "resets_at": null
+        },
+        {
+          "ts": 1785715200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 40.0,
+          "resets_at": null
+        }
+      ],
+      "now": 1785715200.0,
+      "previous_state": null,
+      "expected": {
+        "label": "week",
+        "used_pct": 40.0,
+        "rate": 5.0,
+        "resets_at": null,
+        "state": "TIGHT",
+        "empty_in": 43200.0,
+        "reset_in": null,
+        "spare_pct": null,
+        "lead_time": null,
+        "safe_rate": null
+      }
+    },
+    {
+      "name": "reset drop discards the earlier period",
+      "window": {
+        "label": "5h",
+        "used_pct": 24.0,
+        "resets_at": 1785726000.0,
+        "approximate": false
+      },
+      "samples": [
+        {
+          "ts": 1785697200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 70.0,
+          "resets_at": 1785708000.0
+        },
+        {
+          "ts": 1785697800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 71.0,
+          "resets_at": 1785708000.0
+        },
+        {
+          "ts": 1785698400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 72.0,
+          "resets_at": 1785708000.0
+        },
+        {
+          "ts": 1785699000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 73.0,
+          "resets_at": 1785708000.0
+        },
+        {
+          "ts": 1785699600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 74.0,
+          "resets_at": 1785708000.0
+        },
+        {
+          "ts": 1785708000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 4.0,
+          "resets_at": 1785726000.0
+        },
+        {
+          "ts": 1785708600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 5.666666666666667,
+          "resets_at": 1785726000.0
+        },
+        {
+          "ts": 1785709200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 7.333333333333334,
+          "resets_at": 1785726000.0
+        },
+        {
+          "ts": 1785709800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 9.0,
+          "resets_at": 1785726000.0
+        },
+        {
+          "ts": 1785710400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.666666666666668,
+          "resets_at": 1785726000.0
+        },
+        {
+          "ts": 1785711000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.333333333333334,
+          "resets_at": 1785726000.0
+        },
+        {
+          "ts": 1785711600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 14.0,
+          "resets_at": 1785726000.0
+        },
+        {
+          "ts": 1785712200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 15.666666666666666,
+          "resets_at": 1785726000.0
+        },
+        {
+          "ts": 1785712800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 17.333333333333336,
+          "resets_at": 1785726000.0
+        },
+        {
+          "ts": 1785713400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 19.0,
+          "resets_at": 1785726000.0
+        },
+        {
+          "ts": 1785714000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 20.666666666666668,
+          "resets_at": 1785726000.0
+        },
+        {
+          "ts": 1785714600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 22.333333333333332,
+          "resets_at": 1785726000.0
+        },
+        {
+          "ts": 1785715200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 24.0,
+          "resets_at": 1785726000.0
+        }
+      ],
+      "now": 1785715200.0,
+      "previous_state": null,
+      "expected": {
+        "label": "5h",
+        "used_pct": 24.0,
+        "rate": 10.0,
+        "resets_at": 1785726000.0,
+        "state": "SAFE",
+        "empty_in": 27360.0,
+        "reset_in": 10800.0,
+        "spare_pct": 46.0,
+        "lead_time": null,
+        "safe_rate": 25.333333333333332
+      }
+    },
+    {
+      "name": "reset rollover without a usage drop",
+      "window": {
+        "label": "week",
+        "used_pct": 30.0,
+        "resets_at": 1786147200.0,
+        "approximate": false
+      },
+      "samples": [
+        {
+          "ts": 1785697200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 26.0,
+          "resets_at": 1785704400.0
+        },
+        {
+          "ts": 1785697800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 26.166666666666668,
+          "resets_at": 1785704400.0
+        },
+        {
+          "ts": 1785698400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 26.333333333333332,
+          "resets_at": 1785704400.0
+        },
+        {
+          "ts": 1785699000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 26.5,
+          "resets_at": 1785704400.0
+        },
+        {
+          "ts": 1785699600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 26.666666666666668,
+          "resets_at": 1785704400.0
+        },
+        {
+          "ts": 1785704400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 28.0,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785705000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 28.166666666666668,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785705600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 28.333333333333332,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785706200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 28.5,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785706800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 28.666666666666668,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785707400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 28.833333333333332,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785708000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 29.0,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785708600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 29.166666666666668,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785709200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 29.333333333333332,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785709800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 29.5,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785710400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 29.666666666666668,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785711000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 29.833333333333332,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785711600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 30.0,
+          "resets_at": 1786147200.0
+        }
+      ],
+      "now": 1785715200.0,
+      "previous_state": null,
+      "expected": {
+        "label": "week",
+        "used_pct": 30.0,
+        "rate": 1.0,
+        "resets_at": 1786147200.0,
+        "state": "UNSAFE",
+        "empty_in": 252000.0,
+        "reset_in": 432000.0,
+        "spare_pct": null,
+        "lead_time": 180000.0,
+        "safe_rate": 0.5833333333333334
+      }
+    },
+    {
+      "name": "reset jitter is not a rollover",
+      "window": {
+        "label": "5h",
+        "used_pct": 50.0,
+        "resets_at": 1785722400.0,
+        "approximate": false
+      },
+      "samples": [
+        {
+          "ts": 1785708000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 30.0,
+          "resets_at": 1785722400.0
+        },
+        {
+          "ts": 1785708600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 31.7,
+          "resets_at": 1785722400.4
+        },
+        {
+          "ts": 1785709200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 33.4,
+          "resets_at": 1785722400.8
+        },
+        {
+          "ts": 1785709800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 35.1,
+          "resets_at": 1785722400.0
+        },
+        {
+          "ts": 1785710400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 36.8,
+          "resets_at": 1785722400.4
+        },
+        {
+          "ts": 1785711000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 38.5,
+          "resets_at": 1785722400.8
+        },
+        {
+          "ts": 1785711600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 40.2,
+          "resets_at": 1785722400.0
+        },
+        {
+          "ts": 1785712200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 41.9,
+          "resets_at": 1785722400.4
+        },
+        {
+          "ts": 1785712800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 43.6,
+          "resets_at": 1785722400.8
+        },
+        {
+          "ts": 1785713400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 45.3,
+          "resets_at": 1785722400.0
+        },
+        {
+          "ts": 1785714000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 47.0,
+          "resets_at": 1785722400.4
+        },
+        {
+          "ts": 1785714600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 48.7,
+          "resets_at": 1785722400.8
+        },
+        {
+          "ts": 1785715200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 50.4,
+          "resets_at": 1785722400.0
+        }
+      ],
+      "now": 1785715200.0,
+      "previous_state": null,
+      "expected": {
+        "label": "5h",
+        "used_pct": 50.0,
+        "rate": 10.199999999999998,
+        "resets_at": 1785722400.0,
+        "state": "SAFE",
+        "empty_in": 17647.058823529416,
+        "reset_in": 7200.0,
+        "spare_pct": 29.600000000000005,
+        "lead_time": null,
+        "safe_rate": 25.0
+      }
+    }
+  ],
+  "typical_rate": [
+    {
+      "name": "too few active intervals",
+      "samples": [
+        {
+          "ts": 1785711600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785712200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 11.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785712800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785713400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 13.0,
+          "resets_at": null
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "steady working rate",
+      "samples": [
+        {
+          "ts": 1785704400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785705000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 11.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785705600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785706200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 13.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785706800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 14.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785707400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 15.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785708000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 16.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785708600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 17.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785709200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 18.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785709800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 19.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785710400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 20.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785711000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 21.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785711600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 22.0,
+          "resets_at": null
+        }
+      ],
+      "expected": 6.0
+    },
+    {
+      "name": "idle burn is below the active threshold",
+      "samples": [
+        {
+          "ts": 1785704400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785705000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.016666666666667,
+          "resets_at": null
+        },
+        {
+          "ts": 1785705600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.033333333333333,
+          "resets_at": null
+        },
+        {
+          "ts": 1785706200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.05,
+          "resets_at": null
+        },
+        {
+          "ts": 1785706800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.066666666666666,
+          "resets_at": null
+        },
+        {
+          "ts": 1785707400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.083333333333334,
+          "resets_at": null
+        },
+        {
+          "ts": 1785708000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.1,
+          "resets_at": null
+        },
+        {
+          "ts": 1785708600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.116666666666667,
+          "resets_at": null
+        },
+        {
+          "ts": 1785709200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.133333333333333,
+          "resets_at": null
+        },
+        {
+          "ts": 1785709800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.15,
+          "resets_at": null
+        },
+        {
+          "ts": 1785710400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.166666666666666,
+          "resets_at": null
+        },
+        {
+          "ts": 1785711000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.183333333333334,
+          "resets_at": null
+        },
+        {
+          "ts": 1785711600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.2,
+          "resets_at": null
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "a long gap is not counted as work",
+      "samples": [
+        {
+          "ts": 1785607200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785607800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 11.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785608400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785609000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 13.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785609600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 14.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785704400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 40.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785705000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 41.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785705600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 42.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785706200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 43.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785706800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 44.0,
+          "resets_at": null
+        }
+      ],
+      "expected": 6.0
+    }
+  ],
+  "sessions": [
+    {
+      "name": "one continuous session",
+      "samples": [
+        {
+          "ts": 1785704400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785705000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 11.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785705600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785706200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 13.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785706800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 14.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785707400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 15.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785708000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 16.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785708600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 17.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785709200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 18.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785709800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 19.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785710400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 20.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785711000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 21.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785711600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 22.0,
+          "resets_at": null
+        }
+      ],
+      "expected": [
+        2.0
+      ]
+    },
+    {
+      "name": "a long quiet gap splits sessions",
+      "samples": [
+        {
+          "ts": 1785607200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785607800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 11.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785608400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785609000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 13.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785609600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 14.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785704400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 40.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785705000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 41.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785705600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 42.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785706200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 43.0,
+          "resets_at": null
+        },
+        {
+          "ts": 1785706800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 44.0,
+          "resets_at": null
+        }
+      ],
+      "expected": [
+        0.6666666666666666,
+        0.6666666666666666
+      ]
+    }
+  ],
+  "task_sizes": [
+    {
+      "name": "fewer than five sessions",
+      "sample_groups": [
+        [
+          {
+            "ts": 1785456000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 5.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785456600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 6.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785457200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 7.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785457800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 8.0,
+            "resets_at": null
+          }
+        ],
+        [
+          {
+            "ts": 1785542400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 5.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785543000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 6.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785543600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 7.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785544200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 8.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785544800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 9.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785545400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 10.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785546000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 11.0,
+            "resets_at": null
+          }
+        ],
+        [
+          {
+            "ts": 1785628800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 5.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785629400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 6.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785630000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 7.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785630600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 8.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785631200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 9.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785631800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 10.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785632400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 11.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785633000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 12.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785633600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 13.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785634200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 14.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785634800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 15.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785635400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 16.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785636000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 17.0,
+            "resets_at": null
+          }
+        ]
+      ],
+      "expected": null
+    },
+    {
+      "name": "enough sessions to learn task sizes",
+      "sample_groups": [
+        [
+          {
+            "ts": 1785110400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 5.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785111000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 6.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785111600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 7.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785112200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 8.0,
+            "resets_at": null
+          }
+        ],
+        [
+          {
+            "ts": 1785196800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 5.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785197400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 6.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785198000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 7.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785198600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 8.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785199200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 9.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785199800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 10.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785200400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 11.0,
+            "resets_at": null
+          }
+        ],
+        [
+          {
+            "ts": 1785283200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 5.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785283800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 6.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785284400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 7.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785285000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 8.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785285600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 9.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785286200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 10.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785286800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 11.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785287400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 12.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785288000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 13.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785288600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 14.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785289200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 15.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785289800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 16.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785290400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 17.0,
+            "resets_at": null
+          }
+        ],
+        [
+          {
+            "ts": 1785369600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 5.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785370200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 6.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785370800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 7.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785371400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 8.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785372000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 9.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785372600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 10.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785373200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 11.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785373800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 12.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785374400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 13.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785375000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 14.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785375600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 15.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785376200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 16.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785376800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 17.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785377400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 18.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785378000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 19.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785378600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 20.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785379200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 21.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785379800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 22.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785380400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 23.0,
+            "resets_at": null
+          }
+        ],
+        [
+          {
+            "ts": 1785456000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 5.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785456600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 6.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785457200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 7.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785457800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 8.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785458400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 9.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785459000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 10.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785459600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 11.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785460200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 12.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785460800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 13.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785461400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 14.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785462000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 15.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785462600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 16.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785463200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 17.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785463800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 18.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785464400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 19.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785465000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 20.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785465600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 21.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785466200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 22.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785466800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 23.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785467400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 24.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785468000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 25.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785468600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 26.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785469200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 27.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785469800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 28.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785470400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 29.0,
+            "resets_at": null
+          }
+        ],
+        [
+          {
+            "ts": 1785542400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 5.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785543000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 6.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785543600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 7.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785544200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 8.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785544800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 9.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785545400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 10.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785546000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 11.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785546600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 12.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785547200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 13.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785547800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 14.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785548400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 15.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785549000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 16.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785549600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 17.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785550200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 18.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785550800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 19.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785551400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 20.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785552000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 21.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785552600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 22.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785553200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 23.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785553800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 24.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785554400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 25.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785555000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 26.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785555600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 27.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785556200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 28.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785556800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 29.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785557400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 30.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785558000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 31.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785558600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 32.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785559200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 33.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785559800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 34.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785560400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 35.0,
+            "resets_at": null
+          }
+        ],
+        [
+          {
+            "ts": 1785628800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 5.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785629400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 6.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785630000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 7.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785630600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 8.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785631200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 9.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785631800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 10.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785632400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 11.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785633000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 12.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785633600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 13.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785634200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 14.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785634800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 15.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785635400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 16.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785636000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 17.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785636600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 18.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785637200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 19.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785637800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 20.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785638400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 21.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785639000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 22.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785639600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 23.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785640200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 24.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785640800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 25.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785641400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 26.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785642000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 27.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785642600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 28.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785643200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 29.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785643800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 30.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785644400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 31.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785645000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 32.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785645600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 33.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785646200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 34.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785646800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 35.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785647400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 36.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785648000.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 37.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785648600.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 38.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785649200.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 39.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785649800.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 40.0,
+            "resets_at": null
+          },
+          {
+            "ts": 1785650400.0,
+            "provider": "Claude",
+            "label": "5h",
+            "used_pct": 41.0,
+            "resets_at": null
+          }
+        ]
+      ],
+      "expected": {
+        "quick fix": 1.5,
+        "feature": 3.0,
+        "long run": 5.4
+      }
+    }
+  ],
+  "capacity": [
+    {
+      "name": "no rate is unknowable",
+      "window": {
+        "label": "5h",
+        "used_pct": 40.0,
+        "resets_at": null,
+        "approximate": false
+      },
+      "rate": null,
+      "expected": null
+    },
+    {
+      "name": "zero rate is unknowable",
+      "window": {
+        "label": "5h",
+        "used_pct": 40.0,
+        "resets_at": null,
+        "approximate": false
+      },
+      "rate": 0.0,
+      "expected": null
+    },
+    {
+      "name": "sixty percent left at six per hour",
+      "window": {
+        "label": "5h",
+        "used_pct": 40.0,
+        "resets_at": null,
+        "approximate": false
+      },
+      "rate": 6.0,
+      "expected": 10.0
+    },
+    {
+      "name": "a full window has no capacity",
+      "window": {
+        "label": "5h",
+        "used_pct": 100.0,
+        "resets_at": null,
+        "approximate": false
+      },
+      "rate": 6.0,
+      "expected": 0.0
+    }
+  ],
+  "window_ready": [
+    {
+      "name": "fits on remaining quota",
+      "window": {
+        "label": "5h",
+        "used_pct": 40.0,
+        "resets_at": 1785744000.0,
+        "approximate": false
+      },
+      "rate": 6.0,
+      "now": 1785715200.0,
+      "task_hours": 2.0,
+      "expected": true
+    },
+    {
+      "name": "does not fit on quota but the window refills first",
+      "window": {
+        "label": "5h",
+        "used_pct": 40.0,
+        "resets_at": 1785717000.0,
+        "approximate": false
+      },
+      "rate": 60.0,
+      "now": 1785715200.0,
+      "task_hours": 4.0,
+      "expected": true
+    },
+    {
+      "name": "neither route allows the task",
+      "window": {
+        "label": "5h",
+        "used_pct": 90.0,
+        "resets_at": 1785729600.0,
+        "approximate": false
+      },
+      "rate": 60.0,
+      "now": 1785715200.0,
+      "task_hours": 4.0,
+      "expected": false
+    },
+    {
+      "name": "unknown rate gives an unknown verdict",
+      "window": {
+        "label": "5h",
+        "used_pct": 10.0,
+        "resets_at": 1785729600.0,
+        "approximate": false
+      },
+      "rate": null,
+      "now": 1785715200.0,
+      "task_hours": 1.0,
+      "expected": null
+    }
+  ],
+  "ranking": [
+    {
+      "name": "best capacity first, unknowable providers excluded",
+      "capacities": {
+        "Claude": {
+          "capacity": 2.5,
+          "approx": false,
+          "estimated": false
+        },
+        "Codex": {
+          "capacity": 9.0,
+          "approx": false,
+          "estimated": true
+        },
+        "Gemini": {
+          "capacity": 11.0,
+          "approx": true,
+          "estimated": true
+        },
+        "Grok": {
+          "capacity": null,
+          "approx": false,
+          "estimated": false
+        }
+      },
+      "expected": [
+        {
+          "capacity": 11.0,
+          "approx": true,
+          "estimated": true,
+          "name": "Gemini"
+        },
+        {
+          "capacity": 9.0,
+          "approx": false,
+          "estimated": true,
+          "name": "Codex"
+        },
+        {
+          "capacity": 2.5,
+          "approx": false,
+          "estimated": false,
+          "name": "Claude"
+        }
+      ]
+    }
+  ],
+  "periods": [
+    {
+      "name": "peak rises within one period",
+      "updates": [
+        {
+          "provider": "Claude",
+          "window": {
+            "label": "week",
+            "used_pct": 10.0,
+            "resets_at": 1786320000.0,
+            "approximate": false
+          }
+        },
+        {
+          "provider": "Claude",
+          "window": {
+            "label": "week",
+            "used_pct": 44.0,
+            "resets_at": 1786320000.0,
+            "approximate": false
+          }
+        },
+        {
+          "provider": "Claude",
+          "window": {
+            "label": "week",
+            "used_pct": 31.0,
+            "resets_at": 1786320000.0,
+            "approximate": false
+          }
+        }
+      ],
+      "expected": {
+        "Claude:week": {
+          "cur_end": 1786320000.0,
+          "cur_peak": 44.0,
+          "done": []
+        }
+      }
+    },
+    {
+      "name": "sub-threshold jitter keeps the original period end",
+      "updates": [
+        {
+          "provider": "Claude",
+          "window": {
+            "label": "week",
+            "used_pct": 10.0,
+            "resets_at": 1786320000.0,
+            "approximate": false
+          }
+        },
+        {
+          "provider": "Claude",
+          "window": {
+            "label": "week",
+            "used_pct": 20.0,
+            "resets_at": 1786320120.0,
+            "approximate": false
+          }
+        },
+        {
+          "provider": "Claude",
+          "window": {
+            "label": "week",
+            "used_pct": 30.0,
+            "resets_at": 1786319910.0,
+            "approximate": false
+          }
+        }
+      ],
+      "expected": {
+        "Claude:week": {
+          "cur_end": 1786320000.0,
+          "cur_peak": 30.0,
+          "done": []
+        }
+      }
+    },
+    {
+      "name": "a real advance rolls the period over",
+      "updates": [
+        {
+          "provider": "Claude",
+          "window": {
+            "label": "week",
+            "used_pct": 10.0,
+            "resets_at": 1786320000.0,
+            "approximate": false
+          }
+        },
+        {
+          "provider": "Claude",
+          "window": {
+            "label": "week",
+            "used_pct": 62.0,
+            "resets_at": 1786320000.0,
+            "approximate": false
+          }
+        },
+        {
+          "provider": "Claude",
+          "window": {
+            "label": "week",
+            "used_pct": 3.0,
+            "resets_at": 1786924800.0,
+            "approximate": false
+          }
+        },
+        {
+          "provider": "Claude",
+          "window": {
+            "label": "week",
+            "used_pct": 8.0,
+            "resets_at": 1786924800.0,
+            "approximate": false
+          }
+        }
+      ],
+      "expected": {
+        "Claude:week": {
+          "cur_end": 1786924800.0,
+          "cur_peak": 8.0,
+          "done": [
+            {
+              "end": 1786320000.0,
+              "peak": 62.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a window with no reset time is still tracked",
+      "updates": [
+        {
+          "provider": "Grok",
+          "window": {
+            "label": "week",
+            "used_pct": 15.0,
+            "resets_at": null,
+            "approximate": false
+          }
+        },
+        {
+          "provider": "Grok",
+          "window": {
+            "label": "week",
+            "used_pct": 25.0,
+            "resets_at": null,
+            "approximate": false
+          }
+        }
+      ],
+      "expected": {
+        "Grok:week": {
+          "cur_end": null,
+          "cur_peak": 25.0,
+          "done": []
+        }
+      }
+    }
+  ],
+  "verdict": [
+    {
+      "name": "peaks=[]",
+      "peaks": [],
+      "expected": "unknown"
+    },
+    {
+      "name": "peaks=[50.0]",
+      "peaks": [
+        50.0
+      ],
+      "expected": "unknown"
+    },
+    {
+      "name": "peaks=[9.99, 4.0]",
+      "peaks": [
+        9.99,
+        4.0
+      ],
+      "expected": "cancel"
+    },
+    {
+      "name": "peaks=[10.0, 4.0]",
+      "peaks": [
+        10.0,
+        4.0
+      ],
+      "expected": "downgrade"
+    },
+    {
+      "name": "peaks=[39.99, 5.0]",
+      "peaks": [
+        39.99,
+        5.0
+      ],
+      "expected": "downgrade"
+    },
+    {
+      "name": "peaks=[40.0, 5.0]",
+      "peaks": [
+        40.0,
+        5.0
+      ],
+      "expected": "keep"
+    },
+    {
+      "name": "peaks=[94.99, 5.0]",
+      "peaks": [
+        94.99,
+        5.0
+      ],
+      "expected": "keep"
+    },
+    {
+      "name": "peaks=[95.0, 5.0]",
+      "peaks": [
+        95.0,
+        5.0
+      ],
+      "expected": "upgrade"
+    },
+    {
+      "name": "peaks=[100.0, 99.0]",
+      "peaks": [
+        100.0,
+        99.0
+      ],
+      "expected": "upgrade"
+    }
+  ],
+  "subscriptions": [
+    {
+      "name": "verdicts and savings across providers",
+      "periods": {
+        "Claude:week": {
+          "cur_end": 1786320000.0,
+          "cur_peak": 30.0,
+          "done": [
+            {
+              "end": 1783900800.0,
+              "peak": 88.0
+            },
+            {
+              "end": 1784505600.0,
+              "peak": 96.0
+            },
+            {
+              "end": 1785110400.0,
+              "peak": 91.0
+            }
+          ]
+        },
+        "Claude:5h": {
+          "cur_end": 1785718800.0,
+          "cur_peak": 10.0,
+          "done": [
+            {
+              "end": 1785110400.0,
+              "peak": 20.0
+            }
+          ]
+        },
+        "Codex:week": {
+          "cur_end": 1786320000.0,
+          "cur_peak": 5.0,
+          "done": [
+            {
+              "end": 1783900800.0,
+              "peak": 6.0
+            },
+            {
+              "end": 1784505600.0,
+              "peak": 8.0
+            },
+            {
+              "end": 1785110400.0,
+              "peak": 4.0
+            }
+          ]
+        },
+        "Grok:week": {
+          "cur_end": 1786320000.0,
+          "cur_peak": 20.0,
+          "done": [
+            {
+              "end": 1784505600.0,
+              "peak": 22.0
+            },
+            {
+              "end": 1785110400.0,
+              "peak": 35.0
+            }
+          ]
+        },
+        "Gemini:~day": {
+          "cur_end": 1785718800.0,
+          "cur_peak": 60.0,
+          "done": [
+            {
+              "end": 1783900800.0,
+              "peak": 58.0
+            },
+            {
+              "end": 1784505600.0,
+              "peak": 61.0
+            },
+            {
+              "end": 1785110400.0,
+              "peak": 70.0
+            }
+          ]
+        }
+      },
+      "plans": {
+        "Claude": {
+          "plan": "Max 20x",
+          "monthly_cost": 200.0,
+          "currency": "USD"
+        },
+        "Codex": {
+          "plan": "Plus",
+          "monthly_cost": 20.0,
+          "currency": "USD"
+        }
+      },
+      "expected": [
+        {
+          "provider": "Claude",
+          "label": "week",
+          "periods": 3,
+          "peak": 96.0,
+          "avg": 91.66666666666667,
+          "verdict": "upgrade",
+          "plan": "Max 20x",
+          "monthly_cost": 200.0,
+          "currency": "USD",
+          "saving": null
+        },
+        {
+          "provider": "Codex",
+          "label": "week",
+          "periods": 3,
+          "peak": 8.0,
+          "avg": 6.0,
+          "verdict": "cancel",
+          "plan": "Plus",
+          "monthly_cost": 20.0,
+          "currency": "USD",
+          "saving": 20.0
+        },
+        {
+          "provider": "Gemini",
+          "label": "~day",
+          "periods": 3,
+          "peak": 70.0,
+          "avg": 63.0,
+          "verdict": "keep",
+          "plan": null,
+          "monthly_cost": null,
+          "currency": null,
+          "saving": null
+        },
+        {
+          "provider": "Grok",
+          "label": "week",
+          "periods": 2,
+          "peak": 35.0,
+          "avg": 28.5,
+          "verdict": "downgrade",
+          "plan": null,
+          "monthly_cost": null,
+          "currency": null,
+          "saving": null
+        }
+      ]
+    },
+    {
+      "name": "no configured prices leaves utilization only",
+      "periods": {
+        "Claude:week": {
+          "cur_end": 1786320000.0,
+          "cur_peak": 30.0,
+          "done": [
+            {
+              "end": 1783900800.0,
+              "peak": 88.0
+            },
+            {
+              "end": 1784505600.0,
+              "peak": 96.0
+            },
+            {
+              "end": 1785110400.0,
+              "peak": 91.0
+            }
+          ]
+        },
+        "Claude:5h": {
+          "cur_end": 1785718800.0,
+          "cur_peak": 10.0,
+          "done": [
+            {
+              "end": 1785110400.0,
+              "peak": 20.0
+            }
+          ]
+        },
+        "Codex:week": {
+          "cur_end": 1786320000.0,
+          "cur_peak": 5.0,
+          "done": [
+            {
+              "end": 1783900800.0,
+              "peak": 6.0
+            },
+            {
+              "end": 1784505600.0,
+              "peak": 8.0
+            },
+            {
+              "end": 1785110400.0,
+              "peak": 4.0
+            }
+          ]
+        },
+        "Grok:week": {
+          "cur_end": 1786320000.0,
+          "cur_peak": 20.0,
+          "done": [
+            {
+              "end": 1784505600.0,
+              "peak": 22.0
+            },
+            {
+              "end": 1785110400.0,
+              "peak": 35.0
+            }
+          ]
+        },
+        "Gemini:~day": {
+          "cur_end": 1785718800.0,
+          "cur_peak": 60.0,
+          "done": [
+            {
+              "end": 1783900800.0,
+              "peak": 58.0
+            },
+            {
+              "end": 1784505600.0,
+              "peak": 61.0
+            },
+            {
+              "end": 1785110400.0,
+              "peak": 70.0
+            }
+          ]
+        }
+      },
+      "plans": {},
+      "expected": [
+        {
+          "provider": "Claude",
+          "label": "week",
+          "periods": 3,
+          "peak": 96.0,
+          "avg": 91.66666666666667,
+          "verdict": "upgrade",
+          "plan": null,
+          "monthly_cost": null,
+          "currency": null,
+          "saving": null
+        },
+        {
+          "provider": "Codex",
+          "label": "week",
+          "periods": 3,
+          "peak": 8.0,
+          "avg": 6.0,
+          "verdict": "cancel",
+          "plan": null,
+          "monthly_cost": null,
+          "currency": null,
+          "saving": null
+        },
+        {
+          "provider": "Gemini",
+          "label": "~day",
+          "periods": 3,
+          "peak": 70.0,
+          "avg": 63.0,
+          "verdict": "keep",
+          "plan": null,
+          "monthly_cost": null,
+          "currency": null,
+          "saving": null
+        },
+        {
+          "provider": "Grok",
+          "label": "week",
+          "periods": 2,
+          "peak": 35.0,
+          "avg": 28.5,
+          "verdict": "downgrade",
+          "plan": null,
+          "monthly_cost": null,
+          "currency": null,
+          "saving": null
+        }
+      ]
+    }
+  ],
+  "build_advisor": [
+    {
+      "name": "six days of history across three providers",
+      "providers": [
+        {
+          "name": "Claude",
+          "windows": [
+            {
+              "label": "5h",
+              "used_pct": 72.0,
+              "resets_at": 1785720600.0,
+              "approximate": false
+            },
+            {
+              "label": "week",
+              "used_pct": 94.0,
+              "resets_at": 1786060800.0,
+              "approximate": false
+            }
+          ],
+          "status": "ok",
+          "detail": "",
+          "fetched_at": 1785715200.0
+        },
+        {
+          "name": "Codex",
+          "windows": [
+            {
+              "label": "5h",
+              "used_pct": 12.0,
+              "resets_at": 1785726000.0,
+              "approximate": false
+            },
+            {
+              "label": "week",
+              "used_pct": 18.0,
+              "resets_at": 1786147200.0,
+              "approximate": false
+            }
+          ],
+          "status": "ok",
+          "detail": "",
+          "fetched_at": 1785715200.0
+        },
+        {
+          "name": "Gemini",
+          "windows": [
+            {
+              "label": "~day",
+              "used_pct": 25.0,
+              "resets_at": 1785751200.0,
+              "approximate": true
+            }
+          ],
+          "status": "ok",
+          "detail": "",
+          "fetched_at": 1785715200.0
+        },
+        {
+          "name": "Grok",
+          "windows": [],
+          "status": "not_connected",
+          "detail": "grok CLI not found",
+          "fetched_at": 1785715200.0
+        }
+      ],
+      "history": [
+        {
+          "ts": 1785196800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 5.0,
+          "resets_at": 1785214800.0
+        },
+        {
+          "ts": 1785197400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 6.166666666666667,
+          "resets_at": 1785214800.0
+        },
+        {
+          "ts": 1785198000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 7.333333333333334,
+          "resets_at": 1785214800.0
+        },
+        {
+          "ts": 1785198600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 8.5,
+          "resets_at": 1785214800.0
+        },
+        {
+          "ts": 1785196800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 5.0,
+          "resets_at": 1785801600.0
+        },
+        {
+          "ts": 1785197400.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 5.333333333333333,
+          "resets_at": 1785801600.0
+        },
+        {
+          "ts": 1785198000.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 5.666666666666667,
+          "resets_at": 1785801600.0
+        },
+        {
+          "ts": 1785198600.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 6.0,
+          "resets_at": 1785801600.0
+        },
+        {
+          "ts": 1785200400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 2.0,
+          "resets_at": 1785214800.0
+        },
+        {
+          "ts": 1785201000.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 2.6666666666666665,
+          "resets_at": 1785214800.0
+        },
+        {
+          "ts": 1785201600.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 3.333333333333333,
+          "resets_at": 1785214800.0
+        },
+        {
+          "ts": 1785202200.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 4.0,
+          "resets_at": 1785214800.0
+        },
+        {
+          "ts": 1785283200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 5.0,
+          "resets_at": 1785301200.0
+        },
+        {
+          "ts": 1785283800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 6.166666666666667,
+          "resets_at": 1785301200.0
+        },
+        {
+          "ts": 1785284400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 7.333333333333334,
+          "resets_at": 1785301200.0
+        },
+        {
+          "ts": 1785285000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 8.5,
+          "resets_at": 1785301200.0
+        },
+        {
+          "ts": 1785285600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 9.666666666666668,
+          "resets_at": 1785301200.0
+        },
+        {
+          "ts": 1785286200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.833333333333332,
+          "resets_at": 1785301200.0
+        },
+        {
+          "ts": 1785286800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": 1785301200.0
+        },
+        {
+          "ts": 1785283200.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 5.0,
+          "resets_at": 1785888000.0
+        },
+        {
+          "ts": 1785283800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 5.333333333333333,
+          "resets_at": 1785888000.0
+        },
+        {
+          "ts": 1785284400.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 5.666666666666667,
+          "resets_at": 1785888000.0
+        },
+        {
+          "ts": 1785285000.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 6.0,
+          "resets_at": 1785888000.0
+        },
+        {
+          "ts": 1785285600.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 6.333333333333333,
+          "resets_at": 1785888000.0
+        },
+        {
+          "ts": 1785286200.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 6.666666666666667,
+          "resets_at": 1785888000.0
+        },
+        {
+          "ts": 1785286800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 7.0,
+          "resets_at": 1785888000.0
+        },
+        {
+          "ts": 1785286800.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 2.0,
+          "resets_at": 1785301200.0
+        },
+        {
+          "ts": 1785287400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 2.6666666666666665,
+          "resets_at": 1785301200.0
+        },
+        {
+          "ts": 1785288000.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 3.333333333333333,
+          "resets_at": 1785301200.0
+        },
+        {
+          "ts": 1785288600.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 4.0,
+          "resets_at": 1785301200.0
+        },
+        {
+          "ts": 1785289200.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 4.666666666666666,
+          "resets_at": 1785301200.0
+        },
+        {
+          "ts": 1785289800.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 5.333333333333334,
+          "resets_at": 1785301200.0
+        },
+        {
+          "ts": 1785290400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 6.0,
+          "resets_at": 1785301200.0
+        },
+        {
+          "ts": 1785369600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 5.0,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785370200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 6.166666666666667,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785370800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 7.333333333333334,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785371400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 8.5,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785372000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 9.666666666666668,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785372600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.833333333333332,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785373200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785373800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 13.166666666666666,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785374400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 14.333333333333334,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785375000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 15.5,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785375600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 16.666666666666664,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785376200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 17.833333333333336,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785376800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 19.0,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785369600.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 5.0,
+          "resets_at": 1785974400.0
+        },
+        {
+          "ts": 1785370200.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 5.333333333333333,
+          "resets_at": 1785974400.0
+        },
+        {
+          "ts": 1785370800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 5.666666666666667,
+          "resets_at": 1785974400.0
+        },
+        {
+          "ts": 1785371400.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 6.0,
+          "resets_at": 1785974400.0
+        },
+        {
+          "ts": 1785372000.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 6.333333333333333,
+          "resets_at": 1785974400.0
+        },
+        {
+          "ts": 1785372600.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 6.666666666666667,
+          "resets_at": 1785974400.0
+        },
+        {
+          "ts": 1785373200.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 7.0,
+          "resets_at": 1785974400.0
+        },
+        {
+          "ts": 1785373800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 7.333333333333334,
+          "resets_at": 1785974400.0
+        },
+        {
+          "ts": 1785374400.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 7.666666666666666,
+          "resets_at": 1785974400.0
+        },
+        {
+          "ts": 1785375000.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 8.0,
+          "resets_at": 1785974400.0
+        },
+        {
+          "ts": 1785375600.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 8.333333333333334,
+          "resets_at": 1785974400.0
+        },
+        {
+          "ts": 1785376200.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 8.666666666666666,
+          "resets_at": 1785974400.0
+        },
+        {
+          "ts": 1785376800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 9.0,
+          "resets_at": 1785974400.0
+        },
+        {
+          "ts": 1785373200.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 2.0,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785373800.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 2.6666666666666665,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785374400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 3.333333333333333,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785375000.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 4.0,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785375600.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 4.666666666666666,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785376200.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 5.333333333333334,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785376800.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 6.0,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785377400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 6.666666666666667,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785378000.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 7.333333333333333,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785378600.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 8.0,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785379200.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 8.666666666666668,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785379800.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 9.333333333333332,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785380400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 10.0,
+          "resets_at": 1785387600.0
+        },
+        {
+          "ts": 1785456000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 5.0,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785456600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 6.166666666666667,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785457200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 7.333333333333334,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785457800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 8.5,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785458400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 9.666666666666668,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785459000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.833333333333332,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785459600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785460200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 13.166666666666666,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785460800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 14.333333333333334,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785461400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 15.5,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785462000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 16.666666666666664,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785462600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 17.833333333333336,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785463200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 19.0,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785463800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 20.166666666666664,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785464400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 21.333333333333332,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785465000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 22.5,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785465600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 23.666666666666668,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785466200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 24.833333333333332,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785466800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 26.0,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785456000.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 5.0,
+          "resets_at": 1786060800.0
+        },
+        {
+          "ts": 1785456600.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 5.333333333333333,
+          "resets_at": 1786060800.0
+        },
+        {
+          "ts": 1785457200.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 5.666666666666667,
+          "resets_at": 1786060800.0
+        },
+        {
+          "ts": 1785457800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 6.0,
+          "resets_at": 1786060800.0
+        },
+        {
+          "ts": 1785458400.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 6.333333333333333,
+          "resets_at": 1786060800.0
+        },
+        {
+          "ts": 1785459000.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 6.666666666666667,
+          "resets_at": 1786060800.0
+        },
+        {
+          "ts": 1785459600.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 7.0,
+          "resets_at": 1786060800.0
+        },
+        {
+          "ts": 1785460200.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 7.333333333333334,
+          "resets_at": 1786060800.0
+        },
+        {
+          "ts": 1785460800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 7.666666666666666,
+          "resets_at": 1786060800.0
+        },
+        {
+          "ts": 1785461400.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 8.0,
+          "resets_at": 1786060800.0
+        },
+        {
+          "ts": 1785462000.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 8.333333333333334,
+          "resets_at": 1786060800.0
+        },
+        {
+          "ts": 1785462600.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 8.666666666666666,
+          "resets_at": 1786060800.0
+        },
+        {
+          "ts": 1785463200.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 9.0,
+          "resets_at": 1786060800.0
+        },
+        {
+          "ts": 1785463800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 9.333333333333332,
+          "resets_at": 1786060800.0
+        },
+        {
+          "ts": 1785464400.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 9.666666666666668,
+          "resets_at": 1786060800.0
+        },
+        {
+          "ts": 1785465000.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 10.0,
+          "resets_at": 1786060800.0
+        },
+        {
+          "ts": 1785465600.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 10.333333333333332,
+          "resets_at": 1786060800.0
+        },
+        {
+          "ts": 1785466200.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 10.666666666666668,
+          "resets_at": 1786060800.0
+        },
+        {
+          "ts": 1785466800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 11.0,
+          "resets_at": 1786060800.0
+        },
+        {
+          "ts": 1785459600.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 2.0,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785460200.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 2.6666666666666665,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785460800.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 3.333333333333333,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785461400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 4.0,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785462000.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 4.666666666666666,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785462600.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 5.333333333333334,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785463200.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 6.0,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785463800.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 6.666666666666667,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785464400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 7.333333333333333,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785465000.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 8.0,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785465600.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 8.666666666666668,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785466200.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 9.333333333333332,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785466800.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 10.0,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785467400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 10.666666666666666,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785468000.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 11.333333333333334,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785468600.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785469200.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 12.666666666666666,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785469800.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 13.333333333333334,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785470400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 14.0,
+          "resets_at": 1785474000.0
+        },
+        {
+          "ts": 1785542400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 5.0,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785543000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 6.166666666666667,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785543600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 7.333333333333334,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785544200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 8.5,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785544800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 9.666666666666668,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785545400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.833333333333332,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785546000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785546600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 13.166666666666666,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785547200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 14.333333333333334,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785547800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 15.5,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785548400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 16.666666666666664,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785549000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 17.833333333333336,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785549600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 19.0,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785550200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 20.166666666666664,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785550800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 21.333333333333332,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785551400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 22.5,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785552000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 23.666666666666668,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785552600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 24.833333333333332,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785553200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 26.0,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785553800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 27.166666666666668,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785554400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 28.333333333333332,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785555000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 29.5,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785555600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 30.666666666666668,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785556200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 31.833333333333332,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785556800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 33.0,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785542400.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 5.0,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785543000.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 5.333333333333333,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785543600.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 5.666666666666667,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785544200.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 6.0,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785544800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 6.333333333333333,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785545400.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 6.666666666666667,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785546000.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 7.0,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785546600.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 7.333333333333334,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785547200.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 7.666666666666666,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785547800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 8.0,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785548400.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 8.333333333333334,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785549000.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 8.666666666666666,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785549600.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 9.0,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785550200.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 9.333333333333332,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785550800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 9.666666666666668,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785551400.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 10.0,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785552000.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 10.333333333333332,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785552600.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 10.666666666666668,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785553200.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 11.0,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785553800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 11.333333333333332,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785554400.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 11.666666666666668,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785555000.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 12.0,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785555600.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 12.333333333333332,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785556200.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 12.666666666666668,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785556800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 13.0,
+          "resets_at": 1786147200.0
+        },
+        {
+          "ts": 1785546000.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 2.0,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785546600.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 2.6666666666666665,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785547200.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 3.333333333333333,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785547800.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 4.0,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785548400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 4.666666666666666,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785549000.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 5.333333333333334,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785549600.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 6.0,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785550200.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 6.666666666666667,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785550800.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 7.333333333333333,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785551400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 8.0,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785552000.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 8.666666666666668,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785552600.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 9.333333333333332,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785553200.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 10.0,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785553800.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 10.666666666666666,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785554400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 11.333333333333334,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785555000.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785555600.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 12.666666666666666,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785556200.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 13.333333333333334,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785556800.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 14.0,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785557400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 14.666666666666666,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785558000.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 15.333333333333334,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785558600.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 16.0,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785559200.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 16.666666666666664,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785559800.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 17.333333333333336,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785560400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 18.0,
+          "resets_at": 1785560400.0
+        },
+        {
+          "ts": 1785628800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 5.0,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785629400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 6.166666666666667,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785630000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 7.333333333333334,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785630600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 8.5,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785631200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 9.666666666666668,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785631800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 10.833333333333332,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785632400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785633000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 13.166666666666666,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785633600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 14.333333333333334,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785634200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 15.5,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785634800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 16.666666666666664,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785635400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 17.833333333333336,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785636000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 19.0,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785636600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 20.166666666666664,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785637200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 21.333333333333332,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785637800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 22.5,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785638400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 23.666666666666668,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785639000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 24.833333333333332,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785639600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 26.0,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785640200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 27.166666666666668,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785640800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 28.333333333333332,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785641400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 29.5,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785642000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 30.666666666666668,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785642600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 31.833333333333332,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785643200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 33.0,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785643800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 34.16666666666667,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785644400.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 35.33333333333333,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785645000.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 36.5,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785645600.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 37.666666666666664,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785646200.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 38.833333333333336,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785646800.0,
+          "provider": "Claude",
+          "label": "5h",
+          "used_pct": 40.0,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785628800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 5.0,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785629400.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 5.333333333333333,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785630000.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 5.666666666666667,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785630600.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 6.0,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785631200.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 6.333333333333333,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785631800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 6.666666666666667,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785632400.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 7.0,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785633000.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 7.333333333333334,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785633600.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 7.666666666666666,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785634200.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 8.0,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785634800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 8.333333333333334,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785635400.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 8.666666666666666,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785636000.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 9.0,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785636600.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 9.333333333333332,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785637200.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 9.666666666666668,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785637800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 10.0,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785638400.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 10.333333333333332,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785639000.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 10.666666666666668,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785639600.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 11.0,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785640200.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 11.333333333333332,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785640800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 11.666666666666668,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785641400.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 12.0,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785642000.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 12.333333333333332,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785642600.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 12.666666666666668,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785643200.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 13.0,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785643800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 13.333333333333334,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785644400.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 13.666666666666666,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785645000.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 14.0,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785645600.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 14.333333333333334,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785646200.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 14.666666666666666,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785646800.0,
+          "provider": "Claude",
+          "label": "week",
+          "used_pct": 15.0,
+          "resets_at": 1786233600.0
+        },
+        {
+          "ts": 1785632400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 2.0,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785633000.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 2.6666666666666665,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785633600.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 3.333333333333333,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785634200.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 4.0,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785634800.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 4.666666666666666,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785635400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 5.333333333333334,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785636000.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 6.0,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785636600.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 6.666666666666667,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785637200.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 7.333333333333333,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785637800.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 8.0,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785638400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 8.666666666666668,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785639000.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 9.333333333333332,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785639600.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 10.0,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785640200.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 10.666666666666666,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785640800.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 11.333333333333334,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785641400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 12.0,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785642000.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 12.666666666666666,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785642600.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 13.333333333333334,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785643200.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 14.0,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785643800.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 14.666666666666666,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785644400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 15.333333333333334,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785645000.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 16.0,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785645600.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 16.666666666666664,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785646200.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 17.333333333333336,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785646800.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 18.0,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785647400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 18.666666666666668,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785648000.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 19.333333333333332,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785648600.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 20.0,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785649200.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 20.666666666666668,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785649800.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 21.333333333333332,
+          "resets_at": 1785646800.0
+        },
+        {
+          "ts": 1785650400.0,
+          "provider": "Codex",
+          "label": "5h",
+          "used_pct": 22.0,
+          "resets_at": 1785646800.0
+        }
+      ],
+      "now": 1785715200.0,
+      "periods": {
+        "Claude:week": {
+          "cur_end": 1786320000.0,
+          "cur_peak": 30.0,
+          "done": [
+            {
+              "end": 1783900800.0,
+              "peak": 88.0
+            },
+            {
+              "end": 1784505600.0,
+              "peak": 96.0
+            },
+            {
+              "end": 1785110400.0,
+              "peak": 91.0
+            }
+          ]
+        },
+        "Claude:5h": {
+          "cur_end": 1785718800.0,
+          "cur_peak": 10.0,
+          "done": [
+            {
+              "end": 1785110400.0,
+              "peak": 20.0
+            }
+          ]
+        },
+        "Codex:week": {
+          "cur_end": 1786320000.0,
+          "cur_peak": 5.0,
+          "done": [
+            {
+              "end": 1783900800.0,
+              "peak": 6.0
+            },
+            {
+              "end": 1784505600.0,
+              "peak": 8.0
+            },
+            {
+              "end": 1785110400.0,
+              "peak": 4.0
+            }
+          ]
+        },
+        "Grok:week": {
+          "cur_end": 1786320000.0,
+          "cur_peak": 20.0,
+          "done": [
+            {
+              "end": 1784505600.0,
+              "peak": 22.0
+            },
+            {
+              "end": 1785110400.0,
+              "peak": 35.0
+            }
+          ]
+        },
+        "Gemini:~day": {
+          "cur_end": 1785718800.0,
+          "cur_peak": 60.0,
+          "done": [
+            {
+              "end": 1783900800.0,
+              "peak": 58.0
+            },
+            {
+              "end": 1784505600.0,
+              "peak": 61.0
+            },
+            {
+              "end": 1785110400.0,
+              "peak": 70.0
+            }
+          ]
+        }
+      },
+      "plans": {
+        "Claude": {
+          "plan": "Max 20x",
+          "monthly_cost": 200.0,
+          "currency": "USD"
+        },
+        "Codex": {
+          "plan": "Plus",
+          "monthly_cost": 20.0,
+          "currency": "USD"
+        }
+      },
+      "expected": {
+        "rates": {
+          "Claude": {
+            "5h": 7.000000000000002,
+            "week": 1.9999999999999982
+          },
+          "Codex": {
+            "5h": 3.999999999999999,
+            "week": null
+          },
+          "Gemini": {
+            "~day": null
+          }
+        },
+        "sizes": {
+          "quick fix": 1.0,
+          "feature": 2.5,
+          "long run": 5.0
+        },
+        "ranked": [
+          {
+            "capacity": 20.500000000000004,
+            "approx": false,
+            "estimated": true,
+            "name": "Codex"
+          },
+          {
+            "capacity": 18.750000000000004,
+            "approx": true,
+            "estimated": true,
+            "name": "Gemini"
+          },
+          {
+            "capacity": 3.0000000000000027,
+            "approx": false,
+            "estimated": false,
+            "name": "Claude"
+          }
+        ],
+        "readiness": {
+          "Claude": {
+            "quick fix": true,
+            "feature": true,
+            "long run": false
+          },
+          "Codex": {
+            "quick fix": true,
+            "feature": true,
+            "long run": true
+          },
+          "Gemini": {
+            "quick fix": true,
+            "feature": true,
+            "long run": true
+          }
+        },
+        "recommend": "Use Codex now (\u224820h 30m) (est.) \u00b7 fallback Gemini (\u224818h 45m) (approx, est.)",
+        "readiness_line": "Ready for: quick fix \u2713 \u00b7 feature \u2713 \u00b7 long run \u2713",
+        "pace": {
+          "Claude": "3100% over safe pace",
+          "Codex": "",
+          "Gemini": ""
+        },
+        "subscriptions": [
+          {
+            "provider": "Claude",
+            "label": "week",
+            "periods": 3,
+            "peak": 96.0,
+            "avg": 91.66666666666667,
+            "verdict": "upgrade",
+            "plan": "Max 20x",
+            "monthly_cost": 200.0,
+            "currency": "USD",
+            "saving": null
+          },
+          {
+            "provider": "Codex",
+            "label": "week",
+            "periods": 3,
+            "peak": 8.0,
+            "avg": 6.0,
+            "verdict": "cancel",
+            "plan": "Plus",
+            "monthly_cost": 20.0,
+            "currency": "USD",
+            "saving": 20.0
+          },
+          {
+            "provider": "Gemini",
+            "label": "~day",
+            "periods": 3,
+            "peak": 70.0,
+            "avg": 63.0,
+            "verdict": "keep",
+            "plan": null,
+            "monthly_cost": null,
+            "currency": null,
+            "saving": null
+          },
+          {
+            "provider": "Grok",
+            "label": "week",
+            "periods": 2,
+            "peak": 35.0,
+            "avg": 28.5,
+            "verdict": "downgrade",
+            "plan": null,
+            "monthly_cost": null,
+            "currency": null,
+            "saving": null
+          }
+        ]
+      }
+    }
+  ]
+}

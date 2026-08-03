@@ -44,7 +44,11 @@ targets:
   LLMUsageTests:
     type: bundle.unit-test
     platform: macOS
-    sources: [LLMUsageTests]
+    sources:
+      - path: LLMUsageTests
+        excludes:
+          # the fixture generator runs from the repo, not from the test bundle
+          - "**/*.py"
     settings:
       base:
         # PRODUCT_NAME is "LLM Usage", but XcodeGen derives TEST_HOST from the
