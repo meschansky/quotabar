@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// The headline answer: what your setup costs before you type.
@@ -50,8 +51,32 @@ struct ContextOverviewView: View {
 }
 
 /// One line in any context list. Shared so every page reads identically.
+///
+/// Double-clicking or using the context menu opens the file in whichever app
+/// Launch Services already associates with it. The handler is resolved once
+/// in `.task`, never in `body` — this view re-renders on every usage tick,
+/// and a computed property would fire a synchronous Launch Services call per
+/// row per tick.
 struct ContextRowView: View {
     let row: ContextPresentation.Row
+
+    @State private var handler: URL?
+
+    private var fileExists: Bool {
+        FileManager.default.fileExists(atPath: row.item.path.path)
+    }
+
+    /// All `.mcpServer` rows share one config path, so the label names that
+    /// file rather than repeating the same app name on every row.
+    private var sharedConfigName: String? {
+        guard row.item.kind == .mcpServer else { return nil }
+        return (row.item.path.path as NSString).abbreviatingWithTildeInPath
+    }
+
+    private var openTitle: String {
+        FileOpener.openTitle(handler: handler, fileExists: fileExists,
+                             sharedConfigName: sharedConfigName)
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -83,5 +108,28 @@ struct ContextRowView: View {
         .padding(12)
         .background(Palette.card.color)
         .clipShape(RoundedRectangle(cornerRadius: 8))
+        // Never the whole row as a Button: a stray click that yanks focus out
+        // of a menu-bar popover is the worst outcome available here.
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { openIfPossible() }
+        .contextMenu {
+            Button(openTitle) { openIfPossible() }
+                .disabled(!FileOpener.canOpen(handler: handler))
+            Button("Reveal in Finder") { FileOpener.reveal(row.item.path) }
+            Button("Copy Path") { copyToPasteboard(row.item.path.path) }
+        }
+        .help(openTitle)
+        .accessibilityAction(named: Text(openTitle)) { openIfPossible() }
+        .task { handler = FileOpener.handler(for: row.item.path) }
+    }
+
+    private func openIfPossible() {
+        guard FileOpener.canOpen(handler: handler) else { return }
+        FileOpener.open(row.item.path)
+    }
+
+    private func copyToPasteboard(_ string: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(string, forType: .string)
     }
 }

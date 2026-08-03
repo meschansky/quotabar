@@ -9,6 +9,7 @@ struct InstructionsView: View {
     var read: (URL) -> String? = { try? String(contentsOf: $0, encoding: .utf8) }
 
     @State private var selected: String?
+    @State private var handler: URL?
 
     private var files: [ContextPresentation.Row] {
         presentation.rows
@@ -72,10 +73,14 @@ struct InstructionsView: View {
         if let current {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(current.item.path.path)
-                        .font(.caption)
-                        .foregroundStyle(Palette.subdued.color)
-                        .textSelection(.enabled)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(current.item.path.path)
+                            .font(.caption)
+                            .foregroundStyle(Palette.subdued.color)
+                            .textSelection(.enabled)
+                        Spacer(minLength: 8)
+                        openButton(for: current)
+                    }
 
                     if let body = read(current.item.path) {
                         Text(body)
@@ -92,6 +97,9 @@ struct InstructionsView: View {
                 .padding(22)
             }
             .frame(maxWidth: .infinity)
+            // Keyed on the selected file's id so switching files re-resolves
+            // the handler; resolved here, never in `body`.
+            .task(id: current.id) { handler = FileOpener.handler(for: current.item.path) }
         } else {
             VStack {
                 Spacer()
@@ -101,5 +109,26 @@ struct InstructionsView: View {
             }
             .frame(maxWidth: .infinity)
         }
+    }
+
+    /// The discoverable open gesture for the reader: a trailing button in
+    /// the header, since double-click/context-menu on the sidebar row above
+    /// is not how anyone finds this feature by accident.
+    private func openButton(for row: ContextPresentation.Row) -> some View {
+        let title = FileOpener.openTitle(
+            handler: handler,
+            fileExists: FileManager.default.fileExists(atPath: row.item.path.path))
+        let enabled = FileOpener.canOpen(handler: handler)
+        return Button {
+            guard enabled else { return }
+            FileOpener.open(row.item.path)
+        } label: {
+            Image(systemName: "arrow.up.forward.app")
+                .foregroundStyle(enabled ? Palette.foreground.color : Palette.subdued.color)
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .help(title)
+        .accessibilityLabel(title)
     }
 }
