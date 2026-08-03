@@ -71,6 +71,25 @@ final class AppEnvironment: ObservableObject {
         coordinator.startScheduling()
     }
 
+    /// Asks each provider whether it could report at all — no network, no
+    /// Keychain, just whether the source is there.
+    func detectProviders() async -> [ProviderID: ConnectionState] {
+        var states: [ProviderID: ConnectionState] = [:]
+        for provider in Self.liveProviders(settings: settings) {
+            states[provider.id] = await provider.detect()
+        }
+        return states
+    }
+
+    var needsOnboarding: Bool {
+        CommandLine.arguments.contains("-showOnboarding")
+            || !settings.hasCompletedOnboarding
+    }
+
+    func completeOnboarding() {
+        settings.hasCompletedOnboarding = true
+    }
+
     /// Applies a changed refresh interval without leaving the old loop running.
     func rescheduleRefresh() {
         coordinator.startScheduling()

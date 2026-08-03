@@ -24,6 +24,12 @@ struct LLMUsageApp: App {
         }
         .defaultSize(width: 920, height: 600)
 
+        Window("Welcome to \(AppIdentity.name)", id: OnboardingWindow.id) {
+            OnboardingRoot(environment: environment)
+        }
+        .defaultSize(width: 520, height: 420)
+        .windowResizability(.contentSize)
+
         Settings {
             SettingsRoot(environment: environment)
         }
@@ -32,6 +38,30 @@ struct LLMUsageApp: App {
 
 enum DashboardWindow {
     static let id = "dashboard"
+}
+
+enum OnboardingWindow {
+    static let id = "onboarding"
+}
+
+private struct OnboardingRoot: View {
+    @ObservedObject var environment: AppEnvironment
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismiss) private var dismiss
+    @State private var states: [ProviderID: ConnectionState] = [:]
+
+    var body: some View {
+        OnboardingView(
+            providerStates: states,
+            onEnableAlerts: { Task { await environment.enableAlerts(true) } },
+            onSkipAlerts: { Task { await environment.enableAlerts(false) } },
+            onOpenDashboard: { openWindow(id: DashboardWindow.id) },
+            onFinish: {
+                environment.completeOnboarding()
+                dismiss()
+            })
+            .task { states = await environment.detectProviders() }
+    }
 }
 
 /// The menu-bar title. No provider trademark appears here — only our own mark.
@@ -69,7 +99,13 @@ private struct MenuBarRoot: View {
                     },
                     onOpenSettings: Self.openSettings,
                     onQuit: { NSApplication.shared.terminate(nil) })
-            .task { await environment.start() }
+            .task {
+                await environment.start()
+                if environment.needsOnboarding {
+                    openWindow(id: OnboardingWindow.id)
+                    NSApplication.shared.activate(ignoringOtherApps: true)
+                }
+            }
             // Countdowns would otherwise freeze at the last refresh.
             .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) {
                 now = $0

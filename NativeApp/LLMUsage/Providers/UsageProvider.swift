@@ -49,3 +49,27 @@ enum ISO8601 {
         return whole.addingTimeInterval(fraction)
     }
 }
+
+/// What the user can safely do when a provider cannot report.
+///
+/// Every one of these is an instruction, never an action: the app does not run
+/// login commands, launch CLIs, or touch anyone's credentials on their behalf.
+enum RecoveryAction {
+    static func instruction(for provider: ProviderID,
+                            state: ConnectionState) -> String? {
+        switch (provider, state) {
+        case (_, .connected):
+            nil
+        case (.claude, .needsLogin), (.claude, .unavailable):
+            "Open Claude Code and log in. LLM Usage never signs in for you."
+        case (.claude, .notInstalled):
+            "Install Claude Code, then log in once."
+        case (.codex, _):
+            "Run Codex once. Its usage comes from the session log it writes."
+        case (.grok, _):
+            "Run Grok once. Its usage comes from the billing log it writes."
+        case (.gemini, _):
+            "Install or run Gemini CLI. Its figures stay approximate either way."
+        }
+    }
+}
