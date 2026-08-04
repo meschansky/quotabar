@@ -131,6 +131,16 @@ struct MenuBarPresentation: Equatable, Sendable {
                 Palette.zone(percent: $0.usedPercent, threshold: $0.threshold)
             }
         }
+
+        /// What the dashboard rail row reads as. A provider that cannot be read
+        /// says "no data" rather than a percentage that would imply zero usage.
+        var railAccessibilityLabel: String {
+            guard let worstWindow else { return "\(name), no data" }
+            let amount = worstWindow.approximate
+                ? "approximately \(worstPercentText.dropFirst()) used"
+                : "\(worstPercentText) used"
+            return "\(name), \(amount)"
+        }
     }
 
     struct ReadinessChip: Equatable, Identifiable, Sendable {

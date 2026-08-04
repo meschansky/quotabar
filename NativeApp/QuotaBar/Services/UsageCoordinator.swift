@@ -252,6 +252,23 @@ final class UsageCoordinator: ObservableObject {
         return "\(total)s"
     }
 
+    /// "Updated 1m ago", "Refreshing…", or "Not checked yet".
+    ///
+    /// Shared by the popover footer and the dashboard rail so the two can never
+    /// disagree about how long ago a refresh was — and so neither can imply a
+    /// refresh that has not happened.
+    nonisolated static func refreshStatus(prefix: String,
+                                          isRefreshing: Bool,
+                                          lastRefresh: Date?,
+                                          now: Date) -> String {
+        if isRefreshing { return "Refreshing…" }
+        guard let lastRefresh else { return "Not checked yet" }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .abbreviated
+        return prefix + " "
+            + formatter.localizedString(for: lastRefresh, relativeTo: now)
+    }
+
     // MARK: - Recording
 
     private func record(_ snapshots: [UsageSnapshot], at timestamp: Date) async {

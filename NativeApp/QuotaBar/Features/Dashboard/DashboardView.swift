@@ -1,42 +1,51 @@
 import SwiftUI
 
-/// Split-view dashboard: an icon rail of providers, the selected one in detail,
-/// and the subscription report.
+/// Split-view dashboard: a navigation rail, and the selected page beside it.
 struct DashboardView: View {
     let presentation: MenuBarPresentation
     let report: SubscriptionReportPresentation
     let context: ContextPresentation
+    let overview: OverviewPresentation
     let now: Date
+    var isRefreshing = false
+    var lastRefresh: Date?
     var seriesProvider: (ProviderID) -> HistorySeries = { _ in
         HistorySeries(samples: [])
     }
 
-    private enum Selection: Hashable {
-        case provider(ProviderID)
-        case report
-        case context
-        case contextList(ContextKind)
-    }
+    @State var selection: DashboardSelection
 
-    static func title(for kind: ContextKind) -> String {
-        switch kind {
-        case .skill: "Skills"
-        case .pluginSkill: "Plugins"
-        case .mcpServer: "MCP servers"
-        case .instructions: "Instructions"
-        default: "Context"
-        }
+    init(presentation: MenuBarPresentation,
+         report: SubscriptionReportPresentation,
+         context: ContextPresentation,
+         overview: OverviewPresentation,
+         now: Date,
+         isRefreshing: Bool = false,
+         lastRefresh: Date? = nil,
+         selection: DashboardSelection = .default,
+         seriesProvider: @escaping (ProviderID) -> HistorySeries = { _ in
+             HistorySeries(samples: [])
+         }) {
+        self.presentation = presentation
+        self.report = report
+        self.context = context
+        self.overview = overview
+        self.now = now
+        self.isRefreshing = isRefreshing
+        self.lastRefresh = lastRefresh
+        self.seriesProvider = seriesProvider
+        _selection = State(initialValue: selection)
     }
-
-    @State private var selection: Selection = .provider(.claude)
 
     var body: some View {
         HStack(spacing: 0) {
             rail
-            Divider().background(Palette.line.color)
+            Rectangle()
+                .fill(Color.white.opacity(Palette.cardStroke))
+                .frame(width: 1)
             detailContent
         }
-        .frame(minWidth: 760, minHeight: 520)
+        .frame(minWidth: 960, minHeight: 600)
         .background(Palette.background.color)
         .preferredColorScheme(.dark)
     }
@@ -44,145 +53,173 @@ struct DashboardView: View {
     // MARK: - Rail
 
     private var rail: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("QuotaBar")
-                .font(.headline)
-                .foregroundStyle(Palette.foreground.color)
-                .padding(.horizontal, 14)
-                .padding(.top, 16)
-                .padding(.bottom, 10)
+        VStack(alignment: .leading, spacing: 0) {
+            railHeader
+            railRow(.overview, label: "Overview",
+                    glyph: .overview, selectedFill: Palette.accent.color.opacity(0.14))
 
+            sectionLabel("PROVIDERS")
             ForEach(presentation.rows) { row in
-                railButton(for: row)
+                railRow(.provider(row.provider), label: row.name,
+                        glyph: .provider(row.provider),
+                        trailing: row.worstPercentText,
+                        trailingTint: row.worstTint,
+                        accessibilityLabel: row.railAccessibilityLabel)
             }
 
-            Divider()
-                .background(Palette.line.color)
-                .padding(.vertical, 10)
-                .padding(.horizontal, 10)
+            sectionLabel("INSIGHTS")
+            railRow(.report, label: "Subscriptions", glyph: .text("$"))
+            railRow(.context, label: "Context", glyph: .text("{}"))
 
-            reportButton
-            contextGroup
-            Spacer()
+            Spacer(minLength: 0)
+            railFooter
         }
-        .frame(width: 210)
-        .background(Palette.railBackground.color)
+        .frame(width: 224)
+        .background(Color.white.opacity(Palette.railFill))
     }
 
-    private var contextGroup: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Divider()
-                .background(Palette.line.color)
-                .padding(.vertical, 10)
-                .padding(.horizontal, 10)
-
-            contextButton(.context, label: "Context")
-            contextButton(.contextList(.skill), label: "Skills")
-            contextButton(.contextList(.pluginSkill), label: "Plugins")
-            contextButton(.contextList(.mcpServer), label: "MCP servers")
-            contextButton(.contextList(.instructions), label: "Instructions")
+    private var railHeader: some View {
+        HStack(spacing: 9) {
+            AppMark(size: 26, cornerRadius: 7)
+            Text(AppIdentity.name)
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(Palette.foreground.color)
+            Spacer(minLength: 4)
+            if let badge = AppIdentity.versionBadge() {
+                Text(badge)
+                    .font(.system(size: 9, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.faint.color)
+                    .padding(.vertical, 1)
+                    .padding(.horizontal, 5)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 4)
+                            .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+                    }
+            }
         }
+        .padding(.horizontal, 16)
+        .padding(.top, 18)
+        .padding(.bottom, 14)
+        .accessibilityElement(children: .combine)
     }
 
-    private func contextButton(_ target: Selection, label: String) -> some View {
+    private func sectionLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 10, weight: .bold))
+            .tracking(0.9)
+            .foregroundStyle(Palette.faint.color)
+            .padding(.top, 14)
+            .padding(.horizontal, 18)
+            .padding(.bottom, 6)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private enum RailGlyph {
+        case overview
+        case text(String)
+        case provider(ProviderID)
+    }
+
+    private func railRow(_ target: DashboardSelection,
+                         label: String,
+                         glyph: RailGlyph,
+                         trailing: String? = nil,
+                         trailingTint: RGB? = nil,
+                         selectedFill: Color = Color.white.opacity(0.07),
+                         accessibilityLabel: String? = nil) -> some View {
         let isSelected = selection == target
         return Button { selection = target } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: 9) {
+                railGlyph(glyph)
                 Text(label)
-                    .font(.callout.weight(isSelected ? .semibold : .regular))
+                    .font(.system(size: 13,
+                                  weight: isSelected ? .semibold : .regular))
                     .foregroundStyle(Palette.foreground.color)
-                Spacer()
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(isSelected ? Palette.accent.color.opacity(0.2) : Color.clear)
-            .overlay(alignment: .leading) {
-                Rectangle()
-                    .fill(isSelected ? Palette.accent.color : Color.clear)
-                    .frame(width: 3)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 6)
-        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-    }
-
-    private func railButton(for row: MenuBarPresentation.Row) -> some View {
-        let isSelected = selection == .provider(row.provider)
-        return Button {
-            selection = .provider(row.provider)
-        } label: {
-            HStack(spacing: 10) {
-                ProviderMark(provider: row.provider, size: 24, isSelected: true)
-                Text(row.name)
-                    .font(.callout.weight(isSelected ? .semibold : .regular))
-                    .foregroundStyle(Palette.foreground.color)
-                Spacer()
-                Text(worstPercentText(for: row))
-                    .font(.callout)
-                    .monospacedDigit()
-                    .foregroundStyle(Palette.subdued.color)
-                Circle()
-                    .fill(Palette.statusDot(percent: worstPercent(for: row)).color)
-                    .frame(width: 8, height: 8)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
-            .background(isSelected
-                        ? ProviderStyle.brand(row.provider).color.opacity(0.22)
-                        : Color.clear)
-            .overlay(alignment: .leading) {
-                Rectangle()
-                    .fill(isSelected
-                          ? ProviderStyle.brand(row.provider).color
-                          : Color.clear)
-                    .frame(width: 3)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 6)
-        .accessibilityLabel("\(row.name), \(worstPercentText(for: row)) used")
-        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-    }
-
-    private var reportButton: some View {
-        let isSelected = selection == .report
-        return Button {
-            selection = .report
-        } label: {
-            HStack(spacing: 10) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 7)
-                        .fill(isSelected
-                              ? Palette.accent.color
-                              : Palette.line.color)
-                    Text("$")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(.white)
+                Spacer(minLength: 4)
+                if let trailing {
+                    Text(trailing)
+                        .font(.system(size: 12))
+                        .monospacedDigit()
+                        .foregroundStyle((trailingTint ?? Palette.tertiary).color)
                 }
-                .frame(width: 24, height: 24)
-                Text("Subscriptions")
-                    .font(.callout.weight(isSelected ? .semibold : .regular))
-                    .foregroundStyle(Palette.foreground.color)
-                Spacer()
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
-            .background(isSelected
-                        ? Palette.accent.color.opacity(0.2) : Color.clear)
-            .overlay(alignment: .leading) {
-                Rectangle()
-                    .fill(isSelected ? Palette.accent.color : Color.clear)
-                    .frame(width: 3)
-            }
-            .contentShape(Rectangle())
+            .padding(.vertical, 7)
+            .padding(.horizontal, 10)
+            .background(isSelected ? selectedFill : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 7))
+            .contentShape(RoundedRectangle(cornerRadius: 7))
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 6)
-        .accessibilityLabel("Subscriptions report")
+        .padding(.horizontal, 8)
+        .padding(.bottom, 2)
+        .accessibilityLabel(accessibilityLabel ?? label)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+    }
+
+    @ViewBuilder
+    private func railGlyph(_ glyph: RailGlyph) -> some View {
+        switch glyph {
+        case .provider(let provider):
+            ProviderMark(provider: provider, size: 20, isSelected: true,
+                         cornerRadius: 6)
+        case .text(let symbol):
+            ZStack {
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color.white.opacity(0.08))
+                Text(symbol)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Palette.secondary.color)
+            }
+            .frame(width: 20, height: 20)
+            .accessibilityHidden(true)
+        case .overview:
+            ZStack {
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color.white.opacity(0.08))
+                VStack(spacing: 2) {
+                    ForEach(0..<2, id: \.self) { _ in
+                        HStack(spacing: 2) {
+                            ForEach(0..<2, id: \.self) { _ in
+                                RoundedRectangle(cornerRadius: 1)
+                                    .fill(Palette.secondary.color)
+                            }
+                        }
+                    }
+                }
+                .padding(5)
+            }
+            .frame(width: 20, height: 20)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private var railFooter: some View {
+        HStack(spacing: 8) {
+            SettingsOpener {
+                Text("Settings")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Palette.tertiary.color)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open settings")
+            Spacer(minLength: 4)
+            Text(UsageCoordinator.refreshStatus(prefix: "Updated",
+                                                isRefreshing: isRefreshing,
+                                                lastRefresh: lastRefresh,
+                                                now: now))
+                .font(.system(size: 10))
+                .monospacedDigit()
+                .foregroundStyle(Palette.faint.color)
+                .lineLimit(1)
+        }
+        .padding(.vertical, 12)
+        .padding(.horizontal, 18)
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(Color.white.opacity(Palette.hairline))
+                .frame(height: 1)
+        }
     }
 
     // MARK: - Detail
@@ -190,14 +227,15 @@ struct DashboardView: View {
     @ViewBuilder
     private var detailContent: some View {
         switch selection {
+        case .overview:
+            OverviewView(presentation: overview,
+                         onSelectProvider: { selection = .provider($0) },
+                         onOpenReport: { selection = .report })
         case .provider(let id):
             if let row = presentation.rows.first(where: { $0.provider == id }) {
-                ProviderDetailView(
-                    row: row,
-                    now: now,
-                    recommendation: presentation.recommendation?.summary,
-                    readiness: presentation.readinessSummary,
-                    series: seriesProvider(row.provider))
+                ProviderDetailView(row: row,
+                                   now: now,
+                                   series: seriesProvider(row.provider))
             } else {
                 placeholder("No data for this provider yet")
             }
@@ -205,31 +243,45 @@ struct DashboardView: View {
             SubscriptionReportView(presentation: report)
         case .context:
             ContextOverviewView(presentation: context)
-        case .contextList(.instructions):
-            InstructionsView(presentation: context)
-        case .contextList(let kind):
-            ContextListView(presentation: context, kind: kind,
-                            title: Self.title(for: kind))
         }
     }
 
     private func placeholder(_ text: String) -> some View {
         VStack {
             Spacer()
-            Text(text).foregroundStyle(Palette.subdued.color)
+            Text(text)
+                .font(.system(size: 12))
+                .foregroundStyle(Palette.tertiary.color)
             Spacer()
         }
         .frame(maxWidth: .infinity)
         .background(Palette.background.color)
     }
+}
 
-    // MARK: - Helpers
+/// QuotaBar's own mark: three ascending bars on a teal tile. Drawn rather than
+/// bundled so it tints with the surface it sits on.
+struct AppMark: View {
+    var size: CGFloat = 26
+    var cornerRadius: CGFloat = 7
 
-    private func worstPercent(for row: MenuBarPresentation.Row) -> Double? {
-        row.windows.map(\.usedPercent).max()
-    }
-
-    private func worstPercentText(for row: MenuBarPresentation.Row) -> String {
-        row.windows.max { $0.usedPercent < $1.usedPercent }?.percentText ?? "—"
+    var body: some View {
+        RoundedRectangle(cornerRadius: cornerRadius)
+            .fill(LinearGradient(colors: [RGB(0x2EA78F).color,
+                                          RGB(0x1F7F6C).color],
+                                 startPoint: .topLeading,
+                                 endPoint: .bottomTrailing))
+            .frame(width: size, height: size)
+            .overlay(alignment: .bottom) {
+                HStack(alignment: .bottom, spacing: size * 0.058) {
+                    ForEach([0.19, 0.31, 0.42], id: \.self) { fraction in
+                        RoundedRectangle(cornerRadius: 1)
+                            .fill(Color.white.opacity(0.95))
+                            .frame(width: size * 0.115, height: size * fraction)
+                    }
+                }
+                .padding(.bottom, size * 0.23)
+            }
+            .accessibilityHidden(true)
     }
 }

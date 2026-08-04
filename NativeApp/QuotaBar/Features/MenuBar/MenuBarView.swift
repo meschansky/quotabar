@@ -260,18 +260,12 @@ struct MenuBarView: View {
     }
 
     private func refreshStatus(prefix: String) -> some View {
-        Group {
-            if isRefreshing {
-                Text("Refreshing…")
-            } else if let lastRefresh {
-                Text("\(prefix) \(relativeTime(from: lastRefresh))")
-            } else {
-                Text("Not checked yet")
-            }
-        }
-        .font(.system(size: 10))
-        .foregroundStyle(Palette.faint.color)
-        .lineLimit(1)
+        Text(UsageCoordinator.refreshStatus(prefix: prefix,
+                                            isRefreshing: isRefreshing,
+                                            lastRefresh: lastRefresh, now: now))
+            .font(.system(size: 10))
+            .foregroundStyle(Palette.faint.color)
+            .lineLimit(1)
     }
 
     private var refreshButton: some View {
@@ -287,11 +281,5 @@ struct MenuBarView: View {
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(Palette.faint.color)
             .accessibilityLabel("Quit")
-    }
-
-    private func relativeTime(from date: Date) -> String {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .abbreviated
-        return formatter.localizedString(for: date, relativeTo: now)
     }
 }

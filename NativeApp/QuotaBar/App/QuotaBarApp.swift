@@ -4,6 +4,22 @@ enum AppIdentity {
     static let name = "QuotaBar"
     static let bundleIdentifier = "app.quotabar.QuotaBar"
     static let minimumSystemVersion = "13.0"
+
+    /// "v1.0" for the dashboard rail — major and minor only, because the patch
+    /// digit is noise at badge size. Returns nil rather than a bare "v" when a
+    /// build carries no version string.
+    static func versionBadge(shortVersion: String?) -> String? {
+        let trimmed = shortVersion?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !trimmed.isEmpty else { return nil }
+        return "v" + trimmed.split(separator: ".").prefix(2).joined(separator: ".")
+    }
+
+    /// The running build's badge, read from the bundle rather than a literal.
+    static func versionBadge(bundle: Bundle = .main) -> String? {
+        versionBadge(shortVersion: bundle.object(
+            forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
+    }
 }
 
 @main
@@ -23,7 +39,7 @@ struct QuotaBarApp: App {
         Window(AppIdentity.name, id: DashboardWindow.id) {
             DashboardRoot(environment: environment)
         }
-        .defaultSize(width: 920, height: 600)
+        .defaultSize(width: 1_080, height: 700)
 
         Window("Welcome to \(AppIdentity.name)", id: OnboardingWindow.id) {
             OnboardingRoot(environment: environment)
@@ -164,7 +180,10 @@ private struct DashboardRoot: View {
                       report: SubscriptionReportPresentation(
                         rows: environment.coordinator.advisor.subscriptions),
                       context: environment.context,
+                      overview: overview,
                       now: now,
+                      isRefreshing: environment.coordinator.isRefreshing,
+                      lastRefresh: environment.coordinator.lastRefresh,
                       seriesProvider: { series[$0] ?? HistorySeries(samples: []) })
             .task(id: environment.coordinator.lastRefresh) { await loadSeries() }
     }
@@ -175,6 +194,16 @@ private struct DashboardRoot: View {
                             advisor: environment.coordinator.advisor,
                             threshold: settings.alertThreshold,
                             now: now)
+    }
+
+    private var overview: OverviewPresentation {
+        OverviewPresentation(
+            snapshots: environment.coordinator.snapshots,
+            forecasts: environment.coordinator.forecasts,
+            advisor: environment.coordinator.advisor,
+            threshold: settings.alertThreshold,
+            subscriptionRows: environment.coordinator.advisor.subscriptions,
+            now: now)
     }
 
     private func loadSeries() async {
