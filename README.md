@@ -43,6 +43,21 @@ QuotaBar is free and open source. If it saves you from one surprise rate limit,
 zone, with a tick at your own alert threshold, a translucent forecast of where
 you will be at reset, and a countdown to each one.
 
+<img src="docs/images/overview.png" width="880"
+     alt="The Overview page. Four figures across the top: about 15 hours of
+          capacity at your pace with Codex holding the most headroom, 1 of 6
+          windows at risk, the next reset in 45 minutes, and $150 a month of
+          spend with about $30 recoverable. Below, a recommendation to use
+          Codex now for about 9 hours of typical work, with chips marking quick
+          fix and feature as ready and long run as not, beside today's work
+          plan covering 6 of 8 hours. A provider table lists Claude, Codex,
+          Grok and Gemini with their quota windows, burn rate, trend and next
+          reset; Claude is flagged as running dry 35 minutes early and Gemini
+          is marked estimated.">
+
+The dashboard is the same numbers with room to explain themselves — every
+figure traces back to a window, a burn rate, or something you entered.
+
 **Forecasts the wall.** From your own logged history it derives a burn rate and
 answers the question a percentage cannot: *will this last?*
 
@@ -60,6 +75,18 @@ session lengths.
 across completed billing periods, and a verdict: cancel, downgrade, keep or
 upgrade. Prices come only from what you enter — nothing is fetched or guessed.
 
+<img src="docs/images/subscriptions.png" width="880"
+     alt="The Subscriptions page. Total spend $150 a month across three plans,
+          39% average utilisation, $3.85 per utilised point, and about $30 a
+          month recoverable. A plans table gives each provider its price,
+          average and peak utilisation, per-period history and a verdict:
+          keep for Claude at 73/80%, keep for Codex at 41/61%, cancel for Grok
+          at 3/5% saving $30 a month, and needs data for Gemini. Each verdict
+          below carries its confidence, the number of completed periods it is
+          based on, and a Why link. A footer notes that prices come only from
+          what you enter and that QuotaBar never cancels anything for you.">
+
+
 **Warns you before it matters.** One notification per provider per reset period,
 and never for an estimated number.
 
@@ -74,6 +101,15 @@ you have not touched in 30 days.
 ### Continuity Mode
 
 Optional, off by default. When enabled, QuotaBar can prepare a **local** handoff from a recent Claude Code or Codex session to another provider with spare capacity. Message excerpts stay in memory, are never sent, and are never written into your repository. See [docs/privacy.md](docs/privacy.md#continuity-mode).
+
+<img src="docs/images/handoff.png" width="396"
+     alt="The dropdown with a Continuity suggestion. Above the provider list,
+          a card reads: Claude may run out in about 41 hours. Grok has about
+          7.2 hours available. Prepare a handoff without re-explaining the
+          project — with a note that the target capacity uses an estimated
+          pace, and a Prepare handoff button. Below it Claude, Codex, Grok and
+          Gemini each show their windows and when they are forecast to empty.">
+
 
 ## Privacy
 
