@@ -24,29 +24,32 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Private by design"].waitForExistence(timeout: 10))
     }
 
-    func testEveryPageIsReachableWithTheKeyboard() {
+    func testEveryPageIsReachable() {
         let app = launchOnboarding()
         XCTAssertTrue(app.staticTexts["Private by design"].waitForExistence(timeout: 10))
 
         app.buttons["Continue"].click()
-        XCTAssertTrue(app.staticTexts["Your providers"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Found on this Mac"].waitForExistence(timeout: 5))
 
         app.buttons["Continue"].click()
-        XCTAssertTrue(app.staticTexts["Alerts"].waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            app.staticTexts["Warn me before it matters"].waitForExistence(timeout: 5))
     }
 
     /// The whole point: refusing notifications must still finish the flow.
-    func testDecliningAlertsStillReachesTheEnd() {
+    /// The flow now ends on the alerts page itself — there is no extra
+    /// "You're all set" step to press through.
+    func testDecliningAlertsStillFinishesTheFlow() {
         let app = launchOnboarding()
         XCTAssertTrue(app.staticTexts["Private by design"].waitForExistence(timeout: 10))
         app.buttons["Continue"].click()
         app.buttons["Continue"].click()
 
         XCTAssertTrue(app.buttons["Not now"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Open Dashboard"].exists)
         app.buttons["Not now"].click()
 
-        XCTAssertTrue(app.staticTexts["You're all set"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Done"].exists)
+        XCTAssertTrue(app.statusItems.firstMatch.waitForExistence(timeout: 5))
     }
 
     func testProviderDetectionIsShownPerProvider() {
@@ -65,8 +68,8 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Private by design"].waitForExistence(timeout: 10))
         app.buttons["Continue"].click()
         app.buttons["Continue"].click()
-        app.buttons["Not now"].click()
-        app.buttons["Done"].click()
+        XCTAssertTrue(app.buttons["Open Dashboard"].waitForExistence(timeout: 5))
+        app.buttons["Open Dashboard"].click()
 
         XCTAssertTrue(app.statusItems.firstMatch.waitForExistence(timeout: 5))
     }

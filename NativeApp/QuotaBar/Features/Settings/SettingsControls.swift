@@ -60,6 +60,13 @@ enum ProviderConnectionLabel {
         }
     }
 
+    /// The chip form used in onboarding, where the row is too narrow to carry
+    /// the provenance clause as well.
+    static func shortText(_ provider: ProviderID,
+                          state: ConnectionState?) -> String {
+        state == .connected ? "Connected" : text(provider, state: state)
+    }
+
     /// An estimate is amber even when the CLI is perfectly reachable: the
     /// caution is about the number, not the connection.
     static func tint(_ provider: ProviderID, state: ConnectionState?) -> RGB {
