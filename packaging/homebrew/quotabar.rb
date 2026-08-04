@@ -9,11 +9,11 @@
 # Once the project is notable enough for homebrew/homebrew-cask, the same file
 # can be submitted there and the tap becomes unnecessary.
 cask "quotabar" do
-  version "1.0.0"
-  # shasum -a 256 of the notarised QuotaBar-1.0.0.dmg published on the v1.0.0
+  version "1.1.0"
+  # shasum -a 256 of the notarised QuotaBar-1.1.0.dmg published on the v1.1.0
   # release. Verified to contain QuotaBar.app, signed by Developer ID
   # Application: Biswajit Bastia (8Z3H6QBCHK) and accepted by Gatekeeper.
-  sha256 "0e191335c0e82cdfa201052fff8a5feaa12541e9f781cfba313c1b76d4b8bd11"
+  sha256 "d953322d5372a919afbcb01c85e67270944deb05b8bcdb0f9b2272e1b8f419e8"
 
   url "https://github.com/bbastia/quotabar/releases/download/v#{version}/QuotaBar-#{version}.dmg",
       verified: "github.com/bbastia/quotabar/"
