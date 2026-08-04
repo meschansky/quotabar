@@ -89,7 +89,7 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["Continue"].click()
 
         XCTAssertTrue(app.staticTexts["OTHER PROVIDERS"].waitForExistence(timeout: 5))
-        let addClaude = app.buttons["Add Claude"]
+        let addClaude = app.buttons["Add manually Claude"]
         XCTAssertTrue(addClaude.exists)
         addClaude.click()
         XCTAssertTrue(app.buttons["Remove Claude"].waitForExistence(timeout: 5))

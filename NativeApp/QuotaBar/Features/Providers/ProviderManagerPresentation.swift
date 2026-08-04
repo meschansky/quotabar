@@ -9,18 +9,22 @@ struct ProviderManagerPresentation: Equatable, Sendable {
 
         var id: ProviderID { entry.id }
         var canEnable: Bool { entry.supportStatus == .usageSupported }
-        var actionTitle: String { isEnabled ? "Remove" : "Add" }
+        var isRecommended: Bool { id == .claude && discoveryState.isDetected }
+        var actionTitle: String {
+            if isEnabled { return "Remove" }
+            return discoveryState.isDetected ? "Add" : "Add manually"
+        }
 
         var statusText: String {
             if isEnabled { return isPrimary ? "Primary · Tracking" : "Tracking" }
-            if !canEnable { return "Usage support coming soon" }
+            if !canEnable { return "Unsupported" }
             return switch discoveryState {
             case .detecting: "Checking this Mac…"
-            case .installedAndReady: "Ready to add"
-            case .installedNeedsSetup: "Setup needed"
-            case .notInstalled: "Not found on this Mac"
-            case .unavailable: "Could not check"
-            case .usageIntegrationUnsupported: "Usage support coming soon"
+            case .installedAndReady: "Ready"
+            case .installedNeedsSetup: "Needs login"
+            case .notInstalled: "Not installed"
+            case .unavailable: "Unavailable"
+            case .usageIntegrationUnsupported: "Unsupported"
             }
         }
 

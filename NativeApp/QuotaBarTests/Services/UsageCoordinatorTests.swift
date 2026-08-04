@@ -140,15 +140,20 @@ final class UsageCoordinatorTests: XCTestCase {
         let providers: [any UsageProvider] = [
             FakeProvider.healthy(.claude), FakeProvider.healthy(.codex),
         ]
-        let (coordinator, _) = try makeCoordinator(providers: providers)
+        let (coordinator, store) = try makeCoordinator(providers: providers)
         await coordinator.refresh()
         XCTAssertEqual(coordinator.snapshots.map(\.provider), [.claude, .codex])
+        let samplesBeforeDisable = try await store.samples(provider: .codex)
+        XCTAssertEqual(samplesBeforeDisable.count, 1)
 
         settings.setProviderEnabled(.codex, enabled: false)
         await coordinator.refresh()
 
         XCTAssertEqual(coordinator.snapshots.map(\.provider), [.claude])
         XCTAssertNil(coordinator.snapshot(for: .codex))
+        let samplesAfterDisable = try await store.samples(provider: .codex)
+        XCTAssertEqual(samplesAfterDisable.count, 1,
+                       "disabling must preserve retained history")
     }
 
     // MARK: - Isolation

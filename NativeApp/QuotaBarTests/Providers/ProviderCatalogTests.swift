@@ -147,4 +147,21 @@ final class ProviderSelectionSettingsTests: XCTestCase {
         XCTAssertFalse(settings.hasInitializedProviderSelection)
         XCTAssertEqual(settings.enabledProviderIDs, [])
     }
+
+    func testDisableAndReenablePreservePlanAndAlertPreferences() throws {
+        let (settings, defaults, suiteName) = try isolatedStore()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        settings.replaceProviderSelection(enabled: [.claude, .codex],
+                                          primary: .claude)
+        settings.plans[.codex] = SubscriptionPlan(
+            name: "Plus", monthlyCost: 20, currency: "USD")
+        settings.setAlertsEnabled(false, for: .codex)
+
+        settings.setProviderEnabled(.codex, enabled: false)
+        settings.setProviderEnabled(.codex, enabled: true)
+
+        XCTAssertEqual(settings.plans[.codex]?.name, "Plus")
+        XCTAssertEqual(settings.plans[.codex]?.monthlyCost, 20)
+        XCTAssertFalse(settings.alertsEnabled(for: .codex))
+    }
 }

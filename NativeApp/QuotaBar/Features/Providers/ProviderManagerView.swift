@@ -32,6 +32,13 @@ struct ProviderManagerView: View {
                        presentation.otherRows.isEmpty {
                         emptySearch
                     } else {
+                        if presentation.foundRows.isEmpty {
+                            Text("Install or sign in to a supported coding CLI, then choose Check again. QuotaBar never signs in or installs tools for you.")
+                                .font(.system(size: 10))
+                                .foregroundStyle(Palette.tertiary.color)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityLabel("No supported coding CLI found. QuotaBar never signs in or installs tools for you.")
+                        }
                         providerSection("WE FOUND", rows: presentation.foundRows)
                         providerSection("OTHER PROVIDERS", rows: presentation.otherRows)
                     }
@@ -116,18 +123,21 @@ struct ProviderManagerView: View {
                     Text(row.entry.displayName)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Palette.foreground.color)
+                    if row.isRecommended {
+                        Text("Recommended")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(Palette.accent.color)
+                    }
+                }
+                HStack(spacing: 6) {
                     Text(row.statusText)
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(statusTint(row).color)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(statusTint(row).color.opacity(0.12),
-                                    in: Capsule())
+                    Text(row.detailText)
+                        .font(.system(size: 10))
+                        .foregroundStyle(Palette.tertiary.color)
+                        .lineLimit(compact ? 1 : 2)
                 }
-                Text(row.detailText)
-                    .font(.system(size: 10))
-                    .foregroundStyle(Palette.tertiary.color)
-                    .lineLimit(compact ? 1 : 2)
             }
             Spacer(minLength: 8)
             if row.isEnabled, !row.isPrimary {

@@ -85,10 +85,18 @@ struct DashboardView: View {
                 onCheckAgain: onCheckProvidersAgain)
         }
         .onChange(of: enabledProviders) { providers in
-            guard case .provider(let selectedProvider) = selection,
-                  !providers.contains(selectedProvider) else { return }
-            selection = .overview
+            selection = Self.selectionAfterProviderChange(
+                current: selection, enabledProviders: providers)
         }
+    }
+
+    static func selectionAfterProviderChange(
+        current: DashboardSelection,
+        enabledProviders: Set<ProviderID>
+    ) -> DashboardSelection {
+        guard case .provider(let provider) = current,
+              !enabledProviders.contains(provider) else { return current }
+        return .overview
     }
 
     // MARK: - Rail

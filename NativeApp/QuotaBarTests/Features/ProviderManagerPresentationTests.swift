@@ -17,6 +17,7 @@ final class ProviderManagerPresentationTests: XCTestCase {
                        [.codex, .grok, .gemini, .kiro, .qwen, .copilot])
         XCTAssertTrue(presentation.foundRows[0].isEnabled)
         XCTAssertTrue(presentation.foundRows[0].isPrimary)
+        XCTAssertTrue(presentation.foundRows[0].isRecommended)
     }
 
     func testUnsupportedProvidersExplainWhyTheyCannotBeEnabled() throws {
@@ -26,7 +27,7 @@ final class ProviderManagerPresentationTests: XCTestCase {
         let row = try XCTUnwrap(presentation.row(for: .copilot))
 
         XCTAssertFalse(row.canEnable)
-        XCTAssertEqual(row.statusText, "Usage support coming soon")
+        XCTAssertEqual(row.statusText, "Unsupported")
         XCTAssertTrue(row.detailText.contains("No stable usage source"))
     }
 
@@ -37,8 +38,8 @@ final class ProviderManagerPresentationTests: XCTestCase {
         let row = try XCTUnwrap(presentation.row(for: .codex))
 
         XCTAssertTrue(row.canEnable)
-        XCTAssertEqual(row.statusText, "Not found on this Mac")
-        XCTAssertEqual(row.actionTitle, "Add")
+        XCTAssertEqual(row.statusText, "Not installed")
+        XCTAssertEqual(row.actionTitle, "Add manually")
     }
 
     func testSearchMatchesProviderNameAndDescriptionAndPreservesSections() {
@@ -65,7 +66,7 @@ final class ProviderManagerPresentationTests: XCTestCase {
             discoveryStates: [.claude: .unavailable("Local check failed")],
             enabledProviders: [], primaryProvider: nil)
         XCTAssertEqual(try XCTUnwrap(failed.row(for: .claude)).statusText,
-                       "Could not check")
+                       "Unavailable")
     }
 
     @MainActor
