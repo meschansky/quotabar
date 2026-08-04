@@ -83,19 +83,30 @@ final class AppLaunchTests: XCTestCase {
     }
 
     @MainActor
-    func testDetectProvidersRefreshesThePublishedCache() async throws {
+    func testDiscoveryRefreshesItsOwnPublishedCacheWithoutCredentialDetection()
+        async throws {
         let settings = SettingsStore(defaults: try XCTUnwrap(
             UserDefaults(suiteName: "connection-detect-\(UUID().uuidString)")))
+        let detections = DetectionCounter()
+        let discovery = ProviderDiscoveryService { entry in
+            ProviderDiscoveryEvidence(executableFound: entry.id == .claude,
+                                      configurationFound: entry.id == .claude)
+        }
         let environment = AppEnvironment(
             settings: settings,
             history: try HistoryStore(path: ":memory:"),
-            providers: [FixtureProvider(id: .codex,
-                                        failure: .notInstalled("fixture"))])
+            providers: [CredentialProbeProvider(detections: detections)],
+            discoveryService: discovery)
 
-        let returned = await environment.detectProviders()
+        XCTAssertTrue(environment.discoveryStates.isEmpty)
+        let returned = await environment.discoverProviders()
 
-        XCTAssertEqual(returned, [.codex: .notInstalled])
-        XCTAssertEqual(environment.connectionStates, returned)
+        XCTAssertEqual(returned[.claude], .installedAndReady)
+        XCTAssertEqual(returned[.codex], .notInstalled)
+        XCTAssertEqual(environment.discoveryStates, returned)
+        let detectionCount = await detections.count
+        XCTAssertEqual(detectionCount, 0,
+                       "local discovery must never ask adapters for credentials")
     }
 
     @MainActor

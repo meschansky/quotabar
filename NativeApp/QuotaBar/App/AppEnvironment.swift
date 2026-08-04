@@ -21,6 +21,7 @@ final class AppEnvironment: ObservableObject {
     @Published private(set) var startupError: String?
     @Published private(set) var didImportLegacyData = false
     @Published private(set) var connectionStates: [ProviderID: ConnectionState] = [:]
+    @Published private(set) var discoveryStates: [ProviderID: ProviderDiscoveryState] = [:]
 
     /// Everything the context pages show. Empty until the first
     /// `refreshContext()` completes.
@@ -32,15 +33,19 @@ final class AppEnvironment: ObservableObject {
     /// the real home directory; production always uses the real one.
     private let homeDirectory: URL
     private let providers: [any UsageProvider]
+    private let discoveryService: ProviderDiscoveryService
 
     init(settings: SettingsStore = SettingsStore(),
          history: HistoryStore? = nil,
          providers: [any UsageProvider]? = nil,
+         discoveryService: ProviderDiscoveryService? = nil,
          homeDirectory: URL = URL(fileURLWithPath: NSHomeDirectory())) {
         self.settings = settings
         self.homeDirectory = homeDirectory
         let configuredProviders = providers ?? Self.liveProviders(settings: settings)
         self.providers = configuredProviders
+        self.discoveryService = discoveryService
+            ?? ProviderDiscoveryService.live(homeDirectory: homeDirectory)
 
         let store: HistoryStore
         var failure: String?
@@ -85,6 +90,7 @@ final class AppEnvironment: ObservableObject {
     func start() async {
         guard !hasStarted else { return }
         hasStarted = true
+        await prepareProviderSelectionIfNeeded()
         importPlansIfNeeded()
         await importLegacyDataIfNeeded()
         // Asked for only because the user turned alerts on, never at first launch.
@@ -132,14 +138,15 @@ final class AppEnvironment: ObservableObject {
         await refreshContext()
     }
 
-    /// Asks each provider whether it could report at all. This is an explicit
-    /// probe; normal refreshes reuse their fetch results instead.
-    func detectProviders() async -> [ProviderID: ConnectionState] {
-        var states: [ProviderID: ConnectionState] = [:]
-        for provider in providers {
-            states[provider.id] = await provider.detect()
-        }
-        connectionStates = states
+    /// Performs only cached, local installation discovery. Provider adapters
+    /// are deliberately not consulted because some of them read credentials.
+    @discardableResult
+    func discoverProviders(force: Bool = false) async
+        -> [ProviderID: ProviderDiscoveryState] {
+        discoveryStates = Dictionary(uniqueKeysWithValues:
+            ProviderCatalog.entries.map { ($0.id, .detecting) })
+        let states = await discoveryService.discover(force: force)
+        discoveryStates = states
         return states
     }
 
@@ -173,6 +180,16 @@ final class AppEnvironment: ObservableObject {
     }
 
     private var hasStarted = false
+
+    private func prepareProviderSelectionIfNeeded() async {
+        settings.migrateProviderSelectionIfNeeded(
+            isExistingUser: settings.hasCompletedOnboarding,
+            retainedProviders: Set(settings.plans.keys))
+        guard !settings.hasInitializedProviderSelection else { return }
+        let states = await discoverProviders()
+        settings.initializeProviderSelection(
+            readyProviders: ProviderDiscoveryService.readyProviders(in: states))
+    }
 
     /// Brings the SwiftBar widget's history across on first launch. The source
     /// files are only read; the widget keeps working either way.

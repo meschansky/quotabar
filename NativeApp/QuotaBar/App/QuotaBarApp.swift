@@ -94,7 +94,7 @@ private struct OnboardingRoot: View {
                 environment.completeOnboarding()
                 dismiss()
             })
-            .task { _ = await environment.detectProviders() }
+            .task { _ = await environment.discoverProviders() }
     }
 }
 
@@ -265,6 +265,7 @@ extension AppEnvironment {
                 ?? .standard)
         return AppEnvironment(settings: settings,
                               history: try? HistoryStore(path: ":memory:"),
-                              providers: fixture.providers)
+                              providers: fixture.providers,
+                              discoveryService: fixture.discoveryService)
     }
 }

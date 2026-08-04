@@ -44,6 +44,15 @@ enum UIFixture: String, CaseIterable {
              FixtureProvider(id: .codex, percentages: [("5h", 5)])]
         }
     }
+
+    var discoveryService: ProviderDiscoveryService {
+        let detected = Set(providers.map(\.id))
+        return ProviderDiscoveryService { entry in
+            ProviderDiscoveryEvidence(
+                executableFound: detected.contains(entry.id),
+                configurationFound: detected.contains(entry.id))
+        }
+    }
 }
 
 /// A provider that returns whatever the fixture says.
