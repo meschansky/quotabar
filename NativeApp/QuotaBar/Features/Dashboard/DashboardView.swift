@@ -11,6 +11,9 @@ struct DashboardView: View {
     /// and learned rates rather than a pre-derived presentation.
     var snapshots: [UsageSnapshot] = []
     var advisor = AdvisorSummary()
+    var todayPlan: TodayPlanPresentation?
+    var currentGoalHours: Double = DailyGoalLimits.fallbackHours
+    var onAdjustGoal: (Double) -> Void = { _ in }
     var isRefreshing = false
     var lastRefresh: Date?
     var seriesProvider: (ProviderID) -> HistorySeries = { _ in
@@ -26,6 +29,9 @@ struct DashboardView: View {
          now: Date,
          snapshots: [UsageSnapshot] = [],
          advisor: AdvisorSummary = AdvisorSummary(),
+         todayPlan: TodayPlanPresentation? = nil,
+         currentGoalHours: Double = DailyGoalLimits.fallbackHours,
+         onAdjustGoal: @escaping (Double) -> Void = { _ in },
          isRefreshing: Bool = false,
          lastRefresh: Date? = nil,
          selection: DashboardSelection = .default,
@@ -39,6 +45,9 @@ struct DashboardView: View {
         self.now = now
         self.snapshots = snapshots
         self.advisor = advisor
+        self.todayPlan = todayPlan
+        self.currentGoalHours = currentGoalHours
+        self.onAdjustGoal = onAdjustGoal
         self.isRefreshing = isRefreshing
         self.lastRefresh = lastRefresh
         self.seriesProvider = seriesProvider
@@ -239,8 +248,12 @@ struct DashboardView: View {
         switch selection {
         case .overview:
             OverviewView(presentation: overview,
+                         todayPlan: todayPlan,
+                         currentGoalHours: currentGoalHours,
                          onSelectProvider: { selection = .provider($0) },
-                         onOpenReport: { selection = .report })
+                         onOpenReport: { selection = .report },
+                         onPlanTask: { selection = .planner },
+                         onAdjustGoal: onAdjustGoal)
         case .planner:
             TaskPlannerView(snapshots: snapshots, advisor: advisor,
                             threshold: presentation.threshold, now: now)

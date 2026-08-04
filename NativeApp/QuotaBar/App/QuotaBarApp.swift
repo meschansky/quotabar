@@ -202,6 +202,9 @@ private struct DashboardRoot: View {
                       now: now,
                       snapshots: environment.coordinator.snapshots,
                       advisor: environment.coordinator.advisor,
+                      todayPlan: todayPlan,
+                      currentGoalHours: goalHours,
+                      onAdjustGoal: { settings.setDailyWorkGoal($0, now: now) },
                       isRefreshing: environment.coordinator.isRefreshing,
                       lastRefresh: environment.coordinator.lastRefresh,
                       seriesProvider: { series[$0] ?? HistorySeries(samples: []) })
@@ -214,6 +217,25 @@ private struct DashboardRoot: View {
                             advisor: environment.coordinator.advisor,
                             threshold: settings.alertThreshold,
                             now: now)
+    }
+
+    /// Today's goal, or whatever the plan resolved to when none is set.
+    private var goalHours: Double {
+        settings.dailyWorkGoal(now: now)?.targetHours
+            ?? todayPlanModel.targetHours
+    }
+
+    private var todayPlanModel: DailyPlan {
+        DailyPlanEngine().plan(
+            userTargetHours: settings.dailyWorkGoal(now: now)?.targetHours,
+            snapshots: environment.coordinator.snapshots,
+            forecasts: environment.coordinator.forecasts,
+            advisor: environment.coordinator.advisor,
+            now: now, calendar: .current)
+    }
+
+    private var todayPlan: TodayPlanPresentation {
+        TodayPlanPresentation(plan: todayPlanModel, now: now)
     }
 
     private var overview: OverviewPresentation {

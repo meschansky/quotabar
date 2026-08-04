@@ -7,6 +7,11 @@ import Foundation
 /// present, so a normal launch is unaffected.
 enum UIFixture: String, CaseIterable {
     case healthy, warning, allError, learning
+    /// Copilot states: a roomy provider beside a tight one, nothing learned
+    /// yet, a day the measurable capacity cannot cover, and an inferred quota
+    /// with nothing measured beside it.
+    case plannerReady, plannerLearning, noProviderFits, resetMakesTaskFit
+    case approximateOnly, goalPartiallyCovered
 
     static func fromLaunchArguments(
         _ arguments: [String] = CommandLine.arguments
@@ -42,6 +47,26 @@ enum UIFixture: String, CaseIterable {
             // One reading each: enough to show percentages, not enough to advise.
             [FixtureProvider(id: .claude, percentages: [("5h", 12)]),
              FixtureProvider(id: .codex, percentages: [("5h", 5)])]
+        case .plannerReady, .plannerLearning:
+            [FixtureProvider(id: .claude, percentages: [("5h", 78), ("week", 55)]),
+             FixtureProvider(id: .codex, percentages: [("5h", 14), ("week", 22)]),
+             FixtureProvider(id: .grok, percentages: [("week", 30)]),
+             FixtureProvider(id: .gemini, percentages: [("~day", 38)],
+                             approximate: true)]
+        case .noProviderFits, .goalPartiallyCovered:
+            [FixtureProvider(id: .claude, percentages: [("5h", 96), ("week", 91)]),
+             FixtureProvider(id: .codex, percentages: [("5h", 93), ("week", 89)]),
+             FixtureProvider(id: .grok, percentages: [("week", 95)])]
+        case .resetMakesTaskFit:
+            // Nearly spent, but the five-hour window turns over shortly.
+            [FixtureProvider(id: .claude, percentages: [("5h", 97)]),
+             FixtureProvider(id: .codex, percentages: [("5h", 88), ("week", 76)])]
+        case .approximateOnly:
+            [FixtureProvider(id: .gemini, percentages: [("~day", 24)],
+                             approximate: true),
+             FixtureProvider(id: .claude,
+                             failure: .needsLogin("re-login: open Claude Code")),
+             FixtureProvider(id: .codex, failure: .notInstalled("codex CLI not found"))]
         }
     }
 }

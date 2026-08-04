@@ -7,8 +7,14 @@ import SwiftUI
 /// `OverviewPresentation`; this file only lays them out.
 struct OverviewView: View {
     let presentation: OverviewPresentation
+    /// Nil until the daily plan can be computed, so the card is absent rather
+    /// than showing a goal against no capacity.
+    var todayPlan: TodayPlanPresentation?
+    var currentGoalHours: Double = DailyGoalLimits.fallbackHours
     var onSelectProvider: (ProviderID) -> Void = { _ in }
     var onOpenReport: () -> Void = {}
+    var onPlanTask: () -> Void = {}
+    var onAdjustGoal: (Double) -> Void = { _ in }
 
     private let columns = [GridItem(.flexible(), spacing: 14),
                            GridItem(.flexible(), spacing: 14)]
@@ -18,6 +24,12 @@ struct OverviewView: View {
             VStack(alignment: .leading, spacing: 16) {
                 header
                 banner
+                if let todayPlan {
+                    TodayPlanCard(presentation: todayPlan,
+                                  onPlanTask: onPlanTask,
+                                  onAdjustGoal: onAdjustGoal,
+                                  currentGoalHours: currentGoalHours)
+                }
                 LazyVGrid(columns: columns, spacing: 14) {
                     ForEach(presentation.cards) { providerCard($0) }
                 }
