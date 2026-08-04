@@ -315,7 +315,8 @@ h1 em {
 .bar .fill  {
     background: var(--c);
     transform-origin: left center;
-    animation: grow 7s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+    animation: grow 7s cubic-bezier(0.2, 0.8, 0.2, 1) infinite,
+               zone 7s linear infinite;
 }
 
 /* The window filling and resetting, on a loop — the bar is the product, so
@@ -324,6 +325,23 @@ h1 em {
     0%           { transform: scaleX(0); }
     18%, 80%     { transform: scaleX(1); }
     100%         { transform: scaleX(0); }
+}
+
+/* The zone flip, which is the point of the whole graphic: the window is
+   healthy until it crosses the line the app promises to warn at, and red
+   afterwards. The offsets are where the eased fill actually reaches the 85%
+   marker — the fill spans 95% of the bar, so it crosses at scaleX 0.8947,
+   which the easing puts at 6.93% of the loop on the way up and 80.52% on the
+   way back down. The paired offsets a hundredth apart make each change a
+   flip rather than a fade.
+
+   The colours are literals rather than var(--ok) and var(--red): a var()
+   inside @keyframes does not resolve, which is the bug that had this bar
+   rendering empty in the first place. Keep them in step with :root. */
+@keyframes zone {
+    0%,      6.92%  { background-color: #37b992; }
+    6.93%,  80.51%  { background-color: #e35d55; }
+    80.52%, 100%    { background-color: #37b992; }
 }
 
 @keyframes ghost {
