@@ -9,10 +9,12 @@
     --line: #262a33;
     --fg: #eceef2;
     --sub: #8b8f99;
-    --accent: #35c4a8;
+    /* The app's semantic tokens, kept in step with Palette.swift. */
+    --accent: #3cc5ab;
     --track: #262931;
-    --amber: #f5c242;
-    --red: #e8483f;
+    --ok: #37b992;
+    --amber: #e2a13d;
+    --red: #e35d55;
 
     --mono: ui-monospace, "SF Mono", SFMono-Regular, "JetBrains Mono", Menlo,
             Consolas, monospace;
@@ -217,44 +219,43 @@ h1 em {
 }
 .pct span { font-size: 0.4em; color: var(--sub); margin-left: 0.15em; }
 
-/* Sixteen segments, cool to warm — the same ramp the app draws. */
-.gauge {
-    display: grid;
-    grid-template-columns: repeat(16, 1fr);
-    gap: 3px;
+/* One bar, one colour, chosen by zone — the same shape the app draws. The
+   ghost sits under the fill from the same left edge, so it reads as the
+   fill's future extension rather than a second bar. */
+.bar {
     position: relative;
+    height: 26px;
     margin-bottom: 0.5rem;
 }
 
-.gauge i {
-    display: block;
-    height: 26px;
+.bar i {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 0;
+    width: var(--w);
     border-radius: 3px;
-    background: var(--track);
-    transform-origin: bottom;
+    animation: grow 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
-.gauge i.on {
-    background: var(--c);
-    animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-    animation-delay: var(--d);
+.bar .track { width: 100%; background: var(--track); animation: none; }
+.bar .ghost { background: var(--c); opacity: 0.26; }
+.bar .fill  { background: var(--c); }
+
+@keyframes grow {
+    from { width: 0; }
+    to   { width: var(--w); }
 }
 
-@keyframes rise {
-    from { transform: scaleY(0.25); background: var(--track); }
-    to   { transform: scaleY(1); background: var(--c); }
-}
-
-/* The 85% line: the app marks it, so the site marks it. */
-.gauge::after {
+/* The alert threshold, spanning the full height as it does in the app. */
+.bar::after {
     content: "";
     position: absolute;
     left: 85%;
-    top: -6px;
-    bottom: -6px;
+    top: 0;
+    bottom: 0;
     width: 1px;
-    background: var(--red);
-    opacity: 0.9;
+    background: rgba(255, 255, 255, 0.3);
 }
 
 .gauge-legend {
@@ -426,6 +427,6 @@ footer nav { gap: 1.2rem; flex-wrap: wrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .gauge i.on { animation: none; }
+    .bar i { animation: none; }
     * { transition: none !important; }
 }

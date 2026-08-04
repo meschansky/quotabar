@@ -60,7 +60,9 @@
     </div>
     <p class="fineprint">macOS 13 or later · Apple Silicon &amp; Intel · signed and notarised</p>
 
-    <!-- The same sixteen-segment gauge the app draws, same ramp, same 85% line. -->
+    <!-- The same capacity bar the app draws: one zone colour, a translucent
+         ghost for where the current pace lands at reset, and the alert
+         threshold marked where the app has promised to warn. -->
     <div class="readout" role="img"
          aria-label="Claude's five-hour window at 95 percent used, forecast to run out about 40 minutes before it resets.">
         <div class="readout-head">
@@ -68,28 +70,15 @@
             <div class="pct">95<span>%</span></div>
         </div>
 
-        <div class="gauge" aria-hidden="true">
-            <i class="on" style="--c:#3b82f6; --d:0.00s"></i>
-            <i class="on" style="--c:#3b82f6; --d:0.03s"></i>
-            <i class="on" style="--c:#38a8e8; --d:0.06s"></i>
-            <i class="on" style="--c:#38a8e8; --d:0.09s"></i>
-            <i class="on" style="--c:#35c4a8; --d:0.12s"></i>
-            <i class="on" style="--c:#35c4a8; --d:0.15s"></i>
-            <i class="on" style="--c:#4fc47f; --d:0.18s"></i>
-            <i class="on" style="--c:#4fc47f; --d:0.21s"></i>
-            <i class="on" style="--c:#f5c242; --d:0.24s"></i>
-            <i class="on" style="--c:#f5c242; --d:0.27s"></i>
-            <i class="on" style="--c:#f0913a; --d:0.30s"></i>
-            <i class="on" style="--c:#f0913a; --d:0.33s"></i>
-            <i class="on" style="--c:#e8613c; --d:0.36s"></i>
-            <i class="on" style="--c:#e8613c; --d:0.39s"></i>
-            <i class="on" style="--c:#e8483f; --d:0.42s"></i>
-            <i></i>
+        <div class="bar" aria-hidden="true" style="--c:var(--red)">
+            <i class="track"></i>
+            <i class="ghost" style="--w:100%"></i>
+            <i class="fill" style="--w:95%"></i>
         </div>
-        <div class="gauge-legend"><span>0%</span><span>85% danger line</span></div>
+        <div class="gauge-legend"><span>0%</span><span>85% alert threshold</span></div>
 
         <div class="verdict">
-            <div class="warn">empty in ~40m — 39m before reset</div>
+            <div class="warn">Empty in ~40m — 39m before reset</div>
             <div class="dim">6.5%/h now · safe ≤4.1%/h</div>
         </div>
     </div>
@@ -110,15 +99,16 @@
         </div>
 <pre><span class="d">Claude</span>
   5h    <span class="r">▓▓▓▓▓▓▓░</span>  95%   <span class="d">resets in 45m</span>
-        <span class="r">empty in ~40m — 39m before reset</span>
+        <span class="r">Empty in ~40m — 39m before reset</span>
         <span class="d">6.5%/h now · safe ≤4.1%/h</span>
 
   week  <span class="a">▓▓▓▓▓░░░</span>  64%   <span class="d">resets in 4d 2h</span>
-        <span class="g">lasts to reset with 30% spare</span>
+        <span class="g">On pace · 30% spare at reset</span>
         <span class="d">0.4%/h now · safe ≤2.1%/h</span>
 
-<span class="g">Use Codex now (≈9h) · fallback Grok (≈6h)</span>
-<span class="d">Ready for:</span> quick fix <span class="g">✓</span> <span class="d">·</span> feature <span class="g">✓</span> <span class="d">·</span> long run <span class="r">✗</span>
+<span class="g">Use Codex now</span>  <span class="g">≈9h left at your pace</span>
+<span class="d">Fallback Grok ≈6h · from your typical session lengths</span>
+quick fix <span class="g">✓</span>  feature <span class="g">✓</span>  long run <span class="r">✕</span>
 </pre>
     </div>
 </section>
@@ -145,6 +135,18 @@
             <h3>Audits your subscriptions</h3>
             <p>Peak and average use across completed billing periods, with a verdict:
                cancel, downgrade, keep or upgrade.</p>
+        </div>
+        <div class="cell">
+            <h3>Simulates the task first</h3>
+            <p>Say how long the work will take and how many sessions you will run.
+               Every provider is projected against its live readings: fits, tight,
+               or will not finish.</p>
+        </div>
+        <div class="cell">
+            <h3>Counts what loads before you type</h3>
+            <p>A read-only ledger of the instruction files, skills, agents, plugins
+               and MCP servers entering your context, and the token cost each one
+               carries.</p>
         </div>
     </div>
 </section>
