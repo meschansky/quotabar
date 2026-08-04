@@ -68,7 +68,7 @@ final class UsageCoordinatorTests: XCTestCase {
     // MARK: - Concurrency
 
     func testAllProvidersRefreshConcurrently() async throws {
-        let providers: [any UsageProvider] = ProviderID.allCases.map {
+        let providers: [any UsageProvider] = ProviderCatalog.usageSupportedIDs.map {
             FakeProvider.healthy($0, delay: .milliseconds(300))
         }
         let (coordinator, _) = try makeCoordinator(providers: providers)
@@ -134,7 +134,8 @@ final class UsageCoordinatorTests: XCTestCase {
         ]
         let (coordinator, _) = try makeCoordinator(providers: providers)
         await coordinator.refresh()
-        XCTAssertEqual(coordinator.snapshots.map(\.provider), ProviderID.allCases)
+        XCTAssertEqual(coordinator.snapshots.map(\.provider),
+                       ProviderCatalog.usageSupportedIDs)
     }
 
     // MARK: - Stale fallback

@@ -68,7 +68,8 @@ final class OverviewPresentationTests: XCTestCase {
             snapshot(.grok, windows: [("week", 34, 3_600, false)]),
             snapshot(.claude, windows: [("5h", 95, 2_700, false)]),
         ], now: now)
-        XCTAssertEqual(presentation.cards.map(\.provider), ProviderID.allCases)
+        XCTAssertEqual(presentation.cards.map(\.provider),
+                       ProviderCatalog.usageSupportedIDs)
         XCTAssertEqual(presentation.cards.map(\.percentText), ["95%", "—", "34%", "—"])
         XCTAssertNil(presentation.cards[1].usedPercent)
         XCTAssertNotNil(presentation.cards[1].recoveryText)

@@ -70,6 +70,8 @@ enum RecoveryAction {
             "Run Grok once. Its usage comes from the billing log it writes."
         case (.gemini, _):
             "Install or run Gemini CLI. Its figures stay approximate either way."
+        case (.kimi, _), (.kiro, _), (.qwen, _), (.copilot, _):
+            ProviderCatalog.entry(for: provider)?.setupInstructions
         }
     }
 }

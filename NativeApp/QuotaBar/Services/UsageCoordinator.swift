@@ -84,7 +84,7 @@ final class UsageCoordinator: ObservableObject {
 
         var fresh: [UsageSnapshot] = []
         var connectionStates: [ProviderID: ConnectionState] = [:]
-        for provider in ProviderID.allCases {
+        for provider in ProviderCatalog.usageSupportedIDs {
             guard let result = results[provider] else { continue }
             switch result {
             case .success(let snapshot):

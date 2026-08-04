@@ -90,7 +90,7 @@ struct DiagnosticsExporter: Sendable {
             architecture: Self.architecture,
             generatedAt: now,
             historySampleCount: historySampleCount,
-            providers: ProviderID.allCases.map { provider in
+            providers: ProviderCatalog.usageSupportedIDs.map { provider in
                 let snapshot = snapshots.first { $0.provider == provider }
                 return ProviderDiagnostic(
                     provider: provider.rawValue,

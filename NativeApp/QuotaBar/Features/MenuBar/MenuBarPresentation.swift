@@ -313,7 +313,7 @@ struct MenuBarPresentation: Equatable, Sendable {
 
         // Providers always appear in the same order, whatever order they
         // finished refreshing in.
-        rows = ProviderID.allCases.compactMap { provider in
+        rows = ProviderCatalog.usageSupportedIDs.compactMap { provider in
             guard let snapshot = snapshots.first(where: { $0.provider == provider })
             else { return nil }
             let windowForecasts = forecasts[provider] ?? []
@@ -386,7 +386,7 @@ struct MenuBarPresentation: Equatable, Sendable {
     func emptyRows(
         connectionStates: [ProviderID: ConnectionState]
     ) -> [EmptyRow] {
-        ProviderID.allCases.compactMap { provider in
+        ProviderCatalog.usageSupportedIDs.compactMap { provider in
             guard let state = connectionStates[provider] else { return nil }
             let snapshot = rows.first(where: { $0.provider == provider })
             if state == .connected {

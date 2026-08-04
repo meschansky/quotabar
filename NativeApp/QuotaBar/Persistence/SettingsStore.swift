@@ -46,6 +46,9 @@ final class SettingsStore: ObservableObject, @unchecked Sendable {
         static let hasImportedPlans = "hasImportedPlans"
         static let sessionEvidenceEnabled = "sessionEvidenceEnabled"
         static let dailyWorkGoal = "dailyWorkGoal"
+        static let enabledProviderIDs = "enabledProviderIDs"
+        static let primaryProviderID = "primaryProviderID"
+        static let hasInitializedProviderSelection = "hasInitializedProviderSelection"
     }
 
     // MARK: - Today's goal
@@ -187,6 +190,93 @@ final class SettingsStore: ObservableObject, @unchecked Sendable {
     var hasCompletedOnboarding: Bool {
         get { defaults.bool(forKey: Key.hasCompletedOnboarding) }
         set { defaults.set(newValue, forKey: Key.hasCompletedOnboarding) }
+    }
+
+    // MARK: - Provider selection
+
+    var hasInitializedProviderSelection: Bool {
+        defaults.bool(forKey: Key.hasInitializedProviderSelection)
+    }
+
+    var enabledProviderIDs: Set<ProviderID> {
+        decode(Key.enabledProviderIDs) ?? []
+    }
+
+    var primaryProviderID: ProviderID? {
+        guard let raw = defaults.string(forKey: Key.primaryProviderID),
+              let provider = ProviderID(rawValue: raw),
+              enabledProviderIDs.contains(provider) else { return nil }
+        return provider
+    }
+
+    func initializeProviderSelection(readyProviders: Set<ProviderID>) {
+        guard !hasInitializedProviderSelection else { return }
+        let ready = readyProviders.filter(ProviderCatalog.isUsageSupported)
+        let selected: ProviderID? = ready.contains(.claude)
+            ? .claude : ProviderCatalog.ordered(ready).first
+        replaceProviderSelection(enabled: selected.map { [$0] } ?? [],
+                                 primary: selected)
+    }
+
+    func migrateProviderSelectionIfNeeded(
+        isExistingUser: Bool,
+        retainedProviders: Set<ProviderID>
+    ) {
+        guard !hasInitializedProviderSelection, isExistingUser else { return }
+        let legacyProviders = Set(ProviderCatalog.usageSupportedIDs)
+        let enabled = legacyProviders.union(
+            retainedProviders.filter(ProviderCatalog.isUsageSupported))
+        replaceProviderSelection(enabled: enabled,
+                                 primary: enabled.contains(.claude)
+                                    ? .claude : ProviderCatalog.ordered(enabled).first)
+    }
+
+    func setProviderEnabled(_ provider: ProviderID, enabled: Bool) {
+        guard !enabled || ProviderCatalog.isUsageSupported(provider) else { return }
+        var selected = enabledProviderIDs
+        let changed = enabled
+            ? selected.insert(provider).inserted
+            : selected.remove(provider) != nil
+        guard changed else { return }
+
+        let primary = primaryProviderID
+        let nextPrimary: ProviderID?
+        if enabled, primary == nil {
+            nextPrimary = provider
+        } else if !enabled, primary == provider {
+            nextPrimary = ProviderCatalog.ordered(selected).first
+        } else {
+            nextPrimary = primary
+        }
+        persistProviderSelection(enabled: selected, primary: nextPrimary)
+    }
+
+    func setPrimaryProvider(_ provider: ProviderID) {
+        guard enabledProviderIDs.contains(provider), primaryProviderID != provider else {
+            return
+        }
+        objectWillChange.send()
+        defaults.set(provider.rawValue, forKey: Key.primaryProviderID)
+    }
+
+    func replaceProviderSelection(enabled: Set<ProviderID>,
+                                  primary: ProviderID?) {
+        let supported = enabled.filter(ProviderCatalog.isUsageSupported)
+        let resolvedPrimary = primary.flatMap { supported.contains($0) ? $0 : nil }
+            ?? ProviderCatalog.ordered(supported).first
+        persistProviderSelection(enabled: supported, primary: resolvedPrimary)
+    }
+
+    private func persistProviderSelection(enabled: Set<ProviderID>,
+                                          primary: ProviderID?) {
+        objectWillChange.send()
+        encode(enabled, for: Key.enabledProviderIDs)
+        if let primary {
+            defaults.set(primary.rawValue, forKey: Key.primaryProviderID)
+        } else {
+            defaults.removeObject(forKey: Key.primaryProviderID)
+        }
+        defaults.set(true, forKey: Key.hasInitializedProviderSelection)
     }
 
     /// Off by default. Reading transcripts means opening files that contain

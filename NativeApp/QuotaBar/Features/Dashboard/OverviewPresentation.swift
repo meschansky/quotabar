@@ -89,7 +89,7 @@ struct OverviewPresentation: Equatable, Sendable {
             banner = nil
         }
 
-        cards = ProviderID.allCases.map { provider in
+        cards = ProviderCatalog.usageSupportedIDs.map { provider in
             Self.card(provider: provider, snapshots: snapshots,
                       forecasts: forecasts, threshold: threshold, now: now)
         }

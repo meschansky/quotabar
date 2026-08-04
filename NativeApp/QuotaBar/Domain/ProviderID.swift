@@ -8,9 +8,14 @@ import Foundation
 /// accepts either spelling.
 enum ProviderID: String, Codable, CaseIterable, Sendable {
     case claude, codex, grok, gemini
+    case kimi, kiro, qwen, copilot
 
     var displayName: String {
-        rawValue.prefix(1).uppercased() + rawValue.dropFirst()
+        switch self {
+        case .qwen: "Qwen Coding Plan"
+        case .copilot: "GitHub Copilot"
+        default: rawValue.prefix(1).uppercased() + rawValue.dropFirst()
+        }
     }
 
     /// How this provider's usage number was obtained. Inferred usage is never
@@ -20,6 +25,7 @@ enum ProviderID: String, Codable, CaseIterable, Sendable {
         case .claude, .codex: "measured"
         case .grok: "from logs"
         case .gemini: "estimated"
+        case .kimi, .kiro, .qwen, .copilot: "unavailable"
         }
     }
 
