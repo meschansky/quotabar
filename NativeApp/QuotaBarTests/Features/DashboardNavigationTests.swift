@@ -50,10 +50,18 @@ final class DashboardNavigationTests: XCTestCase {
     /// Context page, so exactly one context destination may remain.
     func testTheRailHasASingleContextDestination() {
         let all: Set<DashboardSelection> = [
-            .overview, .report, .context,
+            .overview, .report, .context, .continuity,
         ]
-        XCTAssertEqual(all.count, 3)
+        XCTAssertEqual(all.count, 4)
         XCTAssertTrue(all.contains(.context))
+        XCTAssertTrue(all.contains(.continuity))
+    }
+
+    func testRailOrderPlacesContinuityBesidePlanner() {
+        XCTAssertEqual(
+            DashboardSelection.railOrderLabels,
+            ["Overview", "Planner", "Continuity", "Providers",
+             "Subscriptions", "Context"])
     }
 
     // MARK: - Version badge

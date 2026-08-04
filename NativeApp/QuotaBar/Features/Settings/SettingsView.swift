@@ -8,6 +8,8 @@ struct SettingsView: View {
     /// Called after the evidence toggle changes, so the caller can refresh the
     /// context data immediately rather than leaving it stale until relaunch.
     var onEvidenceToggleChanged: (Bool) -> Void = { _ in }
+    /// Continuity Mode opt-in — separate from Context Ledger evidence.
+    var onContinuityToggleChanged: (Bool) -> Void = { _ in }
     /// Detection results, so the Providers pane can say what each CLI is doing.
     var connectionStates: [ProviderID: ConnectionState] = [:]
 
@@ -23,6 +25,8 @@ struct SettingsView: View {
     @State private var launchAtLogin = false
     @State private var automaticUpdates = true
     @State private var evidenceEnabled = false
+    @State private var continuityEnabled = false
+    @State private var continuityAlertsEnabled = true
     @State private var planNames: [ProviderID: String] = [:]
     @State private var planPrices: [ProviderID: String] = [:]
     @State private var renewalDates: [ProviderID: Date] = [:]
@@ -38,11 +42,13 @@ struct SettingsView: View {
     init(settings: SettingsStore,
          onCheckForUpdates: @escaping () -> Void = {},
          onEvidenceToggleChanged: @escaping (Bool) -> Void = { _ in },
+         onContinuityToggleChanged: @escaping (Bool) -> Void = { _ in },
          connectionStates: [ProviderID: ConnectionState] = [:],
          initialPane: SettingsPane = .default) {
         self.settings = settings
         self.onCheckForUpdates = onCheckForUpdates
         self.onEvidenceToggleChanged = onEvidenceToggleChanged
+        self.onContinuityToggleChanged = onContinuityToggleChanged
         self.connectionStates = connectionStates
         _pane = State(initialValue: initialPane)
     }
@@ -120,6 +126,7 @@ struct SettingsView: View {
         case .alerts: alertsPane
         case .providers: providersPane
         case .context: contextPane
+        case .continuity: continuityPane
         case .updates: updatesPane
         }
     }
@@ -448,6 +455,51 @@ struct SettingsView: View {
         }
     }
 
+    // MARK: Continuity
+
+    private var continuityPane: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            title("Continuity")
+            SettingsGroup {
+                SettingsRow {
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            label("Read recent session text for handoffs")
+                            Text("""
+                                When enabled, QuotaBar may read the latest Claude Code and Codex messages so you can preview and copy a handoff. Text is held in memory, never stored, and never sent.
+                                """)
+                                .font(.system(size: 11))
+                                .lineSpacing(3)
+                                .foregroundStyle(Palette.faint.color)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Toggle("Read recent session text for handoffs",
+                               isOn: $continuityEnabled)
+                            .labelsHidden()
+                            .toggleStyle(QuotaToggleStyle())
+                            .fixedSize()
+                            .accessibilityIdentifier("settings-continuity-enabled")
+                            .onChange(of: continuityEnabled) { newValue in
+                                onContinuityToggleChanged(newValue)
+                            }
+                    }
+                }
+                SettingsRow(showsDivider: false) {
+                    Toggle(isOn: $continuityAlertsEnabled) {
+                        label("Warn when a handoff can prevent blocking")
+                    }
+                    .toggleStyle(QuotaToggleStyle())
+                    .disabled(!continuityEnabled || !alertsEnabled)
+                    .accessibilityIdentifier("settings-continuity-alerts")
+                    .onChange(of: continuityAlertsEnabled) { newValue in
+                        settings.continuityAlertsEnabled = newValue
+                    }
+                }
+            }
+            footnote("The proactive warning stays off while Continuity Mode or global alerts are disabled.")
+        }
+    }
+
     // MARK: Updates
 
     private var updatesPane: some View {
@@ -506,6 +558,8 @@ struct SettingsView: View {
         launchAtLogin = settings.launchAtLogin
         automaticUpdates = settings.automaticUpdates
         evidenceEnabled = settings.sessionEvidenceEnabled
+        continuityEnabled = settings.continuityEnabled
+        continuityAlertsEnabled = settings.continuityAlertsEnabled
 
         var alerts: [ProviderID: Bool] = [:]
         var names: [ProviderID: String] = [:]

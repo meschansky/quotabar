@@ -26,9 +26,38 @@ struct DashboardView: View {
     var seriesProvider: (ProviderID) -> HistorySeries = { _ in
         HistorySeries(samples: [])
     }
+    /// Continuity Mode page inputs — optional so existing call sites compile.
+    var continuityPresentation = ContinuityPresentation.make(
+        state: .disabled, draft: nil, preview: nil, now: Date())
+    var continuityDraft: HandoffDraft?
+    var continuityPreview: HandoffPack?
+    var continuityEvidence: WorkspaceEvidence?
+    var continuitySelectedSessionID: String?
+    var onContinuityEnable: () -> Void = {}
+    var onContinuityRefresh: () -> Void = {}
+    var onContinuitySelectSession: (String) -> Void = { _ in }
+    var onContinuityPrepare: () -> Void = {}
+    var onContinuityUpdateDraft: (HandoffDraft) -> Void = { _ in }
+    var onContinuityDismissPreview: () -> Void = {}
+    var onContinuityCopyHandoff: () -> Void = {}
+    var onContinuityCopyCommand: () -> Void = {}
+    var onContinuityOpenTerminal: () -> Void = {}
 
-    @State var selection: DashboardSelection
+    /// Injected by AppEnvironment so the menu-bar Continuity card can open
+    /// this page. Tests may pass a plain value via the `selection:` parameter.
+    private var externalSelection: Binding<DashboardSelection>?
+    @State private var localSelection: DashboardSelection
     @State private var isManagingProviders = false
+
+    /// Current page. Readable by tests; writes go through the active binding.
+    var selection: DashboardSelection {
+        externalSelection?.wrappedValue ?? localSelection
+    }
+
+    private var selectionBinding: Binding<DashboardSelection> {
+        if let externalSelection { return externalSelection }
+        return $localSelection
+    }
 
     init(presentation: MenuBarPresentation,
          report: SubscriptionReportPresentation,
@@ -50,9 +79,25 @@ struct DashboardView: View {
          onSetPrimaryProvider: @escaping (ProviderID) -> Void = { _ in },
          onCheckProvidersAgain: @escaping () -> Void = {},
          selection: DashboardSelection = .default,
+         selectionBinding external: Binding<DashboardSelection>? = nil,
          seriesProvider: @escaping (ProviderID) -> HistorySeries = { _ in
              HistorySeries(samples: [])
-         }) {
+         },
+         continuityPresentation: ContinuityPresentation = ContinuityPresentation.make(
+            state: .disabled, draft: nil, preview: nil, now: Date()),
+         continuityDraft: HandoffDraft? = nil,
+         continuityPreview: HandoffPack? = nil,
+         continuityEvidence: WorkspaceEvidence? = nil,
+         continuitySelectedSessionID: String? = nil,
+         onContinuityEnable: @escaping () -> Void = {},
+         onContinuityRefresh: @escaping () -> Void = {},
+         onContinuitySelectSession: @escaping (String) -> Void = { _ in },
+         onContinuityPrepare: @escaping () -> Void = {},
+         onContinuityUpdateDraft: @escaping (HandoffDraft) -> Void = { _ in },
+         onContinuityDismissPreview: @escaping () -> Void = {},
+         onContinuityCopyHandoff: @escaping () -> Void = {},
+         onContinuityCopyCommand: @escaping () -> Void = {},
+         onContinuityOpenTerminal: @escaping () -> Void = {}) {
         self.presentation = presentation
         self.report = report
         self.subscriptionValue = subscriptionValue
@@ -73,7 +118,22 @@ struct DashboardView: View {
         self.onSetPrimaryProvider = onSetPrimaryProvider
         self.onCheckProvidersAgain = onCheckProvidersAgain
         self.seriesProvider = seriesProvider
-        _selection = State(initialValue: selection)
+        self.continuityPresentation = continuityPresentation
+        self.continuityDraft = continuityDraft
+        self.continuityPreview = continuityPreview
+        self.continuityEvidence = continuityEvidence
+        self.continuitySelectedSessionID = continuitySelectedSessionID
+        self.onContinuityEnable = onContinuityEnable
+        self.onContinuityRefresh = onContinuityRefresh
+        self.onContinuitySelectSession = onContinuitySelectSession
+        self.onContinuityPrepare = onContinuityPrepare
+        self.onContinuityUpdateDraft = onContinuityUpdateDraft
+        self.onContinuityDismissPreview = onContinuityDismissPreview
+        self.onContinuityCopyHandoff = onContinuityCopyHandoff
+        self.onContinuityCopyCommand = onContinuityCopyCommand
+        self.onContinuityOpenTerminal = onContinuityOpenTerminal
+        self.externalSelection = external
+        _localSelection = State(initialValue: external?.wrappedValue ?? selection)
     }
 
     var body: some View {
@@ -98,8 +158,8 @@ struct DashboardView: View {
                 onDone: { isManagingProviders = false })
         }
         .onChange(of: enabledProviders) { providers in
-            selection = Self.selectionAfterProviderChange(
-                current: selection, enabledProviders: providers)
+            selectionBinding.wrappedValue = Self.selectionAfterProviderChange(
+                current: selectionBinding.wrappedValue, enabledProviders: providers)
         }
     }
 
@@ -121,6 +181,9 @@ struct DashboardView: View {
                     selectedFill: Palette.accent.color.opacity(0.14),
                     marksSelection: true)
             railRow(.planner, label: "Planner", glyph: .text("◷"),
+                    selectedFill: Palette.accent.color.opacity(0.14),
+                    marksSelection: true)
+            railRow(.continuity, label: "Continuity", glyph: .text("⇄"),
                     selectedFill: Palette.accent.color.opacity(0.14),
                     marksSelection: true)
 
@@ -216,8 +279,8 @@ struct DashboardView: View {
                          selectedFill: Color = Color.white.opacity(0.07),
                          marksSelection: Bool = false,
                          accessibilityLabel: String? = nil) -> some View {
-        let isSelected = selection == target
-        return Button { selection = target } label: {
+        let isSelected = selectionBinding.wrappedValue == target
+        return Button { selectionBinding.wrappedValue = target } label: {
             HStack(spacing: 9) {
                 railGlyph(glyph, isSelected: isSelected && marksSelection)
                 Text(label)
@@ -328,7 +391,7 @@ struct DashboardView: View {
 
     @ViewBuilder
     private var detailContent: some View {
-        switch selection {
+        switch selectionBinding.wrappedValue {
         case .overview:
             if presentation.rows.isEmpty {
                 providerEmptyState
@@ -336,15 +399,31 @@ struct DashboardView: View {
                 OverviewView(presentation: overview,
                              todayPlan: todayPlan,
                              currentGoalHours: currentGoalHours,
-                             onSelectProvider: { selection = .provider($0) },
-                             onOpenReport: { selection = .report },
-                             onPlanTask: { selection = .planner },
+                             onSelectProvider: { selectionBinding.wrappedValue = .provider($0) },
+                             onOpenReport: { selectionBinding.wrappedValue = .report },
+                             onPlanTask: { selectionBinding.wrappedValue = .planner },
                              onAdjustGoal: onAdjustGoal,
                              seriesProvider: { seriesProvider($0).within(.day, now: now) })
             }
         case .planner:
             TaskPlannerView(snapshots: snapshots, advisor: advisor,
                             threshold: presentation.threshold, now: now)
+        case .continuity:
+            ContinuityView(
+                presentation: continuityPresentation,
+                draft: continuityDraft,
+                preview: continuityPreview,
+                workspaceEvidence: continuityEvidence,
+                selectedSessionID: continuitySelectedSessionID,
+                onEnable: onContinuityEnable,
+                onRefresh: onContinuityRefresh,
+                onSelectSession: onContinuitySelectSession,
+                onPrepare: onContinuityPrepare,
+                onUpdateDraft: onContinuityUpdateDraft,
+                onDismissPreview: onContinuityDismissPreview,
+                onCopyHandoff: onContinuityCopyHandoff,
+                onCopyLaunchCommand: onContinuityCopyCommand,
+                onOpenTerminal: onContinuityOpenTerminal)
         case .provider(let id):
             if let row = presentation.rows.first(where: { $0.provider == id }) {
                 ProviderDetailView(row: row,

@@ -14,6 +14,8 @@ enum DashboardSelection: Hashable, Sendable {
     /// "Can I finish this?" — a doing destination, so it sits beside Overview
     /// rather than under Insights.
     case planner
+    /// Local handoff preview between coding CLIs when capacity is tight.
+    case continuity
     case provider(ProviderID)
     case report
     case context
@@ -21,4 +23,9 @@ enum DashboardSelection: Hashable, Sendable {
     /// Opening on a provider meant the dashboard answered "how is Claude?"
     /// before the user had asked. Overview answers "where should I work?".
     static let `default` = DashboardSelection.overview
+
+    /// Documented rail order for product and tests.
+    static let railOrderLabels = [
+        "Overview", "Planner", "Continuity", "Providers", "Subscriptions", "Context",
+    ]
 }

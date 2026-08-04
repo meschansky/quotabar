@@ -190,8 +190,14 @@ private struct MenuBarRoot: View {
                     connectionStates: environment.connectionStates,
                     isRefreshing: environment.coordinator.isRefreshing,
                     lastRefresh: environment.coordinator.lastRefresh,
+                    continuitySuggestion: continuitySuggestion,
                     onRefresh: { Task { await environment.coordinator.refresh() } },
                     onOpenDashboard: {
+                        openWindow(id: DashboardWindow.id)
+                        NSApplication.shared.activate(ignoringOtherApps: true)
+                    },
+                    onPrepareContinuity: {
+                        environment.dashboardSelection = .continuity
                         openWindow(id: DashboardWindow.id)
                         NSApplication.shared.activate(ignoringOtherApps: true)
                     },
@@ -207,6 +213,14 @@ private struct MenuBarRoot: View {
             .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) {
                 now = $0
             }
+    }
+
+    private var continuitySuggestion: ContinuitySuggestion? {
+        guard settings.continuityEnabled else { return nil }
+        if case .ready(_, let suggestion) = environment.continuity.state {
+            return suggestion
+        }
+        return nil
     }
 
     private var presentation: MenuBarPresentation {
@@ -258,8 +272,56 @@ private struct DashboardRoot: View {
                       onCheckProvidersAgain: {
                           Task { await environment.discoverProviders(force: true) }
                       },
-                      seriesProvider: { series[$0] ?? HistorySeries(samples: []) })
+                      selectionBinding: $environment.dashboardSelection,
+                      seriesProvider: { series[$0] ?? HistorySeries(samples: []) },
+                      continuityPresentation: ContinuityPresentation.make(
+                        state: environment.continuity.state,
+                        draft: environment.continuity.draft,
+                        preview: environment.continuity.preview,
+                        now: now),
+                      continuityDraft: environment.continuity.draft,
+                      continuityPreview: environment.continuity.preview,
+                      continuityEvidence: environment.continuity.workspaceEvidence,
+                      continuitySelectedSessionID: environment.continuity.selectedSessionID,
+                      onContinuityEnable: {
+                          Task { await environment.setContinuityEnabled(true) }
+                      },
+                      onContinuityRefresh: {
+                          Task { await environment.refreshContinuity() }
+                      },
+                      onContinuitySelectSession: { id in
+                          Task {
+                              let target = suggestedTarget
+                                  ?? .codex
+                              await environment.continuity.prepare(
+                                sessionID: id, target: target)
+                          }
+                      },
+                      onContinuityPrepare: {
+                          Task {
+                              guard case .ready(let sessions, let suggestion) =
+                                        environment.continuity.state,
+                                    let session = sessions.first
+                              else { return }
+                              let target = suggestion?.target ?? .codex
+                              await environment.continuity.prepare(
+                                sessionID: session.id, target: target)
+                          }
+                      },
+                      onContinuityUpdateDraft: { draft in
+                          environment.continuity.updateDraft(draft)
+                      },
+                      onContinuityDismissPreview: {
+                          environment.continuity.dismissPreview()
+                      })
             .task(id: environment.coordinator.lastRefresh) { await loadSeries() }
+    }
+
+    private var suggestedTarget: ProviderID? {
+        if case .ready(_, let suggestion) = environment.continuity.state {
+            return suggestion?.target
+        }
+        return nil
     }
 
     private var presentation: MenuBarPresentation {
@@ -336,6 +398,9 @@ private struct SettingsRoot: View {
         SettingsView(settings: environment.settings,
                      onEvidenceToggleChanged: { enabled in
                          Task { await environment.setSessionEvidenceEnabled(enabled) }
+                     },
+                     onContinuityToggleChanged: { enabled in
+                         Task { await environment.setContinuityEnabled(enabled) }
                      },
                      connectionStates: environment.connectionStates)
     }

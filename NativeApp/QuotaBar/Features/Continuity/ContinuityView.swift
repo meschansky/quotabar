@@ -1,0 +1,349 @@
+import SwiftUI
+
+/// Dashboard page for Continuity Mode: consent, session list, and preview.
+struct ContinuityView: View {
+    let presentation: ContinuityPresentation
+    let draft: HandoffDraft?
+    let preview: HandoffPack?
+    let workspaceEvidence: WorkspaceEvidence?
+    var selectedSessionID: String?
+    var selectedTarget: ProviderID?
+
+    var onEnable: () -> Void = {}
+    var onRefresh: () -> Void = {}
+    var onSelectSession: (String) -> Void = { _ in }
+    var onSelectTarget: (ProviderID) -> Void = { _ in }
+    var onPrepare: () -> Void = {}
+    var onUpdateDraft: (HandoffDraft) -> Void = { _ in }
+    var onDismissPreview: () -> Void = {}
+    var onCopyHandoff: () -> Void = {}
+    var onCopyLaunchCommand: () -> Void = {}
+    var onOpenTerminal: () -> Void = {}
+
+    @State private var objectiveText = ""
+    @State private var previousStateText = ""
+    @State private var notesText = ""
+    @State private var riskConfirmed = false
+    @State private var successBanner: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                header
+                if presentation.mode == .preview {
+                    previewEditor
+                } else {
+                    stateCard
+                    if !presentation.sessionLines.isEmpty {
+                        sessionList
+                    }
+                }
+            }
+            .padding(24)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Palette.background.color)
+        .onAppear(perform: syncDraftFields)
+        .onChange(of: draft) { _ in syncDraftFields() }
+        .preferredColorScheme(.dark)
+    }
+
+    // MARK: - Header
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Continuity")
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(Palette.foreground.color)
+            Text(presentation.headline)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Palette.foreground.color)
+                .accessibilityIdentifier("continuity-headline")
+            Text(presentation.body)
+                .font(.system(size: 13))
+                .foregroundStyle(Palette.secondary.color)
+                .fixedSize(horizontal: false, vertical: true)
+            if let disclosure = presentation.targetDisclosure {
+                Text(disclosure)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Palette.accent.color)
+            }
+            if let banner = successBanner {
+                Text(banner)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.ok.color)
+                    .accessibilityIdentifier("continuity-copy-success")
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(presentation.accessibilitySummary)
+    }
+
+    // MARK: - State card
+
+    private var stateCard: some View {
+        DashboardCard {
+            VStack(alignment: .leading, spacing: 12) {
+                if let suggestion = presentation.suggestionLine {
+                    Text(suggestion)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Palette.watch.color)
+                }
+                HStack(spacing: 10) {
+                    primaryButton
+                    if presentation.secondaryButtonTitle != nil {
+                        secondaryButton
+                    }
+                }
+            }
+        }
+    }
+
+    private var primaryButton: some View {
+        Button {
+            switch presentation.mode {
+            case .off: onEnable()
+            case .ready, .atRisk: onPrepare()
+            case .scanning, .noRecentSession, .failed: onRefresh()
+            case .preview: copyHandoffTapped()
+            }
+        } label: {
+            Text(presentation.primaryButtonTitle)
+                .font(.system(size: 13, weight: .semibold))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(Palette.accent.color.opacity(0.18),
+                            in: RoundedRectangle(cornerRadius: 8))
+                .foregroundStyle(Palette.accent.color)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(presentation.primaryButtonTitle)
+        .accessibilityIdentifier("continuity-primary")
+    }
+
+    private var secondaryButton: some View {
+        Button {
+            if presentation.mode == .preview {
+                successBanner = nil
+                onDismissPreview()
+            } else {
+                onRefresh()
+            }
+        } label: {
+            Text(presentation.secondaryButtonTitle ?? "Refresh")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Palette.secondary.color)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("continuity-secondary")
+    }
+
+    // MARK: - Sessions
+
+    private var sessionList: some View {
+        DashboardCard {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Recent sessions")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Palette.tertiary.color)
+                ForEach(presentation.sessionLines) { line in
+                    Button {
+                        onSelectSession(line.id)
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(line.title)
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(Palette.foreground.color)
+                                Text(line.subtitle)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(Palette.tertiary.color)
+                            }
+                            Spacer()
+                            if selectedSessionID == line.id {
+                                Text("Selected")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(Palette.accent.color)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(line.title), \(line.subtitle)")
+                }
+            }
+        }
+    }
+
+    // MARK: - Preview editor
+
+    private var previewEditor: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let warning = presentation.riskWarning {
+                riskBanner(warning)
+            }
+            editorField("Objective", text: $objectiveText, height: 90)
+            editorField("Previous assistant state", text: $previousStateText, height: 90)
+            editorField("Your notes", text: $notesText, height: 60)
+            if let evidence = workspaceEvidence {
+                evidenceCard(evidence)
+            }
+            if let markdown = preview?.markdown {
+                markdownPreview(markdown)
+            }
+            actionRow
+        }
+        .onChange(of: objectiveText) { _ in pushDraft() }
+        .onChange(of: previousStateText) { _ in pushDraft() }
+        .onChange(of: notesText) { _ in pushDraft() }
+    }
+
+    private func riskBanner(_ warning: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(warning)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Palette.watch.color)
+            Toggle(isOn: $riskConfirmed) {
+                Text("I reviewed the handoff for secrets")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Palette.secondary.color)
+            }
+            .toggleStyle(.checkbox)
+            .accessibilityLabel("Confirm risk review before copying")
+            .accessibilityIdentifier("continuity-risk-confirm")
+        }
+        .padding(12)
+        .background(Palette.watch.color.opacity(0.12),
+                    in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func editorField(_ title: String, text: Binding<String>, height: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(Palette.tertiary.color)
+            TextEditor(text: text)
+                .font(.system(size: 13))
+                .frame(minHeight: height)
+                .padding(8)
+                .background(Color.white.opacity(0.04),
+                            in: RoundedRectangle(cornerRadius: 8))
+                .accessibilityLabel(title)
+        }
+    }
+
+    private func evidenceCard(_ evidence: WorkspaceEvidence) -> some View {
+        DashboardCard {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Workspace evidence")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Palette.tertiary.color)
+                if let branch = evidence.branch {
+                    Text("Branch: \(branch)")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.secondary.color)
+                        .textSelection(.enabled)
+                }
+                if let subject = evidence.lastCommitSubject {
+                    Text("Last commit: \(subject)")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.secondary.color)
+                        .textSelection(.enabled)
+                }
+                if let reason = evidence.unavailableReason {
+                    Text("\(ContinuityPresentation.gitUnavailablePrefix): \(reason)")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.watch.color)
+                }
+                if let path = preview?.projectURL.path {
+                    Text("Project: \(path)")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Palette.faint.color)
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("continuity-project-path")
+                }
+            }
+        }
+    }
+
+    private func markdownPreview(_ markdown: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Handoff preview")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(Palette.tertiary.color)
+            Text(markdown)
+                .font(.system(size: 12).monospaced())
+                .foregroundStyle(Palette.secondary.color)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
+                .background(Color.white.opacity(0.03),
+                            in: RoundedRectangle(cornerRadius: 8))
+                .accessibilityIdentifier("continuity-markdown-preview")
+        }
+    }
+
+    private var actionRow: some View {
+        HStack(spacing: 10) {
+            Button("Copy handoff") { copyHandoffTapped() }
+                .buttonStyle(.borderedProminent)
+                .disabled(!canCopy)
+                .accessibilityIdentifier("continuity-copy-handoff")
+            Button("Copy launch command") {
+                onCopyLaunchCommand()
+                flash(ContinuityPresentation.commandCopySuccess)
+            }
+            .buttonStyle(.bordered)
+            .disabled(preview == nil)
+            .accessibilityIdentifier("continuity-copy-command")
+            Button("Open Terminal") { onOpenTerminal() }
+                .buttonStyle(.bordered)
+                .disabled(preview == nil)
+                .accessibilityIdentifier("continuity-open-terminal")
+            Spacer()
+            Button("Close preview") {
+                successBanner = nil
+                onDismissPreview()
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Palette.secondary.color)
+        }
+    }
+
+    private var canCopy: Bool {
+        guard preview != nil else { return false }
+        if presentation.riskWarning != nil { return riskConfirmed }
+        return true
+    }
+
+    private func copyHandoffTapped() {
+        guard canCopy else { return }
+        onCopyHandoff()
+        flash(ContinuityPresentation.copySuccess)
+    }
+
+    private func flash(_ message: String) {
+        successBanner = message
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            if successBanner == message { successBanner = nil }
+        }
+    }
+
+    private func syncDraftFields() {
+        objectiveText = draft?.objective ?? ""
+        previousStateText = draft?.previousState ?? ""
+        notesText = draft?.userNotes ?? ""
+        if draft == nil { riskConfirmed = false }
+    }
+
+    private func pushDraft() {
+        onUpdateDraft(HandoffDraft(
+            objective: objectiveText,
+            previousState: previousStateText,
+            userNotes: notesText))
+    }
+}

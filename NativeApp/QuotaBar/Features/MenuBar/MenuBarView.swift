@@ -7,8 +7,11 @@ struct MenuBarView: View {
     var connectionStates: [ProviderID: ConnectionState] = [:]
     var isRefreshing: Bool = false
     var lastRefresh: Date?
+    /// Proactive Continuity suggestion when Continuity Mode is on and at risk.
+    var continuitySuggestion: ContinuitySuggestion?
     var onRefresh: () -> Void = {}
     var onOpenDashboard: () -> Void = {}
+    var onPrepareContinuity: () -> Void = {}
     var onQuit: () -> Void = {}
 
     var body: some View {
@@ -16,6 +19,10 @@ struct MenuBarView: View {
             if hasUsage {
                 if presentation.showsAdvisorCard {
                     advisorCard
+                }
+                if let continuitySuggestion {
+                    ContinuityCard(suggestion: continuitySuggestion,
+                                   onPrepare: onPrepareContinuity)
                 }
                 providerList
                 fullFooter

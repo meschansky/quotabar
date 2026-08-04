@@ -89,7 +89,8 @@ final class DashboardViewTests: XCTestCase {
     // MARK: - Shell
 
     func testEveryRailDestinationRenders() {
-        for selection: DashboardSelection in [.overview, .provider(.claude),
+        for selection: DashboardSelection in [.overview, .planner, .continuity,
+                                              .provider(.claude),
                                               .provider(.gemini), .report,
                                               .context] {
             XCTAssertNotNil(rendered(dashboard(selection)),
