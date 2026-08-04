@@ -4,6 +4,40 @@ enum AppIdentity {
     static let name = "QuotaBar"
     static let bundleIdentifier = "app.quotabar.QuotaBar"
     static let minimumSystemVersion = "13.0"
+
+    /// "v1.0" for the dashboard rail — major and minor only, because the patch
+    /// digit is noise at badge size. Returns nil rather than a bare "v" when a
+    /// build carries no version string.
+    static func versionBadge(shortVersion: String?) -> String? {
+        let trimmed = shortVersion?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !trimmed.isEmpty else { return nil }
+        return "v" + trimmed.split(separator: ".").prefix(2).joined(separator: ".")
+    }
+
+    /// The running build's badge, read from the bundle rather than a literal.
+    static func versionBadge(bundle: Bundle = .main) -> String? {
+        versionBadge(shortVersion: bundle.object(
+            forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
+    }
+
+    /// "Version 1.0.0 (214)" for the Updates pane.
+    static func versionText(shortVersion: String?, build: String?) -> String {
+        let version = shortVersion?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !version.isEmpty else { return "Version unknown" }
+        let build = build?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return build.isEmpty ? "Version \(version)"
+                             : "Version \(version) (\(build))"
+    }
+
+    static func versionText(bundle: Bundle = .main) -> String {
+        versionText(
+            shortVersion: bundle.object(
+                forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+            build: bundle.object(forInfoDictionaryKey: "CFBundleVersion")
+                as? String)
+    }
 }
 
 @main
@@ -15,14 +49,15 @@ struct QuotaBarApp: App {
         MenuBarExtra {
             MenuBarRoot(environment: environment)
         } label: {
-            MenuBarLabel(coordinator: environment.coordinator)
+            MenuBarLabel(coordinator: environment.coordinator,
+                         settings: environment.settings)
         }
         .menuBarExtraStyle(.window)
 
         Window(AppIdentity.name, id: DashboardWindow.id) {
             DashboardRoot(environment: environment)
         }
-        .defaultSize(width: 920, height: 600)
+        .defaultSize(width: 1_080, height: 700)
 
         Window("Welcome to \(AppIdentity.name)", id: OnboardingWindow.id) {
             OnboardingRoot(environment: environment)
@@ -48,11 +83,10 @@ private struct OnboardingRoot: View {
     @ObservedObject var environment: AppEnvironment
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var dismiss
-    @State private var states: [ProviderID: ConnectionState] = [:]
 
     var body: some View {
         OnboardingView(
-            providerStates: states,
+            providerStates: environment.connectionStates,
             onEnableAlerts: { Task { await environment.enableAlerts(true) } },
             onSkipAlerts: { Task { await environment.enableAlerts(false) } },
             onOpenDashboard: { openWindow(id: DashboardWindow.id) },
@@ -60,36 +94,63 @@ private struct OnboardingRoot: View {
                 environment.completeOnboarding()
                 dismiss()
             })
-            .task { states = await environment.detectProviders() }
+            .task { _ = await environment.detectProviders() }
     }
 }
 
 /// The menu-bar title. No provider trademark appears here — only our own mark.
 private struct MenuBarLabel: View {
     @ObservedObject var coordinator: UsageCoordinator
+    @ObservedObject var settings: SettingsStore
 
     var body: some View {
         let presentation = MenuBarPresentation(snapshots: coordinator.snapshots,
                                                forecasts: coordinator.forecasts,
-                                               advisor: coordinator.advisor)
-        HStack(spacing: 3) {
-            Image("MenuBarIcon")
-                .renderingMode(.template)
-            Text(presentation.showsWarning
-                 ? "\(presentation.title) !" : presentation.title)
+                                               advisor: coordinator.advisor,
+                                               threshold: settings.alertThreshold)
+        let item = presentation.menuBarItem(mode: settings.menuBarDisplayMode)
+        HStack(spacing: 5) {
+            if item.showsIcon {
+                HStack(alignment: .bottom, spacing: 1.5) {
+                    ForEach([CGFloat(5), 8, 11], id: \.self) { height in
+                        RoundedRectangle(cornerRadius: 1)
+                            .fill(item.iconTint.color.opacity(item.iconOpacity))
+                            .frame(width: 3, height: height)
+                    }
+                }
+                .frame(height: 11, alignment: .bottom)
+            }
+            if item.showsPercent {
+                Text(item.text)
+                    .font(.system(size: 12, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(item.textTint.color.opacity(item.textOpacity))
+            }
         }
+        .padding(.vertical, item.hasCriticalBackground ? 3 : 0)
+        .padding(.horizontal, item.hasCriticalBackground ? 7 : 0)
+        .background(item.hasCriticalBackground
+                    ? Palette.over.color.opacity(0.16) : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 5))
         .accessibilityLabel(presentation.accessibilityLabel)
     }
 }
 
 private struct MenuBarRoot: View {
     @ObservedObject var environment: AppEnvironment
+    @ObservedObject private var settings: SettingsStore
     @Environment(\.openWindow) private var openWindow
     @State private var now = Date()
+
+    init(environment: AppEnvironment) {
+        self.environment = environment
+        _settings = ObservedObject(wrappedValue: environment.settings)
+    }
 
     var body: some View {
         MenuBarView(presentation: presentation,
                     now: now,
+                    connectionStates: environment.connectionStates,
                     isRefreshing: environment.coordinator.isRefreshing,
                     lastRefresh: environment.coordinator.lastRefresh,
                     onRefresh: { Task { await environment.coordinator.refresh() } },
@@ -115,6 +176,7 @@ private struct MenuBarRoot: View {
         MenuBarPresentation(snapshots: environment.coordinator.snapshots,
                             forecasts: environment.coordinator.forecasts,
                             advisor: environment.coordinator.advisor,
+                            threshold: settings.alertThreshold,
                             now: now)
     }
 
@@ -122,14 +184,24 @@ private struct MenuBarRoot: View {
 
 private struct DashboardRoot: View {
     @ObservedObject var environment: AppEnvironment
+    @ObservedObject private var settings: SettingsStore
     @State private var now = Date()
     @State private var series: [ProviderID: HistorySeries] = [:]
+
+    init(environment: AppEnvironment) {
+        self.environment = environment
+        _settings = ObservedObject(wrappedValue: environment.settings)
+    }
 
     var body: some View {
         DashboardView(presentation: presentation,
                       report: SubscriptionReportPresentation(
                         rows: environment.coordinator.advisor.subscriptions),
+                      context: environment.context,
+                      overview: overview,
                       now: now,
+                      isRefreshing: environment.coordinator.isRefreshing,
+                      lastRefresh: environment.coordinator.lastRefresh,
                       seriesProvider: { series[$0] ?? HistorySeries(samples: []) })
             .task(id: environment.coordinator.lastRefresh) { await loadSeries() }
     }
@@ -138,7 +210,18 @@ private struct DashboardRoot: View {
         MenuBarPresentation(snapshots: environment.coordinator.snapshots,
                             forecasts: environment.coordinator.forecasts,
                             advisor: environment.coordinator.advisor,
+                            threshold: settings.alertThreshold,
                             now: now)
+    }
+
+    private var overview: OverviewPresentation {
+        OverviewPresentation(
+            snapshots: environment.coordinator.snapshots,
+            forecasts: environment.coordinator.forecasts,
+            advisor: environment.coordinator.advisor,
+            threshold: settings.alertThreshold,
+            subscriptionRows: environment.coordinator.advisor.subscriptions,
+            now: now)
     }
 
     private func loadSeries() async {
@@ -160,7 +243,11 @@ private struct SettingsRoot: View {
     @ObservedObject var environment: AppEnvironment
 
     var body: some View {
-        SettingsView(settings: environment.settings)
+        SettingsView(settings: environment.settings,
+                     onEvidenceToggleChanged: { enabled in
+                         Task { await environment.setSessionEvidenceEnabled(enabled) }
+                     },
+                     connectionStates: environment.connectionStates)
     }
 }
 

@@ -42,6 +42,17 @@ struct UsageForecast: Codable, Equatable, Sendable {
         case leadTime = "lead_time"
         case safeRate = "safe_rate"
     }
+
+    /// Where this window lands at reset if the current pace holds — the
+    /// capacity bar's translucent ghost. Nil when there is no measured pace to
+    /// project from, so an inferred number never grows a forecast it cannot
+    /// support.
+    var projectedPercent: Double? {
+        guard let rate, let resetIn, resetIn > 0, state != .gathering else {
+            return nil
+        }
+        return min(100, usedPercent + rate * resetIn / 3600)
+    }
 }
 
 /// The three task lengths the advisor answers for, learned from the user's own

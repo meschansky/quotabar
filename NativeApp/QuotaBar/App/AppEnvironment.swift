@@ -13,16 +13,34 @@ final class AppEnvironment: ObservableObject {
     let notifications: NotificationService
     let loginItem: LoginItemService
     let updates: UpdateController
+    let contextEngine = ContextEngine()
+    let evidence = SessionEvidence()
 
     /// Set when the database could not be opened at all, so the UI can say so
     /// instead of showing an empty dashboard that never fills.
     @Published private(set) var startupError: String?
     @Published private(set) var didImportLegacyData = false
+    @Published private(set) var connectionStates: [ProviderID: ConnectionState] = [:]
+
+    /// Everything the context pages show. Empty until the first
+    /// `refreshContext()` completes.
+    @Published private(set) var context = ContextPresentation(
+        ledger: ContextLedger(items: [], scope: .global, measured: nil),
+        evidence: nil, now: Date())
+
+    /// Overridable only so tests can point scanning at a fixture instead of
+    /// the real home directory; production always uses the real one.
+    private let homeDirectory: URL
+    private let providers: [any UsageProvider]
 
     init(settings: SettingsStore = SettingsStore(),
          history: HistoryStore? = nil,
-         providers: [any UsageProvider]? = nil) {
+         providers: [any UsageProvider]? = nil,
+         homeDirectory: URL = URL(fileURLWithPath: NSHomeDirectory())) {
         self.settings = settings
+        self.homeDirectory = homeDirectory
+        let configuredProviders = providers ?? Self.liveProviders(settings: settings)
+        self.providers = configuredProviders
 
         let store: HistoryStore
         var failure: String?
@@ -47,10 +65,13 @@ final class AppEnvironment: ObservableObject {
         self.updates = UpdateController(checker: SparkleUpdateChecker(),
                                         settings: settings)
         self.coordinator = UsageCoordinator(
-            providers: providers ?? Self.liveProviders(settings: settings),
+            providers: configuredProviders,
             history: store,
             settings: settings,
             notifications: notifications)
+        self.coordinator.observeRefreshes { [weak self] states in
+            self?.connectionStates = states
+        }
     }
 
     static func liveProviders(settings: SettingsStore) -> [any UsageProvider] {
@@ -72,15 +93,53 @@ final class AppEnvironment: ObservableObject {
         }
         await coordinator.refresh()
         coordinator.startScheduling()
+        await refreshContext()
     }
 
-    /// Asks each provider whether it could report at all — no network, no
-    /// Keychain, just whether the source is there.
+    /// Rebuilds the context ledger. Scanning is filesystem work, so it
+    /// happens off the main actor and only the finished presentation comes
+    /// back.
+    ///
+    /// The evidence scan opens Claude Code transcripts — everything the user
+    /// has ever typed to it — so it is opt-in: `evidence.scan(...)` is only
+    /// ever reached when `settings.sessionEvidenceEnabled` is true. With the
+    /// flag off, this function does not construct the scan call at all, not
+    /// merely discard its result.
+    func refreshContext() async {
+        let home = homeDirectory
+        let wantsEvidence = settings.sessionEvidenceEnabled
+
+        let summary: SessionEvidence.Summary? = wantsEvidence
+            ? await evidence.scan(
+                projectsRoot: home.appendingPathComponent(".claude/projects"),
+                since: Date().addingTimeInterval(-SessionEvidence.lookback))
+            : nil
+
+        let engine = contextEngine
+        let ledger = await Task.detached(priority: .utility) {
+            engine.ledger(home: home, project: nil, measured: summary?.measured)
+        }.value
+
+        context = ContextPresentation(ledger: ledger, evidence: summary, now: Date())
+    }
+
+    /// The one place the evidence toggle takes effect: persists the choice
+    /// and immediately reflects it, so turning it on populates the
+    /// evidence-derived fields and turning it off clears them right away —
+    /// rather than leaving stale data on screen until the app is relaunched.
+    func setSessionEvidenceEnabled(_ enabled: Bool) async {
+        settings.sessionEvidenceEnabled = enabled
+        await refreshContext()
+    }
+
+    /// Asks each provider whether it could report at all. This is an explicit
+    /// probe; normal refreshes reuse their fetch results instead.
     func detectProviders() async -> [ProviderID: ConnectionState] {
         var states: [ProviderID: ConnectionState] = [:]
-        for provider in Self.liveProviders(settings: settings) {
+        for provider in providers {
             states[provider.id] = await provider.detect()
         }
+        connectionStates = states
         return states
     }
 

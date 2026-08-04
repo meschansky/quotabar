@@ -1,121 +1,479 @@
 import SwiftUI
 
-/// Grouped preferences form bound to a shared `SettingsStore`.
+/// Preferences as a paned window, matching the rest of the redesign rather
+/// than the stock grouped form it replaces.
 struct SettingsView: View {
     let settings: SettingsStore
     var onCheckForUpdates: () -> Void = {}
+    /// Called after the evidence toggle changes, so the caller can refresh the
+    /// context data immediately rather than leaving it stale until relaunch.
+    var onEvidenceToggleChanged: (Bool) -> Void = { _ in }
+    /// Detection results, so the Providers pane can say what each CLI is doing.
+    var connectionStates: [ProviderID: ConnectionState] = [:]
+
+    @State private var pane: SettingsPane
 
     @State private var refreshInterval: TimeInterval = 300
     @State private var alertsEnabled = false
     @State private var alertThreshold: Double = 85
-    @State private var geminiDailyCap: Int = 1_000
+    @State private var forecastAlerts = true
+    @State private var providerAlerts: [ProviderID: Bool] = [:]
+    @State private var menuBarMode: MenuBarDisplayMode = .iconAndPercent
+    @State private var geminiDailyCap = ""
     @State private var launchAtLogin = false
     @State private var automaticUpdates = true
+    @State private var evidenceEnabled = false
+    @State private var planNames: [ProviderID: String] = [:]
+    @State private var planPrices: [ProviderID: String] = [:]
+    @State private var updateStatus: UpdateStatusText = .idle
+
+    init(settings: SettingsStore,
+         onCheckForUpdates: @escaping () -> Void = {},
+         onEvidenceToggleChanged: @escaping (Bool) -> Void = { _ in },
+         connectionStates: [ProviderID: ConnectionState] = [:],
+         initialPane: SettingsPane = .default) {
+        self.settings = settings
+        self.onCheckForUpdates = onCheckForUpdates
+        self.onEvidenceToggleChanged = onEvidenceToggleChanged
+        self.connectionStates = connectionStates
+        _pane = State(initialValue: initialPane)
+    }
 
     var body: some View {
-        Form {
-            Section("Refresh") {
-                Picker("Refresh every", selection: $refreshInterval) {
-                    ForEach(
-                        SettingsStore.allowedRefreshIntervals,
-                        id: \.self
-                    ) { interval in
-                        Text(refreshLabel(for: interval))
-                            .tag(interval)
+        HStack(spacing: 0) {
+            sidebar
+            Rectangle()
+                .fill(Color.white.opacity(Palette.cardStroke))
+                .frame(width: 1)
+            ScrollView {
+                content
+                    .padding(.vertical, 20)
+                    .padding(.horizontal, 22)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .frame(width: 680, height: 520)
+        .background(Palette.windowChrome.color)
+        .preferredColorScheme(.dark)
+        .onAppear(perform: load)
+    }
+
+    // MARK: - Sidebar
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(SettingsPane.allCases) { option in
+                paneButton(option)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.top, 14)
+        .frame(width: 186)
+        .background(Color.white.opacity(Palette.railFill))
+    }
+
+    private func paneButton(_ option: SettingsPane) -> some View {
+        let isSelected = pane == option
+        return Button { pane = option } label: {
+            HStack(spacing: 9) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(option.tileColour.color)
+                    Text(option.glyph)
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white)
+                }
+                .frame(width: 20, height: 20)
+                Text(option.title)
+                    .font(.system(size: 13,
+                                  weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(Palette.foreground.color)
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 6)
+            .padding(.horizontal, 9)
+            .background(isSelected ? Color.white.opacity(0.08) : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 7))
+            .contentShape(RoundedRectangle(cornerRadius: 7))
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 8)
+        .padding(.bottom, 2)
+        .accessibilityLabel(option.title)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+    }
+
+    // MARK: - Panes
+
+    @ViewBuilder
+    private var content: some View {
+        switch pane {
+        case .general: generalPane
+        case .alerts: alertsPane
+        case .providers: providersPane
+        case .context: contextPane
+        case .updates: updatesPane
+        }
+    }
+
+    private func title(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 16, weight: .bold))
+            .foregroundStyle(Palette.foreground.color)
+    }
+
+    private func label(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 13))
+            .foregroundStyle(Palette.foreground.color)
+    }
+
+    private func footnote(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 11))
+            .foregroundStyle(Palette.faint.color)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: General
+
+    private var generalPane: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            title("General")
+            SettingsGroup {
+                SettingsRow {
+                    HStack {
+                        label("Refresh every")
+                        Spacer(minLength: 12)
+                        Picker("Refresh every", selection: $refreshInterval) {
+                            ForEach(SettingsStore.allowedRefreshIntervals,
+                                    id: \.self) { interval in
+                                Text(refreshLabel(for: interval)).tag(interval)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .fixedSize()
+                        .onChange(of: refreshInterval) { newValue in
+                            settings.refreshInterval = newValue
+                        }
                     }
                 }
-                .accessibilityLabel("Refresh every")
-                .onChange(of: refreshInterval) { newValue in
-                    settings.refreshInterval = newValue
+                SettingsRow {
+                    Toggle(isOn: $launchAtLogin) { label("Open at login") }
+                        .toggleStyle(QuotaToggleStyle())
+                        .onChange(of: launchAtLogin) { newValue in
+                            settings.launchAtLogin = newValue
+                        }
+                }
+                SettingsRow(showsDivider: false) {
+                    HStack {
+                        label("Menu bar shows")
+                        Spacer(minLength: 12)
+                        SettingsSegmented(
+                            options: [(MenuBarDisplayMode.iconAndPercent,
+                                       "Icon + %"),
+                                      (.icon, "Icon"), (.percent, "%")],
+                            selection: $menuBarMode,
+                            accessibilityLabel: "Menu bar shows")
+                        .onChange(of: menuBarMode) { newValue in
+                            settings.menuBarDisplayMode = newValue
+                        }
+                    }
                 }
             }
+            footnote("The menu-bar item always shows the worst window across "
+                     + "providers.")
+        }
+    }
 
-            Section("Alerts") {
-                Toggle("Warn me before I run out", isOn: $alertsEnabled)
-                    .accessibilityLabel("Warn me before I run out")
+    // MARK: Alerts
+
+    private var alertsPane: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            title("Alerts")
+            SettingsGroup {
+                SettingsRow {
+                    Toggle(isOn: $alertsEnabled) {
+                        label("Warn me before I run out")
+                    }
+                    .toggleStyle(QuotaToggleStyle())
                     .onChange(of: alertsEnabled) { newValue in
                         settings.alertsEnabled = newValue
                     }
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Alert at \(Int(alertThreshold))%")
-                        .accessibilityLabel(
-                            "Alert threshold \(Int(alertThreshold)) percent"
-                        )
-                    Slider(
-                        value: $alertThreshold,
-                        in: 50...100,
-                        step: 5
-                    )
+                }
+                SettingsRow {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            label("Alert threshold")
+                            Spacer(minLength: 12)
+                            Text("\(Int(alertThreshold))%")
+                                .font(.system(size: 12, weight: .semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(Palette.accent.color)
+                        }
+                        Slider(value: $alertThreshold,
+                               in: SettingsStore.alertThresholdRange,
+                               step: SettingsStore.alertThresholdStep)
+                            .tint(Palette.accent.color)
+                            .disabled(!alertsEnabled)
+                            .accessibilityLabel("Alert threshold")
+                            .accessibilityValue("\(Int(alertThreshold)) percent")
+                            .onChange(of: alertThreshold) { newValue in
+                                settings.alertThreshold = newValue
+                            }
+                    }
+                }
+                SettingsRow(showsDivider: false) {
+                    Toggle(isOn: $forecastAlerts) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            label("Forecast alerts")
+                            footnote("Warn when the burn rate will empty a "
+                                     + "window before it resets")
+                        }
+                    }
+                    .toggleStyle(QuotaToggleStyle())
                     .disabled(!alertsEnabled)
-                    .accessibilityLabel("Alert threshold")
-                    .onChange(of: alertThreshold) { newValue in
-                        settings.alertThreshold = newValue
+                    .onChange(of: forecastAlerts) { newValue in
+                        settings.forecastAlertsEnabled = newValue
                     }
                 }
             }
 
-            Section("Gemini") {
-                TextField(
-                    "Daily request cap",
-                    value: $geminiDailyCap,
-                    format: .number
-                )
-                .accessibilityLabel("Daily request cap")
-                .onChange(of: geminiDailyCap) { newValue in
-                    settings.geminiDailyCap = newValue
-                }
+            Text("Per provider")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Palette.tertiary.color)
 
-                Text(
-                    "Gemini publishes no quota, so this is your own"
-                        + " plan's limit and every Gemini number is an"
-                        + " estimate."
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
-
-            Section("Startup") {
-                Toggle("Open at login", isOn: $launchAtLogin)
-                    .accessibilityLabel("Open at login")
-                    .onChange(of: launchAtLogin) { newValue in
-                        settings.launchAtLogin = newValue
+            SettingsGroup {
+                ForEach(Array(ProviderID.allCases.enumerated()), id: \.element) {
+                    index, provider in
+                    SettingsRow(showsDivider: index < ProviderID.allCases.count - 1) {
+                        Toggle(isOn: binding(for: provider)) {
+                            HStack(spacing: 9) {
+                                ProviderMark(provider: provider, size: 18,
+                                             isSelected: true, cornerRadius: 5)
+                                label(provider.displayName)
+                            }
+                        }
+                        .toggleStyle(QuotaToggleStyle())
+                        .disabled(!alertsEnabled)
+                        .accessibilityLabel("\(provider.displayName) alerts")
                     }
-            }
-
-            Section("Updates") {
-                Toggle(
-                    "Check for updates automatically",
-                    isOn: $automaticUpdates
-                )
-                .accessibilityLabel("Check for updates automatically")
-                .onChange(of: automaticUpdates) { newValue in
-                    settings.automaticUpdates = newValue
                 }
-
-                Button("Check Now") {
-                    onCheckForUpdates()
-                }
-                .accessibilityLabel("Check for updates now")
             }
         }
-        .formStyle(.grouped)
-        .frame(width: 460)
-        .onAppear {
-            refreshInterval = settings.refreshInterval
-            alertsEnabled = settings.alertsEnabled
-            alertThreshold = settings.alertThreshold
-            geminiDailyCap = settings.geminiDailyCap
-            launchAtLogin = settings.launchAtLogin
-            automaticUpdates = settings.automaticUpdates
+    }
+
+    private func binding(for provider: ProviderID) -> Binding<Bool> {
+        Binding(get: { providerAlerts[provider] ?? true },
+                set: { newValue in
+                    providerAlerts[provider] = newValue
+                    settings.setAlertsEnabled(newValue, for: provider)
+                })
+    }
+
+    // MARK: Providers
+
+    private var providersPane: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            title("Providers")
+            footnote("Plans and prices power the subscription report. Nothing "
+                     + "is fetched or guessed.")
+                .padding(.top, -8)
+
+            ForEach(ProviderID.allCases, id: \.self) { provider in
+                providerCard(provider)
+            }
+
+            footnote("Gemini publishes no quota, so its daily cap is your own "
+                     + "plan's limit and every Gemini number is an estimate.")
         }
+    }
+
+    private func providerCard(_ provider: ProviderID) -> some View {
+        let state = connectionStates[provider]
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                ProviderMark(provider: provider, size: 22, isSelected: true,
+                             cornerRadius: 6)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(provider.displayName)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Palette.foreground.color)
+                    Text(ProviderConnectionLabel.text(provider, state: state))
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(
+                            ProviderConnectionLabel.tint(provider, state: state)
+                                .color)
+                }
+                Spacer(minLength: 8)
+                SettingsField(title: "Plan",
+                              text: planNameBinding(provider))
+                SettingsField(title: "Price",
+                              text: planPriceBinding(provider),
+                              minWidth: 64, alignment: .trailing,
+                              isNumeric: true)
+            }
+
+            // Gemini's denominator has no home in the prototype, but dropping
+            // it would leave every Gemini percentage without a divisor.
+            if provider == .gemini {
+                HStack(spacing: 10) {
+                    Text("Daily cap")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.tertiary.color)
+                    Spacer(minLength: 8)
+                    SettingsField(title: "Daily cap", text: $geminiDailyCap,
+                                  minWidth: 64, alignment: .trailing,
+                                  isNumeric: true)
+                        .onChange(of: geminiDailyCap) { newValue in
+                            if let cap = Int(newValue), cap > 0 {
+                                settings.geminiDailyCap = cap
+                            }
+                        }
+                }
+            }
+        }
+        .padding(.vertical, 11)
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(Palette.groupFill),
+                    in: RoundedRectangle(cornerRadius: 10))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10)
+                .strokeBorder(Color.white.opacity(Palette.cardStroke),
+                              lineWidth: 1)
+        }
+    }
+
+    private func planNameBinding(_ provider: ProviderID) -> Binding<String> {
+        Binding(get: { planNames[provider] ?? "" },
+                set: { newValue in
+                    planNames[provider] = newValue
+                    settings.plans[provider] = PlanEditing.updating(
+                        settings.plans[provider], planName: newValue)
+                })
+    }
+
+    private func planPriceBinding(_ provider: ProviderID) -> Binding<String> {
+        Binding(get: { planPrices[provider] ?? "" },
+                set: { newValue in
+                    planPrices[provider] = newValue
+                    settings.plans[provider] = PlanEditing.updating(
+                        settings.plans[provider], priceText: newValue)
+                })
+    }
+
+    // MARK: Context
+
+    private var contextPane: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            title("Context")
+            SettingsGroup {
+                SettingsRow(showsDivider: false) {
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            label("Detect unused MCP servers")
+                            Text("""
+                                Reads your Claude Code session logs to see which \
+                                tools you actually call. Only tool names, \
+                                timestamps and token totals are kept — message \
+                                text never leaves that step, and nothing is \
+                                included in a support export.
+                                """)
+                                .font(.system(size: 11))
+                                .lineSpacing(3)
+                                .foregroundStyle(Palette.faint.color)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Toggle("Detect unused MCP servers", isOn: $evidenceEnabled)
+                            .labelsHidden()
+                            .toggleStyle(QuotaToggleStyle())
+                            .fixedSize()
+                            .onChange(of: evidenceEnabled) { newValue in
+                                onEvidenceToggleChanged(newValue)
+                            }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Updates
+
+    private var updatesPane: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            title("Updates")
+            SettingsGroup {
+                SettingsRow {
+                    Toggle(isOn: $automaticUpdates) {
+                        label("Check for updates automatically")
+                    }
+                    .toggleStyle(QuotaToggleStyle())
+                    .onChange(of: automaticUpdates) { newValue in
+                        settings.automaticUpdates = newValue
+                    }
+                }
+                SettingsRow(showsDivider: false) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 1) {
+                            label(AppIdentity.versionText())
+                            Text(updateStatus.text)
+                                .font(.system(size: 11))
+                                .foregroundStyle(updateStatus.tint.color)
+                        }
+                        Spacer(minLength: 12)
+                        Button {
+                            updateStatus = .checking
+                            onCheckForUpdates()
+                        } label: {
+                            Text("Check Now")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Palette.foreground.color)
+                                .padding(.vertical, 4)
+                                .padding(.horizontal, 12)
+                                .background(Color.white.opacity(0.09),
+                                            in: RoundedRectangle(cornerRadius: 6))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Check for updates now")
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Loading
+
+    private func load() {
+        refreshInterval = settings.refreshInterval
+        alertsEnabled = settings.alertsEnabled
+        alertThreshold = min(max(settings.alertThreshold,
+                                 SettingsStore.alertThresholdRange.lowerBound),
+                             SettingsStore.alertThresholdRange.upperBound)
+        forecastAlerts = settings.forecastAlertsEnabled
+        menuBarMode = settings.menuBarDisplayMode
+        geminiDailyCap = "\(settings.geminiDailyCap)"
+        launchAtLogin = settings.launchAtLogin
+        automaticUpdates = settings.automaticUpdates
+        evidenceEnabled = settings.sessionEvidenceEnabled
+
+        var alerts: [ProviderID: Bool] = [:]
+        var names: [ProviderID: String] = [:]
+        var prices: [ProviderID: String] = [:]
+        for provider in ProviderID.allCases {
+            alerts[provider] = settings.alertsEnabled(for: provider)
+            names[provider] = settings.plans[provider]?.name ?? ""
+            prices[provider] = PlanEditing.priceText(
+                settings.plans[provider]?.monthlyCost)
+        }
+        providerAlerts = alerts
+        planNames = names
+        planPrices = prices
     }
 
     private func refreshLabel(for interval: TimeInterval) -> String {
         let minutes = Int(interval / 60)
-        if minutes == 1 {
-            return "1 minute"
-        }
-        return "\(minutes) minutes"
+        return minutes == 1 ? "1 minute" : "\(minutes) minutes"
     }
 }

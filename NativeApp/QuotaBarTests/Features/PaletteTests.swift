@@ -6,16 +6,9 @@ import XCTest
 final class PaletteTests: XCTestCase {
 
     private struct PaletteCases: Decodable {
-        struct Segments: Decodable { let percent: Double; let expected: [String] }
-        struct Dot: Decodable { let percent: Double; let expected: String }
-        let segments: [Segments]
-        let dots: [Dot]
-        let dotUnknown: String
         let brandColors: [String: String]
 
         enum CodingKeys: String, CodingKey {
-            case segments, dots
-            case dotUnknown = "dot_unknown"
             case brandColors = "brand_colors"
         }
     }
@@ -28,42 +21,24 @@ final class PaletteTests: XCTestCase {
                                         from: Data(contentsOf: url))
     }
 
-    func testGaugeSegmentsMatchTheControlPanel() throws {
-        for testCase in try cases().segments {
-            let got = Palette.gaugeSegments(percent: testCase.percent).map(\.hex)
-            XCTAssertEqual(got, testCase.expected, "at \(testCase.percent)%")
-        }
+    func testZoneChangesAtWarningBoundaries() {
+        XCTAssertEqual(Palette.zone(percent: 59.9, threshold: 85).hex, "#37b992")
+        XCTAssertEqual(Palette.zone(percent: 60, threshold: 85).hex, "#e2a13d")
+        XCTAssertEqual(Palette.zone(percent: 84.9, threshold: 85).hex, "#e2a13d")
+        XCTAssertEqual(Palette.zone(percent: 85, threshold: 85).hex, "#e35d55")
+        XCTAssertEqual(Palette.zone(percent: 100, threshold: 85).hex, "#e35d55")
     }
 
-    func testTheGaugeAlwaysHasSixteenSegments() {
-        for percent in [-10.0, 0, 37.5, 100, 250] {
-            XCTAssertEqual(Palette.gaugeSegments(percent: percent).count, 16)
-        }
+    func testZoneMovesTheRedBoundaryWithTheAlertThreshold() {
+        XCTAssertEqual(Palette.zone(percent: 75, threshold: 70).hex, "#e35d55")
+        XCTAssertEqual(Palette.zone(percent: 75, threshold: 80).hex, "#e2a13d")
     }
 
-    func testAnEmptyGaugeIsAllTrackAndAFullOneIsAllRamp() {
-        XCTAssertEqual(Set(Palette.gaugeSegments(percent: 0).map(\.hex)),
-                       [Palette.track.hex])
-        XCTAssertEqual(Palette.gaugeSegments(percent: 100).map(\.hex),
-                       Palette.ramp.map(\.hex))
-    }
-
-    /// A partly-filled segment is dimmed towards the track rather than snapping
-    /// on, which is what makes small percentages readable at all.
-    func testThePartlyFilledSegmentIsBlended() {
-        let segments = Palette.gaugeSegments(percent: 0.1)
-        XCTAssertNotEqual(segments[0].hex, Palette.track.hex)
-        XCTAssertNotEqual(segments[0].hex, Palette.ramp[0].hex)
-        XCTAssertEqual(segments[1].hex, Palette.track.hex)
-    }
-
-    func testStatusDotsMatchTheControlPanel() throws {
-        let cases = try cases()
-        for testCase in cases.dots {
-            XCTAssertEqual(Palette.statusDot(percent: testCase.percent).hex,
-                           testCase.expected, "at \(testCase.percent)%")
-        }
-        XCTAssertEqual(Palette.statusDot(percent: nil).hex, cases.dotUnknown,
+    func testStatusDotsUseTheNewSemanticColours() {
+        XCTAssertEqual(Palette.statusDot(percent: 0).hex, "#37b992")
+        XCTAssertEqual(Palette.statusDot(percent: 60).hex, "#e2a13d")
+        XCTAssertEqual(Palette.statusDot(percent: 85).hex, "#e35d55")
+        XCTAssertEqual(Palette.statusDot(percent: nil).hex, "#4a4e58",
                        "no data is grey, not green")
     }
 

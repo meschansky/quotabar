@@ -33,6 +33,19 @@ struct UsageWindow: Codable, Equatable, Identifiable, Sendable {
         "\(label)|\(resetsAt?.timeIntervalSince1970.rounded() ?? 0)"
     }
 
+    /// The shared spoken title used by reset rows, provider detail, and alerts.
+    var spokenName: String { Self.spokenName(for: label) }
+
+    static func spokenName(for label: String) -> String {
+        switch label {
+        case "5h": "5-hour window"
+        case "week": "weekly window"
+        case "opus": "Opus window"
+        case "~day": "daily window"
+        default: "\(label) window"
+        }
+    }
+
     enum CodingKeys: String, CodingKey {
         case label
         case usedPercent = "used_pct"

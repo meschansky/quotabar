@@ -120,6 +120,127 @@ final class DashboardPresentationTests: XCTestCase {
         XCTAssertNotEqual(row?.planText?.contains("$"), true)
     }
 
+    func testTotalsCountConfiguredPlansAndSumTheirMonthlySpend() {
+        let rows = [
+            SubscriptionRow(provider: .claude, label: "week", periods: 3,
+                            peak: 92, average: 71, verdict: .keep,
+                            plan: "Max", monthlyCost: 100, currency: "USD", saving: nil),
+            SubscriptionRow(provider: .codex, label: "week", periods: 3,
+                            peak: 41, average: 22, verdict: .downgrade,
+                            plan: "Plus", monthlyCost: 20, currency: "USD", saving: nil),
+            SubscriptionRow(provider: .grok, label: "week", periods: 2,
+                            peak: 9, average: 4, verdict: .cancel,
+                            plan: "SuperGrok", monthlyCost: 30, currency: "USD", saving: 30),
+        ]
+        let presentation = SubscriptionReportPresentation(rows: rows)
+        XCTAssertEqual(presentation.totalMonthlyText, "$150.00")
+        XCTAssertEqual(presentation.planCountText, "/mo across 3 plans")
+        XCTAssertEqual(presentation.averageUtilisationText, "32%")
+    }
+
+    func testMixedExplicitAndUnknownCurrenciesSuppressMoneyAggregates() {
+        let rows = [
+            SubscriptionRow(provider: .claude, label: "week", periods: 3,
+                            peak: 8, average: 5, verdict: .cancel,
+                            plan: "Max", monthlyCost: 100, currency: nil, saving: 100),
+            SubscriptionRow(provider: .grok, label: "week", periods: 3,
+                            peak: 7, average: 4, verdict: .cancel,
+                            plan: "SuperGrok", monthlyCost: 2_000,
+                            currency: "INR", saving: 2_000),
+        ]
+        let presentation = SubscriptionReportPresentation(
+            rows: rows, localCurrency: "USD")
+        XCTAssertNil(presentation.totalMonthlyText)
+        XCTAssertNil(presentation.planCountText)
+        XCTAssertNil(presentation.recoverableText)
+        XCTAssertNil(presentation.recoverableNote)
+    }
+
+    func testAllUnknownCurrenciesUseOneEffectiveLocalCurrency() {
+        let rows = [
+            SubscriptionRow(provider: .claude, label: "week", periods: 3,
+                            peak: 60, average: 50, verdict: .keep,
+                            plan: "Max", monthlyCost: 100, currency: nil, saving: nil),
+            SubscriptionRow(provider: .grok, label: "week", periods: 3,
+                            peak: 8, average: 5, verdict: .cancel,
+                            plan: "SuperGrok", monthlyCost: 30, currency: nil, saving: 30),
+        ]
+        let presentation = SubscriptionReportPresentation(
+            rows: rows, localCurrency: "USD")
+        XCTAssertEqual(presentation.totalMonthlyText, "$130.00")
+        XCTAssertEqual(presentation.planCountText, "/mo across 2 plans")
+        XCTAssertEqual(presentation.recoverableText, "≈$30.00")
+    }
+
+    func testUnknownCurrencyCanJoinTheMatchingExplicitLocalCurrency() {
+        let rows = [
+            SubscriptionRow(provider: .claude, label: "week", periods: 3,
+                            peak: 60, average: 50, verdict: .keep,
+                            plan: "Max", monthlyCost: 100, currency: nil, saving: nil),
+            SubscriptionRow(provider: .codex, label: "week", periods: 3,
+                            peak: 40, average: 30, verdict: .keep,
+                            plan: "Plus", monthlyCost: 20,
+                            currency: "USD", saving: nil),
+        ]
+        let presentation = SubscriptionReportPresentation(
+            rows: rows, localCurrency: "USD")
+        XCTAssertEqual(presentation.totalMonthlyText, "$120.00")
+        XCTAssertEqual(presentation.planCountText, "/mo across 2 plans")
+    }
+
+    func testRecoverableTotalIncludesCancellationOnlyAndRanksProviderNames() {
+        let rows = [
+            SubscriptionRow(provider: .claude, label: "week", periods: 3,
+                            peak: 20, average: 15, verdict: .downgrade,
+                            plan: "Max", monthlyCost: 100, currency: "USD", saving: 100),
+            SubscriptionRow(provider: .gemini, label: "~day", periods: 3,
+                            peak: 7, average: 4, verdict: .cancel,
+                            plan: "Advanced", monthlyCost: 20, currency: "USD", saving: 20),
+            SubscriptionRow(provider: .grok, label: "week", periods: 3,
+                            peak: 8, average: 5, verdict: .cancel,
+                            plan: "SuperGrok", monthlyCost: 30, currency: "USD", saving: 30),
+        ]
+        let presentation = SubscriptionReportPresentation(rows: rows)
+        XCTAssertEqual(presentation.recoverableText, "≈$50.00")
+        XCTAssertEqual(presentation.recoverableNote,
+                       "Grok and Gemini are barely used")
+    }
+
+    func testAverageUtilisationExcludesRowsWithoutAMeasurement() {
+        let rows = [
+            SubscriptionRow(provider: .claude, label: "week", periods: 3,
+                            peak: 80, average: 70, verdict: .keep,
+                            plan: nil, monthlyCost: nil, currency: nil, saving: nil),
+            SubscriptionRow(provider: .gemini, label: "~day", periods: 0,
+                            peak: nil, average: nil, verdict: .unknown,
+                            plan: nil, monthlyCost: nil, currency: nil, saving: nil),
+        ]
+        XCTAssertEqual(SubscriptionReportPresentation(rows: rows)
+            .averageUtilisationText, "70%")
+    }
+
+    func testNoMeasuredAverageIsAnEmDashRatherThanZero() {
+        let row = SubscriptionRow(provider: .gemini, label: "~day", periods: 0,
+                                  peak: nil, average: nil, verdict: .unknown,
+                                  plan: nil, monthlyCost: nil, currency: nil, saving: nil)
+        XCTAssertEqual(SubscriptionReportPresentation(rows: [row])
+            .averageUtilisationText, "—")
+    }
+
+    func testNilPricesYieldNilTotalsAndNeverRenderZeroDollars() {
+        let row = SubscriptionRow(provider: .claude, label: "week", periods: 3,
+                                  peak: 70, average: 60, verdict: .keep,
+                                  plan: "Max", monthlyCost: nil,
+                                  currency: "USD", saving: nil)
+        let presentation = SubscriptionReportPresentation(rows: [row])
+        XCTAssertNil(presentation.totalMonthlyText)
+        XCTAssertNil(presentation.planCountText)
+        XCTAssertNil(presentation.recoverableText)
+        XCTAssertEqual(presentation.priceHint,
+                       "Add your plan prices in Settings to see what each one costs you.")
+        XCTAssertFalse(String(describing: presentation).contains("$0"))
+    }
+
     // MARK: - History chart
 
     private func sample(_ ts: TimeInterval, _ percent: Double,
