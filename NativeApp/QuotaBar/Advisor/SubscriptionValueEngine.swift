@@ -27,7 +27,7 @@ struct SubscriptionValueEngine: Sendable {
         // Adding unlike currencies would invent a conversion rate.
         let priced = assessments.compactMap { assessment -> (Decimal, String)? in
             guard let cost = assessment.monthlyCost else { return nil }
-            return (cost, assessment.currency ?? "")
+            return (cost, assessment.currency ?? SubscriptionPlan.defaultCurrency)
         }
         let currencies = Set(priced.map(\.1))
         let total = priced.isEmpty || currencies.count > 1
@@ -40,7 +40,8 @@ struct SubscriptionValueEngine: Sendable {
                 && SubscriptionValueLimits.bankableConfidence.contains($0.confidence)
         }.compactMap { assessment -> (Decimal, String)? in
             guard let recoverable = assessment.monthlyRecoverable else { return nil }
-            return (recoverable, assessment.currency ?? "")
+            return (recoverable,
+                    assessment.currency ?? SubscriptionPlan.defaultCurrency)
         }
         let bankableCurrencies = Set(bankable.map(\.1))
         let recoverable = bankable.isEmpty || bankableCurrencies.count > 1

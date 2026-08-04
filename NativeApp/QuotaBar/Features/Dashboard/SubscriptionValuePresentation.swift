@@ -36,7 +36,7 @@ struct SubscriptionValuePresentation: Equatable, Sendable {
     let footnote: String
 
     init(summary: SubscriptionValueSummary,
-         localCurrency: String = Locale.current.currency?.identifier ?? "USD") {
+         localCurrency: String = SubscriptionPlan.defaultCurrency) {
 
         let priced = summary.assessments.compactMap(\.monthlyCost)
         let currencies = Set(summary.assessments.compactMap {

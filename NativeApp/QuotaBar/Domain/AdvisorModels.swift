@@ -149,6 +149,14 @@ struct SubscriptionPlan: Codable, Equatable, Sendable {
     /// decode unchanged.
     let renewalDate: Date?
 
+    /// What a price with no currency beside it means.
+    ///
+    /// Deliberately a constant rather than `Locale.current.currency`: these
+    /// plans are billed in dollars wherever the Mac happens to be, and
+    /// inferring the region's currency would put the wrong symbol in front of
+    /// a real number. A user paying in something else can still say so.
+    static let defaultCurrency = "USD"
+
     enum CodingKeys: String, CodingKey {
         case name = "plan"
         case monthlyCost = "monthly_cost"
