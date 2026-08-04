@@ -27,7 +27,9 @@ final class ProviderManagerPresentationTests: XCTestCase {
         let row = try XCTUnwrap(presentation.row(for: .copilot))
 
         XCTAssertFalse(row.canEnable)
-        XCTAssertEqual(row.statusText, "Unsupported")
+        // "Unsupported" read as a verdict on the provider; this is a gap in
+        // QuotaBar, and the detail line already says why.
+        XCTAssertEqual(row.statusText, "Coming soon")
         XCTAssertTrue(row.detailText.contains("No stable usage source"))
     }
 

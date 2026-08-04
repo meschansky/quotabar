@@ -194,6 +194,9 @@ struct ProviderManagerView: View {
 
     private func statusTint(_ row: ProviderManagerPresentation.Row) -> RGB {
         if row.isEnabled || row.discoveryState == .installedAndReady { return Palette.ok }
+        // "Coming soon" is news, not a warning — amber would read as a fault
+        // the user could fix, and there is nothing for them to do.
+        if !row.canEnable { return Palette.faint }
         switch row.discoveryState {
         case .installedNeedsSetup, .detecting: return Palette.watch
         case .unavailable: return Palette.over

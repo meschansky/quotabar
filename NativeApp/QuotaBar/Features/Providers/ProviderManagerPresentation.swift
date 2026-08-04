@@ -17,14 +17,14 @@ struct ProviderManagerPresentation: Equatable, Sendable {
 
         var statusText: String {
             if isEnabled { return isPrimary ? "Primary · Tracking" : "Tracking" }
-            if !canEnable { return "Unsupported" }
+            if !canEnable { return "Coming soon" }
             return switch discoveryState {
             case .detecting: "Checking this Mac…"
             case .installedAndReady: "Ready"
             case .installedNeedsSetup: "Needs login"
             case .notInstalled: "Not installed"
             case .unavailable: "Unavailable"
-            case .usageIntegrationUnsupported: "Unsupported"
+            case .usageIntegrationUnsupported: "Coming soon"
             }
         }
 
