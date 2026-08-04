@@ -11,6 +11,9 @@ styles.css        the app's own palette and the 16-segment gauge
 copy.js           one function: copy the install command
 mark-64.png       wordmark and favicon
 social-512.png    Open Graph image
+menu-bar.png      hero shot: the dropdown
+handoff.png       Continuity Mode shot
+subscriptions.png Subscriptions dashboard shot
 _headers          security headers for Cloudflare Pages
 ```
 

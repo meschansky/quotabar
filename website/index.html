@@ -30,57 +30,74 @@
     </a>
     <nav>
         <a href="#how">How it works</a>
+        <a href="#handoff">Handoff</a>
+        <a href="#subscriptions">Subscriptions</a>
         <a href="#trust">Trust</a>
-        <a href="#install">Install</a>
         <a href="https://github.com/bbastia/quotabar">Source</a>
+        <a class="nav-cta" href="#install">Download</a>
     </nav>
 </header>
 
 <main>
 
 <div class="hero">
-    <p class="label">macOS menu bar · free &amp; open source</p>
-    <h1>See the wall <em>before</em> you hit it.</h1>
-    <p class="lead">
-        QuotaBar watches your Claude Code, Codex, Grok and Gemini limits, learns how
-        fast you actually work, and tells you when you are about to run out — while
-        you can still do something about it.
-    </p>
+    <div class="hero-copy">
+        <p class="label">macOS menu bar · free &amp; open source</p>
+        <h1>See the wall <em>before</em> you hit it.</h1>
+        <p class="lead">
+            QuotaBar watches your Claude Code, Codex, Grok and Gemini limits, learns how
+            fast you actually work, and warns you while you can still do something
+            about it.
+        </p>
 
-    <div class="actions">
-        <button class="command" id="copy" type="button"
-                aria-label="Copy the Homebrew install command">
-            <span class="sigil" aria-hidden="true">$</span>
-            <span id="cmd">brew install --cask bbastia/tap/quotabar</span>
-            <span class="copy" id="copy-state">copy</span>
-        </button>
-        <a class="button" href="https://github.com/bbastia/quotabar/releases/latest">
-            Download&nbsp;.dmg
-        </a>
+        <div class="actions">
+            <button class="command" id="copy" type="button"
+                    aria-label="Copy the Homebrew install command">
+                <span class="sigil" aria-hidden="true">$</span>
+                <span id="cmd">brew install --cask bbastia/tap/quotabar</span>
+                <span class="copy" id="copy-state">copy</span>
+            </button>
+            <a class="button solid" href="https://github.com/bbastia/quotabar/releases/latest">
+                Download&nbsp;.dmg
+            </a>
+        </div>
+        <p class="fineprint">macOS 13+ · universal · signed &amp; notarised · no account</p>
+
+        <dl class="stats">
+            <div><dt>4</dt><dd>providers tracked</dd></div>
+            <div><dt>1</dt><dd>outbound host</dd></div>
+            <div><dt>0</dt><dd>tokens pasted</dd></div>
+            <div><dt>219</dt><dd>tests</dd></div>
+        </dl>
     </div>
-    <p class="fineprint">macOS 13 or later · Apple Silicon &amp; Intel · signed and notarised</p>
 
-    <!-- The same capacity bar the app draws: one zone colour, a translucent
-         ghost for where the current pace lands at reset, and the alert
-         threshold marked where the app has promised to warn. -->
-    <div class="readout" role="img"
-         aria-label="Claude's five-hour window at 95 percent used, forecast to run out about 40 minutes before it resets.">
-        <div class="readout-head">
-            <div class="who"><b>Claude</b> · 5h window · resets in 45m</div>
-            <div class="pct">95<span>%</span></div>
-        </div>
+    <div class="hero-shot">
+        <img src="menu-bar.png" width="792" height="1142"
+             alt="The QuotaBar dropdown: Use Codex now with 9 hours left, Claude at 95% and forecast to empty before reset, and Codex, Grok and Gemini underneath.">
+    </div>
+</div>
 
-        <div class="bar" aria-hidden="true" style="--c:var(--red)">
-            <i class="track"></i>
-            <i class="ghost" style="--w:100%"></i>
-            <i class="fill" style="--w:95%"></i>
-        </div>
-        <div class="gauge-legend"><span>0%</span><span>85% alert threshold</span></div>
+<!-- The same capacity bar the app draws: one zone colour, a translucent
+     ghost for where the current pace lands at reset, and the alert
+     threshold marked where the app has promised to warn. -->
+<div class="readout" role="img"
+     aria-label="Claude's five-hour window at 95 percent used, forecast to run out about 40 minutes before it resets, with Codex suggested next.">
+    <div class="readout-head">
+        <div class="who"><b>Claude</b> · 5h window · resets in 45m <i class="caret" aria-hidden="true">▮</i></div>
+        <div class="pct">95<span>%</span></div>
+    </div>
 
-        <div class="verdict">
-            <div class="warn">Empty in ~40m — 39m before reset</div>
-            <div class="dim">6.5%/h now · safe ≤4.1%/h</div>
-        </div>
+    <div class="bar" aria-hidden="true" style="--c:var(--red)">
+        <i class="track"></i>
+        <i class="ghost" style="--w:100%"></i>
+        <i class="fill" style="--w:95%"></i>
+    </div>
+    <div class="gauge-legend"><span>0%</span><span>85% alert threshold</span></div>
+
+    <div class="verdict">
+        <div class="warn">Empty in ~40m — 39m before reset</div>
+        <div class="dim">6.5%/h now · safe ≤4.1%/h</div>
+        <div class="route">→ Use Codex now · ≈9h at your pace</div>
     </div>
 </div>
 
@@ -115,45 +132,96 @@ quick fix <span class="g">✓</span>  feature <span class="g">✓</span>  long r
 
 <section>
     <p class="label">What it does</p>
+    <h2>Built for people who work across several AI CLIs.</h2>
     <div class="grid">
         <div class="cell">
+            <p class="n">01 · Forecast</p>
             <h3>Forecasts the wall</h3>
             <p>Derives a burn rate from your own history and says whether this window
                survives to its reset — and how long before it does not.</p>
         </div>
         <div class="cell">
+            <p class="n">02 · Route</p>
             <h3>Tells you where to go next</h3>
             <p>Ranks providers by hours of <em>your</em> typical work each still has,
                with a fallback named.</p>
         </div>
         <div class="cell">
+            <p class="n">03 · Fit</p>
             <h3>Knows what fits</h3>
             <p>Quick fix, feature, long run — sized from your own session lengths,
                not someone's idea of an average.</p>
         </div>
         <div class="cell">
-            <h3>Audits your subscriptions</h3>
-            <p>Peak and average use across completed billing periods, with a verdict:
-               cancel, downgrade, keep or upgrade.</p>
-        </div>
-        <div class="cell">
+            <p class="n">04 · Simulate</p>
             <h3>Simulates the task first</h3>
-            <p>Say how long the work will take and how many sessions you will run.
-               Every provider is projected against its live readings: fits, tight,
-               or will not finish.</p>
+            <p>Say how long the work will take; every provider is projected against
+               its live readings: fits, tight, or will not finish.</p>
         </div>
         <div class="cell">
+            <p class="n">05 · Ledger</p>
             <h3>Counts what loads before you type</h3>
             <p>A read-only ledger of the instruction files, skills, agents, plugins
                and MCP servers entering your context, and the token cost each one
                carries.</p>
         </div>
         <div class="cell">
-            <h3>Hands work off before you hit a wall</h3>
-            <p><strong>Continuity Mode</strong> is optional and off by default. When you
-               enable it, QuotaBar can prepare a local handoff from a recent Claude Code
-               or Codex session to a provider with spare capacity. Message excerpts stay
-               in memory, are never sent, and are never written into your repository.</p>
+            <p class="n">06 · Handoff</p>
+            <h3>Hands work off before the wall</h3>
+            <p>Continuity Mode — optional, off by default — prepares a local handoff
+               to a provider with spare capacity. <a href="#handoff">See how it
+               works ↓</a></p>
+        </div>
+    </div>
+</section>
+
+<section id="handoff">
+    <div class="split shot-first">
+        <div class="shot">
+            <img src="handoff.png" width="726" height="1252" loading="lazy"
+                 alt="The QuotaBar dropdown suggesting Use Gemini now, warning that Claude may run out in about 41 hours, and offering Prepare handoff to Grok with 7.2 hours available.">
+        </div>
+        <div class="split-copy">
+            <p class="label">Continuity Mode</p>
+            <h2>Hand the work off before you hit the wall.</h2>
+            <p class="section-lead">
+                When a window is about to run dry, QuotaBar names the provider with spare
+                capacity and prepares a local handoff from your recent Claude Code or Codex
+                session — so the next CLI picks up without you re-explaining the project.
+            </p>
+            <div class="points">
+                <div class="point"><span class="n">01</span><p><b>Optional, off by default.</b>
+                    Nothing is prepared until you enable it and click Prepare handoff.</p></div>
+                <div class="point"><span class="n">02</span><p><b>Entirely local.</b>
+                    Message excerpts stay in memory, are never sent, and are never written
+                    into your repository.</p></div>
+                <div class="point"><span class="n">03</span><p><b>Capacity-aware.</b>
+                    The target is chosen from live readings — hours of your typical work
+                    left, not a guess.</p></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section id="subscriptions">
+    <div class="split">
+        <div class="split-copy">
+            <p class="label">Subscriptions</p>
+            <h2>Is each plan earning its price?</h2>
+            <p class="section-lead">
+                Peak and average utilisation across completed billing periods, with a
+                verdict per plan: cancel, downgrade, keep or upgrade. Prices come only
+                from what you enter — nothing is fetched or guessed.
+            </p>
+            <div class="rows">
+                <div class="row"><span class="k">Total spend</span><span>$260.00/mo · 4 plans</span></div>
+                <div class="row"><span class="k">Avg utilisation</span><span>30% across priced plans</span></div>
+                <div class="row flag"><span>Recoverable</span><span>≈$30.00/mo — Gemini is barely used</span></div>
+            </div>
+        </div>
+        <div class="shot">
+            <img src="subscriptions.png" width="2850" height="1804" loading="lazy"
+                 alt="The Subscriptions dashboard: total spend $260 per month, average utilisation 30%, a plans table with utilisation bars and verdicts, and Gemini flagged as consider cancelling to save $30 per month.">
         </div>
     </div>
 </section>
@@ -226,7 +294,7 @@ quick fix <span class="g">✓</span>  feature <span class="g">✓</span>  long r
 
 <section id="install">
     <p class="label">Install</p>
-    <h2>Two ways in.</h2>
+    <h2>Three ways in.</h2>
 
     <div class="install-grid">
         <div class="pane">
@@ -255,7 +323,7 @@ quick fix <span class="g">✓</span>  feature <span class="g">✓</span>  long r
                 commands. That is the point of it being open.
             </p>
             <p><a href="https://github.com/bbastia/quotabar#building-from-source">Build
-                instructions</a></p>
+                instructions →</a></p>
         </div>
     </div>
 
