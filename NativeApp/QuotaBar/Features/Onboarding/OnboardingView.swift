@@ -15,7 +15,7 @@ enum OnboardingPage: Int, CaseIterable, Identifiable, Sendable {
     var title: String {
         switch self {
         case .privacy: "Private by design"
-        case .providers: "Found on this Mac"
+        case .providers: "Choose your AI providers"
         case .alerts: "Warn me before it matters"
         }
     }
@@ -27,8 +27,13 @@ enum OnboardingPage: Int, CaseIterable, Identifiable, Sendable {
 
 /// First-run walkthrough. Declining any step still finishes cleanly.
 struct OnboardingView: View {
-    /// Detection results, empty until they arrive.
-    var providerStates: [ProviderID: ConnectionState] = [:]
+    /// Local-only discovery results, empty until they arrive.
+    var discoveryStates: [ProviderID: ProviderDiscoveryState] = [:]
+    var enabledProviders: Set<ProviderID> = []
+    var primaryProvider: ProviderID?
+    var onSetProviderEnabled: (ProviderID, Bool) -> Void = { _, _ in }
+    var onSetPrimaryProvider: (ProviderID) -> Void = { _ in }
+    var onCheckAgain: () -> Void = {}
     var onEnableAlerts: () -> Void = {}
     var onSkipAlerts: () -> Void = {}
     var onOpenDashboard: () -> Void = {}
@@ -36,13 +41,23 @@ struct OnboardingView: View {
 
     @State private var page: OnboardingPage
 
-    init(providerStates: [ProviderID: ConnectionState] = [:],
+    init(discoveryStates: [ProviderID: ProviderDiscoveryState] = [:],
+         enabledProviders: Set<ProviderID> = [],
+         primaryProvider: ProviderID? = nil,
+         onSetProviderEnabled: @escaping (ProviderID, Bool) -> Void = { _, _ in },
+         onSetPrimaryProvider: @escaping (ProviderID) -> Void = { _ in },
+         onCheckAgain: @escaping () -> Void = {},
          onEnableAlerts: @escaping () -> Void = {},
          onSkipAlerts: @escaping () -> Void = {},
          onOpenDashboard: @escaping () -> Void = {},
          onFinish: @escaping () -> Void = {},
          initialPage: OnboardingPage = .privacy) {
-        self.providerStates = providerStates
+        self.discoveryStates = discoveryStates
+        self.enabledProviders = enabledProviders
+        self.primaryProvider = primaryProvider
+        self.onSetProviderEnabled = onSetProviderEnabled
+        self.onSetPrimaryProvider = onSetPrimaryProvider
+        self.onCheckAgain = onCheckAgain
         self.onEnableAlerts = onEnableAlerts
         self.onSkipAlerts = onSkipAlerts
         self.onOpenDashboard = onOpenDashboard
@@ -183,45 +198,23 @@ struct OnboardingView: View {
     }
 
     private var providersPage: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             heading(OnboardingPage.providers.title)
-            ForEach(ProviderID.allCases, id: \.self) { provider in
-                providerRow(provider)
-            }
-            footnote("Gemini publishes no quota, so its figures are always an "
-                     + "estimate.")
+            Text("We selected the first supported tool found on this Mac. Add any others you want QuotaBar to track.")
+                .font(.system(size: 11))
+                .foregroundStyle(Palette.tertiary.color)
+                .fixedSize(horizontal: false, vertical: true)
+            ProviderManagerView(
+                discoveryStates: discoveryStates,
+                enabledProviders: enabledProviders,
+                primaryProvider: primaryProvider,
+                compact: true,
+                onSetEnabled: onSetProviderEnabled,
+                onSetPrimary: onSetPrimaryProvider,
+                onCheckAgain: onCheckAgain)
+                .frame(height: 205)
+            footnote("Not found? Add a supported provider now and finish its setup later. Unsupported usage sources stay visible as coming soon.")
         }
-    }
-
-    private func providerRow(_ provider: ProviderID) -> some View {
-        let state = providerStates[provider]
-        let tint = ProviderConnectionLabel.tint(provider, state: state)
-        let chip = ProviderConnectionLabel.shortText(provider, state: state)
-        return HStack(spacing: 9) {
-            ProviderMark(provider: provider, size: 20, isSelected: true,
-                         cornerRadius: 6)
-            Text(provider.displayName)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Palette.foreground.color)
-            Spacer(minLength: 8)
-            Text(chip)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(tint.color)
-                .padding(.vertical, 3)
-                .padding(.horizontal, 8)
-                .background(tint.color.opacity(0.13),
-                            in: RoundedRectangle(cornerRadius: 5))
-        }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 11)
-        .background(Color.white.opacity(Palette.groupFill),
-                    in: RoundedRectangle(cornerRadius: 8))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(Color.white.opacity(Palette.hairline), lineWidth: 1)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(provider.displayName), \(chip)")
     }
 
     private var alertsPage: some View {

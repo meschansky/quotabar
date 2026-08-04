@@ -29,7 +29,7 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Private by design"].waitForExistence(timeout: 10))
 
         app.buttons["Continue"].click()
-        XCTAssertTrue(app.staticTexts["Found on this Mac"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Choose your AI providers"].waitForExistence(timeout: 5))
 
         app.buttons["Continue"].click()
         XCTAssertTrue(
@@ -61,6 +61,19 @@ final class OnboardingUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts[name].waitForExistence(timeout: 5),
                           "\(name) missing from the detection page")
         }
+        XCTAssertTrue(app.staticTexts["WE FOUND"].exists)
+        XCTAssertTrue(app.staticTexts["OTHER PROVIDERS"].exists)
+    }
+
+    func testAProviderCanBeAddedAndRemovedDuringOnboarding() {
+        let app = launchOnboarding()
+        XCTAssertTrue(app.staticTexts["Private by design"].waitForExistence(timeout: 10))
+        app.buttons["Continue"].click()
+
+        let addCodex = app.buttons["Add Codex"]
+        XCTAssertTrue(addCodex.waitForExistence(timeout: 5))
+        addCodex.click()
+        XCTAssertTrue(app.buttons["Remove Codex"].waitForExistence(timeout: 5))
     }
 
     func testFinishingLeavesTheMenuBarItemInPlace() {

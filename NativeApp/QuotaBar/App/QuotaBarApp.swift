@@ -81,12 +81,25 @@ enum OnboardingWindow {
 
 private struct OnboardingRoot: View {
     @ObservedObject var environment: AppEnvironment
+    @ObservedObject private var settings: SettingsStore
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var dismiss
 
+    init(environment: AppEnvironment) {
+        self.environment = environment
+        _settings = ObservedObject(wrappedValue: environment.settings)
+    }
+
     var body: some View {
         OnboardingView(
-            providerStates: environment.connectionStates,
+            discoveryStates: environment.discoveryStates,
+            enabledProviders: settings.enabledProviderIDs,
+            primaryProvider: settings.primaryProviderID,
+            onSetProviderEnabled: { provider, enabled in
+                Task { await environment.setProviderEnabled(provider, enabled: enabled) }
+            },
+            onSetPrimaryProvider: environment.setPrimaryProvider,
+            onCheckAgain: { Task { await environment.discoverProviders(force: true) } },
             onEnableAlerts: { Task { await environment.enableAlerts(true) } },
             onSkipAlerts: { Task { await environment.enableAlerts(false) } },
             onOpenDashboard: { openWindow(id: DashboardWindow.id) },

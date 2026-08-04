@@ -159,6 +159,15 @@ final class AppEnvironment: ObservableObject {
         settings.hasCompletedOnboarding = true
     }
 
+    func setProviderEnabled(_ provider: ProviderID, enabled: Bool) async {
+        settings.setProviderEnabled(provider, enabled: enabled)
+        await coordinator.refresh()
+    }
+
+    func setPrimaryProvider(_ provider: ProviderID) {
+        settings.setPrimaryProvider(provider)
+    }
+
     /// Applies a changed refresh interval without leaving the old loop running.
     func rescheduleRefresh() {
         coordinator.startScheduling()
