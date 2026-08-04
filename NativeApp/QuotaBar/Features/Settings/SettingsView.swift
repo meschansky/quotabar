@@ -3,7 +3,7 @@ import SwiftUI
 /// Preferences as a paned window, matching the rest of the redesign rather
 /// than the stock grouped form it replaces.
 struct SettingsView: View {
-    let settings: SettingsStore
+    @ObservedObject var settings: SettingsStore
     var onCheckForUpdates: () -> Void = {}
     /// Called after the evidence toggle changes, so the caller can refresh the
     /// context data immediately rather than leaving it stale until relaunch.
@@ -28,6 +28,12 @@ struct SettingsView: View {
     @State private var renewalDates: [ProviderID: Date] = [:]
     @State private var hasRenewal: [ProviderID: Bool] = [:]
     @State private var updateStatus: UpdateStatusText = .idle
+
+    var visibleProviders: [ProviderID] {
+        settings.hasInitializedProviderSelection
+            ? ProviderCatalog.ordered(settings.enabledProviderIDs)
+            : ProviderCatalog.usageSupportedIDs
+    }
 
     init(settings: SettingsStore,
          onCheckForUpdates: @escaping () -> Void = {},
@@ -247,9 +253,9 @@ struct SettingsView: View {
                 .foregroundStyle(Palette.tertiary.color)
 
             SettingsGroup {
-                ForEach(Array(ProviderID.allCases.enumerated()), id: \.element) {
+                ForEach(Array(visibleProviders.enumerated()), id: \.element) {
                     index, provider in
-                    SettingsRow(showsDivider: index < ProviderID.allCases.count - 1) {
+                    SettingsRow(showsDivider: index < visibleProviders.count - 1) {
                         Toggle(isOn: binding(for: provider)) {
                             HStack(spacing: 9) {
                                 ProviderMark(provider: provider, size: 18,
@@ -283,8 +289,12 @@ struct SettingsView: View {
                      + "is fetched or guessed.")
                 .padding(.top, -8)
 
-            ForEach(ProviderID.allCases, id: \.self) { provider in
+            ForEach(visibleProviders, id: \.self) { provider in
                 providerCard(provider)
+            }
+
+            if visibleProviders.isEmpty {
+                footnote("No providers are enabled. Use Manage providers in the dashboard to add one.")
             }
 
             footnote("Gemini publishes no quota, so its daily cap is your own "
@@ -500,7 +510,7 @@ struct SettingsView: View {
         var alerts: [ProviderID: Bool] = [:]
         var names: [ProviderID: String] = [:]
         var prices: [ProviderID: String] = [:]
-        for provider in ProviderID.allCases {
+        for provider in ProviderCatalog.usageSupportedIDs {
             alerts[provider] = settings.alertsEnabled(for: provider)
             names[provider] = settings.plans[provider]?.name ?? ""
             prices[provider] = PlanEditing.priceText(

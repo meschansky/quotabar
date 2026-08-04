@@ -47,6 +47,72 @@ macOS may ask you once to allow access to Claude Code's credentials. Choosing
 "Always Allow" stops it asking again; declining simply falls back to the file,
 and then to "please log in".
 
+## Context Ledger
+
+The Context page shows what loads into every request, by reading other
+tools' configuration — never their conversations. Two things happen when the
+Context page refreshes; a third, unrelated to the Context page, happens on
+every usage refresh regardless of anything below.
+
+### Configuration — always read, on every refresh, from four directories
+
+| CLI | Path | What's extracted | What's kept |
+|---|---|---|---|
+| Claude | `~/.claude/CLAUDE.md` | Full text, for a token-size estimate | Estimated token count |
+| Claude | `~/.claude/skills/**/SKILL.md` | Frontmatter `description` and body length | Name, description, estimated token count |
+| Claude | `~/.claude/agents/*.md` | Frontmatter `description` and body length | Name, description, estimated token count |
+| Claude | `~/.claude/plugins/cache/**/skills/**/SKILL.md` | Same as skills, plus whether the plugin is enabled per `~/.claude/settings.json` | Name, description, estimated token count, enabled state |
+| Claude | `~/.claude.json` | MCP server *names* under `mcpServers` | Server name only |
+| Codex | `~/.codex/AGENTS.md` | Full text, for a token-size estimate | Estimated token count |
+| Codex | `~/.codex/config.toml` | MCP server names from `[mcp_servers.*]` tables | Server name only |
+| Gemini | `~/.gemini/GEMINI.md` | Full text, for a token-size estimate | Estimated token count |
+| Gemini | `~/.gemini/skills/**/SKILL.md` | Frontmatter `description` and body length | Name, description, estimated token count |
+| Gemini | `~/.gemini/settings.json` | MCP server names under `mcpServers` | Server name only |
+| Gemini | `~/.gemini/extensions/*/gemini-extension.json` | Extension `name` and `version` | Name and version |
+| Grok | `~/.grok/config.toml` | MCP server names from `[mcp_servers.*]` tables | Server name only |
+| Grok | `~/.grok/installed-plugins/*` | Directory names only — contents are never opened | Plugin name only |
+
+An MCP server's tool schema is never read and never given a cost — only its
+name. The schema exists only once the server is actually running, and
+QuotaBar will not run other people's commands to find out what it is.
+
+Every per-item token figure is a `~` estimate — four bytes per token, not a
+real tokenizer — because no vendor ships one locally and asking an API to
+count would spend the quota this app exists to protect. Only the one
+headline total ever loses its `~`, and only once the opt-in transcript
+scanner below has measured a real session's `usage` totals.
+
+None of the above is ever written to. It is recomputed from disk on every
+refresh and held in memory for the running app only — no context item, path
+or token figure is written anywhere, and none appears in a diagnostics
+export.
+
+### Claude Code transcripts — opt-in, off by default
+
+`~/.claude/projects/**/*.jsonl` is a different kind of file: those are
+conversation transcripts, not configuration, and QuotaBar does not open a
+single one of them unless you turn on "Detect unused MCP servers" in
+Settings. With that setting off, `~/.claude/projects` is not enumerated at
+all — no transcript is opened.
+
+With it on, each transcript file is read and parsed in full, but only three
+things are extracted: tool-use names, their timestamps, and the assistant's
+`usage` totals (used to measure a session's real token cost instead of
+estimating it). Message text never leaves the parse loop and is never
+retained.
+
+### The one carve-out: Codex's session logs, on unconditionally
+
+Codex is the exception, and it predates this feature:
+`~/.codex/sessions/**/rollout-*.jsonl` is read on every refresh whether or not
+the transcript-scanner setting above is on. That is not part of the Context
+Ledger and not new in this release — it is the same file QuotaBar has always
+parsed to get Codex's own quota numbers (see the Codex row in **What it
+reads** above), because Codex publishes no usage endpoint and writes its
+rate-limit snapshots into that session log instead. Only the rate-limit
+snapshot — percentages, window lengths, reset times — and a timestamp are
+parsed out of each file; nothing else in the log is read.
+
 ## What it stores
 
 | Path | Contents |

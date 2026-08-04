@@ -34,6 +34,18 @@ final class DashboardNavigationTests: XCTestCase {
         XCTAssertNotEqual(DashboardSelection.provider(.codex), .overview)
     }
 
+    @MainActor
+    func testRemovingTheSelectedProviderRoutesBackToOverview() {
+        XCTAssertEqual(
+            DashboardView.selectionAfterProviderChange(
+                current: .provider(.codex), enabledProviders: [.claude]),
+            .overview)
+        XCTAssertEqual(
+            DashboardView.selectionAfterProviderChange(
+                current: .provider(.codex), enabledProviders: [.claude, .codex]),
+            .provider(.codex))
+    }
+
     /// The rail's four standalone context entries became tabs inside the
     /// Context page, so exactly one context destination may remain.
     func testTheRailHasASingleContextDestination() {

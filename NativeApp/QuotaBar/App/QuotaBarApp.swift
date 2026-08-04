@@ -81,12 +81,25 @@ enum OnboardingWindow {
 
 private struct OnboardingRoot: View {
     @ObservedObject var environment: AppEnvironment
+    @ObservedObject private var settings: SettingsStore
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var dismiss
 
+    init(environment: AppEnvironment) {
+        self.environment = environment
+        _settings = ObservedObject(wrappedValue: environment.settings)
+    }
+
     var body: some View {
         OnboardingView(
-            providerStates: environment.connectionStates,
+            discoveryStates: environment.discoveryStates,
+            enabledProviders: settings.enabledProviderIDs,
+            primaryProvider: settings.primaryProviderID,
+            onSetProviderEnabled: { provider, enabled in
+                Task { await environment.setProviderEnabled(provider, enabled: enabled) }
+            },
+            onSetPrimaryProvider: environment.setPrimaryProvider,
+            onCheckAgain: { Task { await environment.discoverProviders(force: true) } },
             onEnableAlerts: { Task { await environment.enableAlerts(true) } },
             onSkipAlerts: { Task { await environment.enableAlerts(false) } },
             onOpenDashboard: { openWindow(id: DashboardWindow.id) },
@@ -94,7 +107,7 @@ private struct OnboardingRoot: View {
                 environment.completeOnboarding()
                 dismiss()
             })
-            .task { _ = await environment.detectProviders() }
+            .task { _ = await environment.discoverProviders() }
     }
 }
 
@@ -107,7 +120,8 @@ private struct MenuBarLabel: View {
         let presentation = MenuBarPresentation(snapshots: coordinator.snapshots,
                                                forecasts: coordinator.forecasts,
                                                advisor: coordinator.advisor,
-                                               threshold: settings.alertThreshold)
+                                               threshold: settings.alertThreshold,
+                                               enabledProviders: settings.enabledProviderIDs)
         let item = presentation.menuBarItem(mode: settings.menuBarDisplayMode)
         HStack(spacing: 5) {
             if item.showsIcon {
@@ -177,6 +191,7 @@ private struct MenuBarRoot: View {
                             forecasts: environment.coordinator.forecasts,
                             advisor: environment.coordinator.advisor,
                             threshold: settings.alertThreshold,
+                            enabledProviders: settings.enabledProviderIDs,
                             now: now)
     }
 
@@ -208,6 +223,16 @@ private struct DashboardRoot: View {
                       onAdjustGoal: { settings.setDailyWorkGoal($0, now: now) },
                       isRefreshing: environment.coordinator.isRefreshing,
                       lastRefresh: environment.coordinator.lastRefresh,
+                      discoveryStates: environment.discoveryStates,
+                      enabledProviders: settings.enabledProviderIDs,
+                      primaryProvider: settings.primaryProviderID,
+                      onSetProviderEnabled: { provider, enabled in
+                          Task { await environment.setProviderEnabled(provider, enabled: enabled) }
+                      },
+                      onSetPrimaryProvider: environment.setPrimaryProvider,
+                      onCheckProvidersAgain: {
+                          Task { await environment.discoverProviders(force: true) }
+                      },
                       seriesProvider: { series[$0] ?? HistorySeries(samples: []) })
             .task(id: environment.coordinator.lastRefresh) { await loadSeries() }
     }
@@ -217,6 +242,7 @@ private struct DashboardRoot: View {
                             forecasts: environment.coordinator.forecasts,
                             advisor: environment.coordinator.advisor,
                             threshold: settings.alertThreshold,
+                            enabledProviders: settings.enabledProviderIDs,
                             now: now)
     }
 
@@ -259,6 +285,7 @@ private struct DashboardRoot: View {
             advisor: environment.coordinator.advisor,
             threshold: settings.alertThreshold,
             subscriptionRows: environment.coordinator.advisor.subscriptions,
+            providers: ProviderCatalog.ordered(settings.enabledProviderIDs),
             now: now)
     }
 
@@ -269,7 +296,7 @@ private struct DashboardRoot: View {
             return
         }
         var built: [ProviderID: HistorySeries] = [:]
-        for provider in ProviderID.allCases {
+        for provider in ProviderCatalog.entries.map(\.id) {
             built[provider] = HistorySeries(
                 samples: samples.filter { $0.provider == provider })
         }
@@ -297,11 +324,18 @@ extension AppEnvironment {
             return AppEnvironment()
         }
         let settings = SettingsStore(
-            defaults: UserDefaults(suiteName: "uifixture-\(fixture.rawValue)")
-                ?? .standard)
+            defaults: Self.cleanFixtureDefaults(named: fixture.rawValue))
         fixture.seed(settings)
         return AppEnvironment(settings: settings,
                               history: try? HistoryStore(path: ":memory:"),
-                              providers: fixture.providers)
+                              providers: fixture.providers,
+                              discoveryService: fixture.discoveryService)
+    }
+
+    private static func cleanFixtureDefaults(named fixture: String) -> UserDefaults {
+        let suite = "uifixture-\(fixture)"
+        let defaults = UserDefaults(suiteName: suite) ?? .standard
+        defaults.removePersistentDomain(forName: suite)
+        return defaults
     }
 }

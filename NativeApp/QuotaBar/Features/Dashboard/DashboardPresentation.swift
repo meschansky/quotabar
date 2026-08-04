@@ -89,8 +89,8 @@ struct SubscriptionReportPresentation: Equatable, Sendable {
                     Self.effectiveCurrency(row.currency, local: localCurrency))
         }.sorted {
             if $0.1 != $1.1 { return $0.1 > $1.1 }
-            let lhs = ProviderID.allCases.firstIndex(of: $0.0) ?? .max
-            let rhs = ProviderID.allCases.firstIndex(of: $1.0) ?? .max
+            let lhs = ProviderCatalog.priority(for: $0.0)
+            let rhs = ProviderCatalog.priority(for: $1.0)
             return lhs < rhs
         }
 

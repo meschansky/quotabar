@@ -177,7 +177,7 @@ struct AdvisorEngine: Sendable {
     }
 
     private static func displayOrder(_ provider: ProviderID) -> Int {
-        ProviderID.allCases.firstIndex(of: provider) ?? .max
+        ProviderCatalog.priority(for: provider)
     }
 
     /// How the current pace compares with one that would last to the reset.

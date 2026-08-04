@@ -10,7 +10,14 @@ final class OnboardingUITests: XCTestCase {
 
     private func launchOnboarding() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-uiFixture", "healthy", "-showOnboarding"]
+        app.launchArguments = ["-uiFixture", "onboardingClaude", "-showOnboarding"]
+        app.launch()
+        return app
+    }
+
+    private func launchOnboarding(fixture: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiFixture", fixture, "-showOnboarding"]
         app.launch()
         return app
     }
@@ -29,7 +36,7 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Private by design"].waitForExistence(timeout: 10))
 
         app.buttons["Continue"].click()
-        XCTAssertTrue(app.staticTexts["Found on this Mac"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Choose your AI providers"].waitForExistence(timeout: 5))
 
         app.buttons["Continue"].click()
         XCTAssertTrue(
@@ -61,6 +68,44 @@ final class OnboardingUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts[name].waitForExistence(timeout: 5),
                           "\(name) missing from the detection page")
         }
+        XCTAssertTrue(app.staticTexts["WE FOUND"].exists)
+        XCTAssertTrue(app.staticTexts["OTHER PROVIDERS"].exists)
+    }
+
+    func testAProviderCanBeAddedAndRemovedDuringOnboarding() {
+        let app = launchOnboarding()
+        XCTAssertTrue(app.staticTexts["Private by design"].waitForExistence(timeout: 10))
+        app.buttons["Continue"].click()
+
+        let addCodex = app.buttons["Add Codex"]
+        XCTAssertTrue(addCodex.waitForExistence(timeout: 5))
+        addCodex.click()
+        XCTAssertTrue(app.buttons["Remove Codex"].waitForExistence(timeout: 5))
+    }
+
+    func testNoDetectedProvidersStillOffersManualAdd() {
+        let app = launchOnboarding(fixture: "noProviders")
+        XCTAssertTrue(app.staticTexts["Private by design"].waitForExistence(timeout: 10))
+        app.buttons["Continue"].click()
+
+        XCTAssertTrue(app.staticTexts["OTHER PROVIDERS"].waitForExistence(timeout: 5))
+        let addClaude = app.buttons["Add manually Claude"]
+        XCTAssertTrue(addClaude.exists)
+        addClaude.click()
+        XCTAssertTrue(app.buttons["Remove Claude"].waitForExistence(timeout: 5))
+    }
+
+    func testDashboardCanOpenProviderManager() {
+        let app = launchOnboarding()
+        XCTAssertTrue(app.staticTexts["Private by design"].waitForExistence(timeout: 10))
+        app.buttons["Continue"].click()
+        app.buttons["Continue"].click()
+        app.buttons["Open Dashboard"].click()
+
+        let manage = app.buttons["Manage providers"]
+        XCTAssertTrue(manage.waitForExistence(timeout: 5))
+        manage.click()
+        XCTAssertTrue(app.staticTexts["Manage AI providers"].waitForExistence(timeout: 5))
     }
 
     func testFinishingLeavesTheMenuBarItemInPlace() {

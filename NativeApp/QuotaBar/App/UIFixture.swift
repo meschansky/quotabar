@@ -6,7 +6,7 @@ import Foundation
 /// user's real credentials, logs or history. Ignored unless the argument is
 /// present, so a normal launch is unaffected.
 enum UIFixture: String, CaseIterable {
-    case healthy, warning, allError, learning
+    case healthy, warning, allError, learning, noProviders, onboardingClaude
     /// Copilot states: a roomy provider beside a tight one, nothing learned
     /// yet, a day the measurable capacity cannot cover, and an inferred quota
     /// with nothing measured beside it.
@@ -66,6 +66,21 @@ enum UIFixture: String, CaseIterable {
         default:
             break
         }
+        settings.replaceProviderSelection(
+            enabled: enabledProviderIDs,
+            primary: enabledProviderIDs.contains(.claude)
+                ? .claude : ProviderCatalog.ordered(enabledProviderIDs).first)
+    }
+
+    var enabledProviderIDs: Set<ProviderID> {
+        switch self {
+        case .noProviders:
+            []
+        case .onboardingClaude:
+            [.claude]
+        default:
+            Set(providers.map(\.id).filter(ProviderCatalog.isUsageSupported))
+        }
     }
 
     var providers: [any UsageProvider] {
@@ -94,6 +109,11 @@ enum UIFixture: String, CaseIterable {
             // One reading each: enough to show percentages, not enough to advise.
             [FixtureProvider(id: .claude, percentages: [("5h", 12)]),
              FixtureProvider(id: .codex, percentages: [("5h", 5)])]
+        case .noProviders:
+            []
+        case .onboardingClaude:
+            [FixtureProvider(id: .claude,
+                             percentages: [("5h", 22), ("week", 41)])]
         case .plannerReady, .plannerLearning:
             [FixtureProvider(id: .claude, percentages: [("5h", 78), ("week", 55)]),
              FixtureProvider(id: .codex, percentages: [("5h", 14), ("week", 22)]),
@@ -119,6 +139,32 @@ enum UIFixture: String, CaseIterable {
              FixtureProvider(id: .claude,
                              failure: .needsLogin("re-login: open Claude Code")),
              FixtureProvider(id: .codex, failure: .notInstalled("codex CLI not found"))]
+        }
+    }
+
+    var discoveryService: ProviderDiscoveryService {
+        let detected: Set<ProviderID> = switch self {
+        case .healthy, .warning:
+            Set(ProviderCatalog.usageSupportedIDs)
+        case .learning, .resetMakesTaskFit:
+            [.claude, .codex]
+        case .plannerReady, .plannerLearning:
+            [.claude, .codex, .grok, .gemini]
+        case .noProviderFits, .goalPartiallyCovered,
+             .strongCancellation, .subscriptionLearning, .noPrices,
+             .mixedCurrencies:
+            [.claude, .codex, .grok]
+        case .approximateOnly:
+            [.gemini]
+        case .onboardingClaude:
+            [.claude]
+        case .allError, .noProviders:
+            []
+        }
+        return ProviderDiscoveryService { entry in
+            ProviderDiscoveryEvidence(
+                executableFound: detected.contains(entry.id),
+                configurationFound: detected.contains(entry.id))
         }
     }
 }

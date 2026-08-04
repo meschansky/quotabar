@@ -123,9 +123,29 @@ final class MenuBarPresentationTests: XCTestCase {
             snapshot(.gemini, 5), snapshot(.grok, 5),
             snapshot(.codex, 5), snapshot(.claude, 5),
         ], now: now)
-        XCTAssertEqual(presentation.rows.map(\.provider), ProviderID.allCases)
+        XCTAssertEqual(presentation.rows.map(\.provider),
+                       ProviderCatalog.usageSupportedIDs)
         XCTAssertEqual(presentation.rows.map(\.name),
                        ["Claude", "Codex", "Grok", "Gemini"])
+    }
+
+    func testDisabledProvidersAreExcludedFromRowsAndRecommendationsImmediately() {
+        let advisor = AdvisorSummary(
+            taskSizes: [.feature: 2],
+            ranked: [
+                RankedProvider(provider: .codex, capacityHours: 8,
+                               approximate: false, estimated: false),
+                RankedProvider(provider: .claude, capacityHours: 4,
+                               approximate: false, estimated: false),
+            ],
+            readiness: [.claude: [.feature: .ready]])
+        let presentation = MenuBarPresentation(
+            snapshots: [snapshot(.claude, 20), snapshot(.codex, 10)],
+            advisor: advisor, enabledProviders: [.claude], now: now)
+
+        XCTAssertEqual(presentation.rows.map(\.provider), [.claude])
+        XCTAssertEqual(presentation.recommendation?.provider, .claude)
+        XCTAssertNil(presentation.recommendation?.fallback)
     }
 
     func testStaleRowsCarryTheirAgeExplicitly() {

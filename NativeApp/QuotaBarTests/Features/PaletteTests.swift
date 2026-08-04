@@ -44,7 +44,7 @@ final class PaletteTests: XCTestCase {
 
     func testBrandColoursMatchTheControlPanel() throws {
         let expected = try cases().brandColors
-        for provider in ProviderID.allCases {
+        for provider in ProviderCatalog.usageSupportedIDs {
             XCTAssertEqual(ProviderStyle.brand(provider).hex,
                            expected[provider.displayName],
                            provider.displayName)
@@ -61,7 +61,8 @@ final class PaletteTests: XCTestCase {
     /// The logos ship in the asset catalogue; without them every provider would
     /// silently fall back to initials.
     func testTheProviderLogosArePresentInTheBundle() {
-        for provider in ProviderID.allCases {
+        for entry in ProviderCatalog.entries where entry.logoAssetName != nil {
+            let provider = entry.id
             XCTAssertNotNil(NSImage(named: ProviderStyle.logo(provider)),
                             "\(provider.displayName) logo missing from Assets")
         }

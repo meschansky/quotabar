@@ -113,7 +113,7 @@ final class AdvisorEngineTests: XCTestCase {
                                      estimated: false)
         let ranked = engine.rank([.gemini: equal, .claude: equal,
                                   .grok: equal, .codex: equal])
-        XCTAssertEqual(ranked.map(\.provider), ProviderID.allCases)
+        XCTAssertEqual(ranked.map(\.provider), ProviderCatalog.usageSupportedIDs)
     }
 
     func testTheTightestWindowDecidesProviderCapacity() {

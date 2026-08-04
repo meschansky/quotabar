@@ -29,16 +29,20 @@ final class UsageModelTests: XCTestCase {
 
     func testProviderIDRawValuesAreStable() {
         XCTAssertEqual(ProviderID.allCases.map(\.rawValue),
-                       ["claude", "codex", "grok", "gemini"])
+                       ["claude", "codex", "grok", "gemini",
+                        "kimi", "kiro", "qwen", "copilot"])
         XCTAssertEqual(ProviderID.claude.displayName, "Claude")
         XCTAssertEqual(ProviderID.codex.displayName, "Codex")
         XCTAssertEqual(ProviderID.grok.displayName, "Grok")
         XCTAssertEqual(ProviderID.gemini.displayName, "Gemini")
+        XCTAssertEqual(ProviderID.qwen.displayName, "Qwen Coding Plan")
+        XCTAssertEqual(ProviderID.copilot.displayName, "GitHub Copilot")
     }
 
     func testProviderUsageProvenanceNamesHowEachNumberWasObtained() {
         XCTAssertEqual(ProviderID.allCases.map(\.usageProvenance),
-                       ["measured", "measured", "from logs", "estimated"])
+                       ["measured", "measured", "from logs", "estimated",
+                        "unavailable", "unavailable", "unavailable", "unavailable"])
     }
 
     // The Python implementation writes "Claude"/"Codex"/… into state.json and
@@ -247,7 +251,7 @@ final class UsageModelTests: XCTestCase {
         XCTAssertEqual(advisor.readiness[.claude]?[.feature], .ready)
         XCTAssertEqual(advisor.readiness[.codex]?[.longRun], .ready)
         XCTAssertEqual(Set(advisor.subscriptions.map(\.provider)),
-                       Set(ProviderID.allCases))
+                       Set(ProviderCatalog.usageSupportedIDs))
     }
 
     func testTaskSizesCoverEveryPercentile() {

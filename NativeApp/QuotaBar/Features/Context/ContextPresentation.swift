@@ -139,7 +139,7 @@ struct ContextPresentation: Equatable {
             rows.filter { $0.item.kind == kind }
         } ?? rows.filter { !$0.item.costUnmeasurable }
         let present = Set(candidates.map(\.item.cli))
-        return ProviderID.allCases.filter(present.contains)
+        return ProviderCatalog.ordered(present)
     }
 
     /// "Before you type", or "Last session" once a CLI has reported a real

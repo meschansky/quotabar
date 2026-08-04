@@ -24,6 +24,17 @@ final class SettingsViewTests: XCTestCase {
         }
     }
 
+    func testProviderSpecificControlsOnlyShowEnabledProviders() {
+        let settings = store()
+        settings.replaceProviderSelection(enabled: [.grok, .claude],
+                                          primary: .claude)
+        let view = SettingsView(settings: settings, initialPane: .providers)
+
+        XCTAssertEqual(view.visibleProviders, [.claude, .grok])
+        settings.setProviderEnabled(.claude, enabled: false)
+        XCTAssertEqual(view.visibleProviders, [.grok])
+    }
+
     /// Moving the threshold has to reach the store, because every capacity bar
     /// in the app takes its red zone from it.
     func testTheThresholdWritesThroughToTheStore() {

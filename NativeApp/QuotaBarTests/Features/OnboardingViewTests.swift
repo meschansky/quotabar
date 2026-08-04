@@ -12,7 +12,7 @@ final class OnboardingViewTests: XCTestCase {
     func testTheFlowIsThreePages() {
         XCTAssertEqual(OnboardingPage.allCases.count, 3)
         XCTAssertEqual(OnboardingPage.allCases.map(\.title),
-                       ["Private by design", "Found on this Mac",
+                       ["Private by design", "Choose your AI providers",
                         "Warn me before it matters"])
     }
 
@@ -32,33 +32,24 @@ final class OnboardingViewTests: XCTestCase {
         XCTAssertTrue(OnboardingPage.alerts.showsBack)
     }
 
-    // MARK: - Detection chips
-
-    func testTheDetectionChipIsShortEnoughForAChip() {
-        XCTAssertEqual(
-            ProviderConnectionLabel.shortText(.claude, state: .connected),
-            "Connected")
-        XCTAssertEqual(
-            ProviderConnectionLabel.shortText(.gemini, state: .needsLogin("x")),
-            "Needs login")
-        XCTAssertEqual(ProviderConnectionLabel.shortText(.codex, state: nil),
-                       "Checking…")
-    }
-
     // MARK: - Rendering
 
     private func rendered(_ page: OnboardingPage,
-                          states: [ProviderID: ConnectionState] = [:])
+                          states: [ProviderID: ProviderDiscoveryState] = [:])
         -> CGImage? {
         ImageRenderer(content:
-            OnboardingView(providerStates: states, initialPage: page)
+            OnboardingView(discoveryStates: states,
+                           enabledProviders: [.claude],
+                           primaryProvider: .claude,
+                           initialPage: page)
                 .environment(\.colorScheme, .dark)).cgImage
     }
 
     func testEveryPageRenders() {
-        let states: [ProviderID: ConnectionState] = [
-            .claude: .connected, .codex: .connected, .grok: .connected,
-            .gemini: .needsLogin("sign in"),
+        let states: [ProviderID: ProviderDiscoveryState] = [
+            .claude: .installedAndReady, .codex: .installedAndReady,
+            .grok: .installedAndReady,
+            .gemini: .installedNeedsSetup("sign in"),
         ]
         for page in OnboardingPage.allCases {
             XCTAssertNotNil(rendered(page, states: states),
@@ -75,15 +66,30 @@ final class OnboardingViewTests: XCTestCase {
     // MARK: - Callbacks
 
     func testEveryExitFromTheFlowIsWiredUp() {
+        var providerChanges: [(ProviderID, Bool)] = []
+        var primary: ProviderID?, checks = 0
         var enabled = 0, skipped = 0, opened = 0, finished = 0
-        let view = OnboardingView(onEnableAlerts: { enabled += 1 },
+        let view = OnboardingView(
+                                  onSetProviderEnabled: {
+                                      providerChanges.append(($0, $1))
+                                  },
+                                  onSetPrimaryProvider: { primary = $0 },
+                                  onCheckAgain: { checks += 1 },
+                                  onEnableAlerts: { enabled += 1 },
                                   onSkipAlerts: { skipped += 1 },
                                   onOpenDashboard: { opened += 1 },
                                   onFinish: { finished += 1 })
+        view.onSetProviderEnabled(.codex, true)
+        view.onSetPrimaryProvider(.codex)
+        view.onCheckAgain()
         view.onEnableAlerts()
         view.onSkipAlerts()
         view.onOpenDashboard()
         view.onFinish()
         XCTAssertEqual([enabled, skipped, opened, finished], [1, 1, 1, 1])
+        XCTAssertEqual(providerChanges.map(\.0), [.codex])
+        XCTAssertEqual(providerChanges.map(\.1), [true])
+        XCTAssertEqual(primary, .codex)
+        XCTAssertEqual(checks, 1)
     }
 }

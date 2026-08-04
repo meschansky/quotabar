@@ -17,11 +17,18 @@ struct DashboardView: View {
     var onAdjustGoal: (Double) -> Void = { _ in }
     var isRefreshing = false
     var lastRefresh: Date?
+    var discoveryStates: [ProviderID: ProviderDiscoveryState] = [:]
+    var enabledProviders: Set<ProviderID> = Set(ProviderCatalog.usageSupportedIDs)
+    var primaryProvider: ProviderID?
+    var onSetProviderEnabled: (ProviderID, Bool) -> Void = { _, _ in }
+    var onSetPrimaryProvider: (ProviderID) -> Void = { _ in }
+    var onCheckProvidersAgain: () -> Void = {}
     var seriesProvider: (ProviderID) -> HistorySeries = { _ in
         HistorySeries(samples: [])
     }
 
     @State var selection: DashboardSelection
+    @State private var isManagingProviders = false
 
     init(presentation: MenuBarPresentation,
          report: SubscriptionReportPresentation,
@@ -36,6 +43,12 @@ struct DashboardView: View {
          onAdjustGoal: @escaping (Double) -> Void = { _ in },
          isRefreshing: Bool = false,
          lastRefresh: Date? = nil,
+         discoveryStates: [ProviderID: ProviderDiscoveryState] = [:],
+         enabledProviders: Set<ProviderID> = Set(ProviderCatalog.usageSupportedIDs),
+         primaryProvider: ProviderID? = nil,
+         onSetProviderEnabled: @escaping (ProviderID, Bool) -> Void = { _, _ in },
+         onSetPrimaryProvider: @escaping (ProviderID) -> Void = { _ in },
+         onCheckProvidersAgain: @escaping () -> Void = {},
          selection: DashboardSelection = .default,
          seriesProvider: @escaping (ProviderID) -> HistorySeries = { _ in
              HistorySeries(samples: [])
@@ -53,6 +66,12 @@ struct DashboardView: View {
         self.onAdjustGoal = onAdjustGoal
         self.isRefreshing = isRefreshing
         self.lastRefresh = lastRefresh
+        self.discoveryStates = discoveryStates
+        self.enabledProviders = enabledProviders
+        self.primaryProvider = primaryProvider
+        self.onSetProviderEnabled = onSetProviderEnabled
+        self.onSetPrimaryProvider = onSetPrimaryProvider
+        self.onCheckProvidersAgain = onCheckProvidersAgain
         self.seriesProvider = seriesProvider
         _selection = State(initialValue: selection)
     }
@@ -68,6 +87,28 @@ struct DashboardView: View {
         .frame(minWidth: 960, minHeight: 600)
         .background(Palette.background.color)
         .preferredColorScheme(.dark)
+        .sheet(isPresented: $isManagingProviders) {
+            ProviderManagerView(
+                discoveryStates: discoveryStates,
+                enabledProviders: enabledProviders,
+                primaryProvider: primaryProvider,
+                onSetEnabled: onSetProviderEnabled,
+                onSetPrimary: onSetPrimaryProvider,
+                onCheckAgain: onCheckProvidersAgain)
+        }
+        .onChange(of: enabledProviders) { providers in
+            selection = Self.selectionAfterProviderChange(
+                current: selection, enabledProviders: providers)
+        }
+    }
+
+    static func selectionAfterProviderChange(
+        current: DashboardSelection,
+        enabledProviders: Set<ProviderID>
+    ) -> DashboardSelection {
+        guard case .provider(let provider) = current,
+              !enabledProviders.contains(provider) else { return current }
+        return .overview
     }
 
     // MARK: - Rail
@@ -88,6 +129,7 @@ struct DashboardView: View {
                         trailingTint: row.worstTint,
                         accessibilityLabel: row.railAccessibilityLabel)
             }
+            manageProvidersButton
 
             sectionLabel("INSIGHTS")
             railRow(.report, label: "Subscriptions", glyph: .text("$"))
@@ -98,6 +140,26 @@ struct DashboardView: View {
         }
         .frame(width: 224)
         .background(Color.white.opacity(Palette.railFill))
+    }
+
+    private var manageProvidersButton: some View {
+        Button { isManagingProviders = true } label: {
+            HStack(spacing: 9) {
+                Image(systemName: "plus.circle")
+                    .frame(width: 20, height: 20)
+                    .foregroundStyle(Palette.accent.color)
+                Text("Manage providers")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.secondary.color)
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 7)
+            .padding(.horizontal, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 8)
+        .accessibilityLabel("Manage providers")
     }
 
     private var railHeader: some View {
@@ -250,13 +312,17 @@ struct DashboardView: View {
     private var detailContent: some View {
         switch selection {
         case .overview:
-            OverviewView(presentation: overview,
-                         todayPlan: todayPlan,
-                         currentGoalHours: currentGoalHours,
-                         onSelectProvider: { selection = .provider($0) },
-                         onOpenReport: { selection = .report },
-                         onPlanTask: { selection = .planner },
-                         onAdjustGoal: onAdjustGoal)
+            if presentation.rows.isEmpty {
+                providerEmptyState
+            } else {
+                OverviewView(presentation: overview,
+                             todayPlan: todayPlan,
+                             currentGoalHours: currentGoalHours,
+                             onSelectProvider: { selection = .provider($0) },
+                             onOpenReport: { selection = .report },
+                             onPlanTask: { selection = .planner },
+                             onAdjustGoal: onAdjustGoal)
+            }
         case .planner:
             TaskPlannerView(snapshots: snapshots, advisor: advisor,
                             threshold: presentation.threshold, now: now)
@@ -275,6 +341,26 @@ struct DashboardView: View {
         case .context:
             ContextOverviewView(presentation: context)
         }
+    }
+
+    private var providerEmptyState: some View {
+        VStack(spacing: 12) {
+            AppMark(size: 42, cornerRadius: 11)
+            Text("Choose a provider to start tracking")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(Palette.foreground.color)
+            Text("QuotaBar will show current usage, reset timing, forecasts, and subscription guidance here.")
+                .font(.system(size: 12))
+                .foregroundStyle(Palette.tertiary.color)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 390)
+            Button("Add provider") { isManagingProviders = true }
+                .buttonStyle(.borderedProminent)
+                .tint(Palette.systemBlue.color)
+                .accessibilityHint("Opens the provider catalog")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Palette.background.color)
     }
 
     private func placeholder(_ text: String) -> some View {

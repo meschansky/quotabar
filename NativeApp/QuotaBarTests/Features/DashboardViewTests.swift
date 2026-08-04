@@ -106,6 +106,47 @@ final class DashboardViewTests: XCTestCase {
         XCTAssertEqual(view.selection, .overview)
     }
 
+    func testDashboardRendersAnAddProviderStateWhenSelectionIsEmpty() {
+        let emptyMenu = MenuBarPresentation(
+            snapshots: [], enabledProviders: [], now: now)
+        let emptyOverview = OverviewPresentation(
+            snapshots: [], providers: [], now: now)
+        let view = DashboardView(
+            presentation: emptyMenu,
+            report: SubscriptionReportPresentation(rows: []),
+            context: context,
+            overview: emptyOverview,
+            now: now,
+            enabledProviders: [])
+            .environment(\.colorScheme, .dark)
+            .frame(width: 1_080, height: 700)
+
+        XCTAssertNotNil(rendered(view))
+    }
+
+    func testDashboardProviderManagementCallbacksAreWired() {
+        var changes: [(ProviderID, Bool)] = []
+        var primary: ProviderID?
+        var checks = 0
+        let view = DashboardView(
+            presentation: menu,
+            report: SubscriptionReportPresentation(rows: []),
+            context: context,
+            overview: overview(),
+            now: now,
+            onSetProviderEnabled: { changes.append(($0, $1)) },
+            onSetPrimaryProvider: { primary = $0 },
+            onCheckProvidersAgain: { checks += 1 })
+
+        view.onSetProviderEnabled(.codex, false)
+        view.onSetPrimaryProvider(.grok)
+        view.onCheckProvidersAgain()
+        XCTAssertEqual(changes.map(\.0), [.codex])
+        XCTAssertEqual(changes.map(\.1), [false])
+        XCTAssertEqual(primary, .grok)
+        XCTAssertEqual(checks, 1)
+    }
+
     // MARK: - Overview
 
     func testOverviewRenders() {
