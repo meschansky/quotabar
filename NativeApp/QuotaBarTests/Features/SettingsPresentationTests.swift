@@ -9,10 +9,13 @@ final class SettingsPresentationTests: XCTestCase {
 
     func testThePanesMatchThePrototypeInOrder() {
         XCTAssertEqual(SettingsPane.allCases.map(\.title),
-                       ["General", "Alerts", "Providers", "Context", "Updates"])
+                       ["General", "Alerts", "Providers", "Context",
+                        "Continuity", "Updates"])
         XCTAssertEqual(SettingsPane.allCases.map(\.glyph),
-                       ["⚙", "!", "◇", "{}", "↻"])
+                       ["⚙", "!", "◇", "{}", "⇄", "↻"])
         XCTAssertEqual(SettingsPane.default, .general)
+        XCTAssertEqual(SettingsPane.continuity.title, "Continuity")
+        XCTAssertEqual(SettingsPane.continuity.tileColour, RGB(0x2F9E8F))
     }
 
     func testEachPaneTileHasItsOwnColour() {
