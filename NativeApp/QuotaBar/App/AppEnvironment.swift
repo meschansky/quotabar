@@ -15,6 +15,7 @@ final class AppEnvironment: ObservableObject {
     let updates: UpdateController
     let contextEngine = ContextEngine()
     let evidence = SessionEvidence()
+    let continuity: ContinuityCoordinator
 
     /// Set when the database could not be opened at all, so the UI can say so
     /// instead of showing an empty dashboard that never fills.
@@ -22,6 +23,8 @@ final class AppEnvironment: ObservableObject {
     @Published private(set) var didImportLegacyData = false
     @Published private(set) var connectionStates: [ProviderID: ConnectionState] = [:]
     @Published private(set) var discoveryStates: [ProviderID: ProviderDiscoveryState] = [:]
+    /// Owned here so menu-bar Continuity actions can open the Continuity page.
+    @Published var dashboardSelection: DashboardSelection = .default
 
     /// Everything the context pages show. Marked as still scanning until the
     /// first `refreshContext()` completes, so opening the page before then
@@ -76,8 +79,11 @@ final class AppEnvironment: ObservableObject {
             history: store,
             settings: settings,
             notifications: notifications)
+        self.continuity = ContinuityCoordinator()
         self.coordinator.observeRefreshes { [weak self] states in
-            self?.connectionStates = states
+            guard let self else { return }
+            self.connectionStates = states
+            await self.refreshContinuity()
         }
     }
 
@@ -135,6 +141,38 @@ final class AppEnvironment: ObservableObject {
     func setSessionEvidenceEnabled(_ enabled: Bool) async {
         settings.sessionEvidenceEnabled = enabled
         await refreshContext()
+    }
+
+    /// Continuity Mode has its own explicit opt-in, independent of Context
+    /// Ledger's tool-name evidence consent. Disabled refreshes never scan.
+    func setContinuityEnabled(_ enabled: Bool) async {
+        settings.continuityEnabled = enabled
+        if enabled {
+            await refreshContinuity()
+        } else {
+            continuity.clearSensitiveState()
+        }
+    }
+
+    /// Refresh Continuity from current advisor/forecast state. No-ops while
+    /// Continuity is off so app launch never enumerates transcript roots.
+    func refreshContinuity() async {
+        guard settings.continuityEnabled else {
+            if continuity.state != .disabled {
+                continuity.clearSensitiveState()
+            }
+            return
+        }
+        let enabled = Set(settings.enabledProviderIDs)
+        await continuity.refresh(
+            enabled: true,
+            home: homeDirectory,
+            snapshots: coordinator.snapshots,
+            forecasts: coordinator.forecasts,
+            advisor: coordinator.advisor,
+            enabledProviders: enabled,
+            connectionStates: connectionStates,
+            now: Date())
     }
 
     /// Performs only cached, local installation discovery. Provider adapters

@@ -135,6 +135,36 @@ final class ContextWiringTests: XCTestCase {
     /// The other direction: turning the toggle back off must clear the
     /// evidence-derived unused-server verdicts immediately too, not just stop
     /// updating them.
+    /// Continuity Mode has a separate opt-in from Context Ledger evidence.
+    /// Turning Continuity off must leave Context evidence alone, and Continuity
+    /// must stay disabled by default even when evidence is on.
+    func testContinuityConsentIsIndependentOfSessionEvidence() async throws {
+        let home = try homeWithTranscript()
+        defer { ContextHomeFixture.remove(home) }
+
+        let settings = store()
+        XCTAssertFalse(settings.continuityEnabled)
+        XCTAssertFalse(settings.sessionEvidenceEnabled)
+
+        let environment = try environment(settings: settings, home: home)
+        await environment.setSessionEvidenceEnabled(true)
+        XCTAssertTrue(settings.sessionEvidenceEnabled)
+        XCTAssertFalse(settings.continuityEnabled)
+        XCTAssertEqual(environment.continuity.state, .disabled)
+
+        await environment.setContinuityEnabled(true)
+        XCTAssertTrue(settings.continuityEnabled)
+        // Continuity may be noRecentSession or ready depending on fixtures,
+        // but must not remain disabled after an explicit enable.
+        XCTAssertNotEqual(environment.continuity.state, .disabled)
+
+        await environment.setContinuityEnabled(false)
+        XCTAssertFalse(settings.continuityEnabled)
+        XCTAssertEqual(environment.continuity.state, .disabled)
+        // Context evidence remains independently enabled.
+        XCTAssertTrue(settings.sessionEvidenceEnabled)
+    }
+
     func testTogglingEvidenceOffClearsEvidenceDerivedFields() async throws {
         let home = try homeWithTranscript()
         defer { ContextHomeFixture.remove(home) }

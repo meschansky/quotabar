@@ -21,4 +21,23 @@ final class SettingsStoreObservationTests: XCTestCase {
         withExtendedLifetime(cancellable) {}
         cancellable = nil
     }
+
+    func testContinuityTogglesPublishObjectWillChange() throws {
+        let suiteName = "SettingsStoreObservationTests-continuity-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settings = SettingsStore(defaults: defaults)
+        let changed = expectation(description: "continuity toggles changed")
+        changed.expectedFulfillmentCount = 2
+        var cancellable: AnyCancellable? = settings.objectWillChange.sink {
+            changed.fulfill()
+        }
+
+        settings.continuityEnabled = true
+        settings.continuityAlertsEnabled = false
+
+        wait(for: [changed], timeout: 0.1)
+        withExtendedLifetime(cancellable) {}
+        cancellable = nil
+    }
 }

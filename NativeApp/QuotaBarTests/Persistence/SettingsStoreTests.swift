@@ -95,4 +95,47 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(decoded, record)
         XCTAssertTrue(decoded.notifiedReset)
     }
+
+    func testContinuityDefaultsAndRoundTrips() throws {
+        let (settings, defaults, suiteName) = try isolatedStore()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        XCTAssertFalse(settings.continuityEnabled)
+        XCTAssertTrue(settings.continuityAlertsEnabled)
+        XCTAssertEqual(settings.continuityAlertMemory, ContinuityAlertMemory())
+
+        settings.continuityEnabled = true
+        settings.continuityAlertsEnabled = false
+        settings.continuityAlertMemory = ContinuityAlertMemory(
+            lastSuggestionID: ContinuityFingerprint.make(["s", "codex"]),
+            lastDeliveredAt: Date(timeIntervalSince1970: 1_785_840_000))
+
+        let reloaded = SettingsStore(defaults: defaults)
+        XCTAssertTrue(reloaded.continuityEnabled)
+        XCTAssertFalse(reloaded.continuityAlertsEnabled)
+        XCTAssertEqual(reloaded.continuityAlertMemory.lastSuggestionID?.count, 64)
+        XCTAssertEqual(
+            reloaded.continuityAlertMemory.lastDeliveredAt?.timeIntervalSince1970,
+            1_785_840_000)
+
+        // Memory must never encode plaintext transcript/project content —
+        // only the opaque fingerprint fields above.
+        let raw = try XCTUnwrap(defaults.data(forKey: "continuityAlertMemory"))
+        let asString = String(decoding: raw, as: UTF8.self)
+        XCTAssertFalse(asString.contains("Finish the parser"))
+        XCTAssertFalse(asString.contains("/tmp/"))
+        XCTAssertFalse(asString.contains("claude-fixture"))
+    }
+
+    func testLegacyDefaultsCompatibilityForContinuity() throws {
+        let suiteName = "SettingsStoreTests-legacy-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        // No keys written — getters must match product defaults.
+        let settings = SettingsStore(defaults: defaults)
+        XCTAssertFalse(settings.continuityEnabled)
+        XCTAssertTrue(settings.continuityAlertsEnabled)
+        XCTAssertNil(settings.continuityAlertMemory.lastSuggestionID)
+        XCTAssertNil(settings.continuityAlertMemory.lastDeliveredAt)
+    }
 }

@@ -45,6 +45,9 @@ final class SettingsStore: ObservableObject, @unchecked Sendable {
         static let hasCompletedOnboarding = "hasCompletedOnboarding"
         static let hasImportedPlans = "hasImportedPlans"
         static let sessionEvidenceEnabled = "sessionEvidenceEnabled"
+        static let continuityEnabled = "continuityEnabled"
+        static let continuityAlertsEnabled = "continuityAlertsEnabled"
+        static let continuityAlertMemory = "continuityAlertMemory"
         static let dailyWorkGoal = "dailyWorkGoal"
         static let enabledProviderIDs = "enabledProviderIDs"
         static let primaryProviderID = "primaryProviderID"
@@ -284,6 +287,36 @@ final class SettingsStore: ObservableObject, @unchecked Sendable {
     var sessionEvidenceEnabled: Bool {
         get { defaults.bool(forKey: Key.sessionEvidenceEnabled) }
         set { defaults.set(newValue, forKey: Key.sessionEvidenceEnabled) }
+    }
+
+    /// Off by default. Continuity Mode may read recent Claude Code and Codex
+    /// message text for a local handoff preview — separate from Context Ledger
+    /// tool-name aggregation consent.
+    var continuityEnabled: Bool {
+        get { defaults.bool(forKey: Key.continuityEnabled) }
+        set {
+            guard newValue != continuityEnabled else { return }
+            objectWillChange.send()
+            defaults.set(newValue, forKey: Key.continuityEnabled)
+        }
+    }
+
+    /// Defaults on. Only meaningful while Continuity Mode and global alerts
+    /// are both enabled; the UI disables the toggle otherwise.
+    var continuityAlertsEnabled: Bool {
+        get { defaults.object(forKey: Key.continuityAlertsEnabled) as? Bool ?? true }
+        set {
+            guard newValue != continuityAlertsEnabled else { return }
+            objectWillChange.send()
+            defaults.set(newValue, forKey: Key.continuityAlertsEnabled)
+        }
+    }
+
+    /// Non-sensitive notification debounce only — suggestion fingerprint and
+    /// delivery date. Never stores transcript, project, or Git content.
+    var continuityAlertMemory: ContinuityAlertMemory {
+        get { decode(Key.continuityAlertMemory) ?? ContinuityAlertMemory() }
+        set { encode(newValue, for: Key.continuityAlertMemory) }
     }
 
     // MARK: - Stored values
