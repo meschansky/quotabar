@@ -112,7 +112,9 @@ private struct OnboardingRoot: View {
 }
 
 /// The menu-bar title. No provider trademark appears here — only our own mark.
-private struct MenuBarLabel: View {
+/// Internal rather than private so a test can prove the rendered status-item
+/// image is not blank — the failure mode this indirection exists to prevent.
+struct MenuBarLabel: View {
     @ObservedObject var coordinator: UsageCoordinator
     @ObservedObject var settings: SettingsStore
 
@@ -123,6 +125,18 @@ private struct MenuBarLabel: View {
                                                threshold: settings.alertThreshold,
                                                enabledProviders: settings.enabledProviderIDs)
         let item = presentation.menuBarItem(mode: settings.menuBarDisplayMode)
+        // A MenuBarExtra label is rasterised into the status item's button,
+        // which only takes Text and Image — handing it drawn shapes yields an
+        // empty item. Rendering our own bars to an image keeps the zone colour
+        // that a template image would throw away.
+        Image(nsImage: Self.image(for: item))
+            .accessibilityLabel(presentation.accessibilityLabel)
+    }
+
+    @ViewBuilder
+    private static func content(
+        for item: MenuBarPresentation.MenuBarItem
+    ) -> some View {
         HStack(spacing: 5) {
             if item.showsIcon {
                 HStack(alignment: .bottom, spacing: 1.5) {
@@ -146,7 +160,16 @@ private struct MenuBarLabel: View {
         .background(item.hasCriticalBackground
                     ? Palette.over.color.opacity(0.16) : Color.clear,
                     in: RoundedRectangle(cornerRadius: 5))
-        .accessibilityLabel(presentation.accessibilityLabel)
+    }
+
+    static func image(for item: MenuBarPresentation.MenuBarItem) -> NSImage {
+        let renderer = ImageRenderer(content: content(for: item))
+        renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
+        guard let image = renderer.nsImage else { return NSImage() }
+        // Semantic colours are drawn as-is; everything else stays a template so
+        // macOS inverts it for a light menu bar.
+        image.isTemplate = !item.usesSemanticColour
+        return image
     }
 }
 

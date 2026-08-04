@@ -515,6 +515,21 @@ final class MenuBarPresentationTests: XCTestCase {
         XCTAssertFalse(unavailable.hasCriticalBackground)
     }
 
+    /// Only the amber and red states carry meaning in their colour. The calm
+    /// and no-data items are near-white, so they must stay template-rendered or
+    /// they disappear into a light menu bar.
+    func testOnlyWarningStatesAskToKeepTheirOwnColour() {
+        func item(_ percent: Double) -> MenuBarPresentation.MenuBarItem {
+            MenuBarPresentation(snapshots: [snapshot(.claude, percent)], now: now)
+                .menuBarItem(mode: .iconAndPercent)
+        }
+        XCTAssertFalse(item(41).usesSemanticColour)
+        XCTAssertTrue(item(72).usesSemanticColour)
+        XCTAssertTrue(item(90).usesSemanticColour)
+        XCTAssertFalse(MenuBarPresentation(snapshots: [], now: now)
+            .menuBarItem(mode: .iconAndPercent).usesSemanticColour)
+    }
+
     // MARK: - Accessibility
 
     func testWindowAccessibilityIncludesSpokenNameForecastAndPopoverCountdown() throws {

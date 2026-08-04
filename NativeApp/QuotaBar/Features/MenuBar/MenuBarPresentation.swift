@@ -276,6 +276,11 @@ struct MenuBarPresentation: Equatable, Sendable {
         let textTint: RGB
         let textOpacity: Double
         let hasCriticalBackground: Bool
+        /// True when the colour itself carries the warning, so the item must be
+        /// drawn in its own colours. Calm and no-data items are near-white and
+        /// would vanish in a light menu bar, so they stay template-rendered and
+        /// let macOS pick a colour that contrasts.
+        let usesSemanticColour: Bool
     }
 
     struct Recommendation: Equatable, Sendable {
@@ -443,7 +448,9 @@ struct MenuBarPresentation: Equatable, Sendable {
                            iconOpacity: iconOpacity,
                            textTint: textTint,
                            textOpacity: textOpacity,
-                           hasCriticalBackground: critical)
+                           hasCriticalBackground: critical,
+                           usesSemanticColour: tint == .caution
+                               || tint == .critical)
     }
 }
 
