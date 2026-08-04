@@ -130,56 +130,36 @@ final class ContinuityCoordinator: ObservableObject {
             userNotes: "")
         self.draft = draft
 
-        let risks = riskScanner.scan(session)
-        let suggestion: ContinuitySuggestion?
-        if case .ready(_, let existing) = state, existing?.sessionID == sessionID {
-            suggestion = existing
-        } else {
-            suggestion = ContinuitySuggestion(
-                sessionID: sessionID,
-                source: session.provider,
-                target: target,
-                targetCapacityHours: 0,
-                targetRateEstimated: false,
-                reason: .cannotFitTypicalFeature)
-        }
-
         preview = packBuilder.build(
             draft: draft,
             source: session.provider,
             target: target,
             projectURL: session.projectURL,
             evidence: evidence,
-            suggestion: suggestion?.target == target ? suggestion : ContinuitySuggestion(
-                sessionID: sessionID,
-                source: session.provider,
-                target: target,
-                targetCapacityHours: suggestion?.targetCapacityHours ?? 0,
-                targetRateEstimated: suggestion?.targetRateEstimated ?? false,
-                reason: suggestion?.reason ?? .cannotFitTypicalFeature),
-            risks: risks,
+            suggestion: matchingSuggestion(sessionID: sessionID, target: target),
+            risks: riskScanner.scan(session),
             generatedAt: now)
     }
 
+    /// Rebuild the preview for a different target, keeping the user's edits.
+    func selectTarget(_ target: ProviderID, now: Date = Date()) {
+        guard let draft, selectedTarget != target else { return }
+        selectedTarget = target
+        updateDraft(draft, now: now)
+    }
+
     /// Rebuild the preview from draft edits without rescanning transcripts.
+    ///
+    /// A text field losing focus can deliver its edit after the preview was
+    /// dismissed; accepting it would resurrect a draft with no pack behind it
+    /// and strand the page in preview mode.
     func updateDraft(_ draft: HandoffDraft, now: Date = Date()) {
-        self.draft = draft
         guard let sessionID = selectedSessionID,
               let session = sessionCache[sessionID],
               let target = selectedTarget,
               let evidence = workspaceEvidence
         else { return }
-
-        let risks = riskScanner.scan(
-            [draft.objective, draft.previousState, draft.userNotes]
-                .joined(separator: "\n"))
-
-        let suggestion: ContinuitySuggestion?
-        if case .ready(_, let existing) = state {
-            suggestion = existing
-        } else {
-            suggestion = nil
-        }
+        self.draft = draft
 
         preview = packBuilder.build(
             draft: draft,
@@ -187,9 +167,24 @@ final class ContinuityCoordinator: ObservableObject {
             target: target,
             projectURL: session.projectURL,
             evidence: evidence,
-            suggestion: suggestion,
-            risks: risks,
+            suggestion: matchingSuggestion(sessionID: sessionID, target: target),
+            risks: riskScanner.scan(
+                [draft.objective, draft.previousState, draft.userNotes]
+                    .joined(separator: "\n")),
             generatedAt: now)
+    }
+
+    /// The live suggestion only describes this session and target pairing.
+    /// Anything else would put a stale capacity claim in the handoff.
+    private func matchingSuggestion(
+        sessionID: String, target: ProviderID
+    ) -> ContinuitySuggestion? {
+        guard case .ready(_, let existing) = state,
+              let existing,
+              existing.sessionID == sessionID,
+              existing.target == target
+        else { return nil }
+        return existing
     }
 
     /// Clear draft, built pack, and workspace evidence — keep session cache.

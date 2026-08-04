@@ -87,6 +87,27 @@ final class ContinuityViewTests: XCTestCase {
         XCTAssertTrue(dismissed)
     }
 
+    func testPreviewRendersTargetPickerAndReportsSelection() {
+        var chosen: ProviderID?
+        let pack = HandoffPack(
+            source: .claude, target: .codex,
+            projectURL: URL(fileURLWithPath: "/tmp/fixture-project"),
+            generatedAt: now, markdown: "# Continue this task\n",
+            risks: [],
+            launchCommand: "cd -- '/tmp/fixture-project' && codex")
+        let draft = HandoffDraft(objective: "", previousState: "state",
+                                 userNotes: "")
+        let view = ContinuityView(
+            presentation: ContinuityPresentation.make(
+                state: .disabled, draft: draft, preview: pack, now: now),
+            draft: draft, preview: pack, workspaceEvidence: nil,
+            availableTargets: [.claude, .codex, .gemini],
+            onSelectTarget: { chosen = $0 })
+        XCTAssertNotNil(render(view))
+        view.onSelectTarget(.gemini)
+        XCTAssertEqual(chosen, .gemini)
+    }
+
     func testProactiveCardRendersAtMenuWidth() {
         let suggestion = ContinuitySuggestion(
             sessionID: "s", source: .claude, target: .codex,

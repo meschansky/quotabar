@@ -36,6 +36,7 @@ struct DashboardView: View {
     var onContinuityEnable: () -> Void = {}
     var onContinuityRefresh: () -> Void = {}
     var onContinuitySelectSession: (String) -> Void = { _ in }
+    var onContinuitySelectTarget: (ProviderID) -> Void = { _ in }
     var onContinuityPrepare: () -> Void = {}
     var onContinuityUpdateDraft: (HandoffDraft) -> Void = { _ in }
     var onContinuityDismissPreview: () -> Void = {}
@@ -92,6 +93,7 @@ struct DashboardView: View {
          onContinuityEnable: @escaping () -> Void = {},
          onContinuityRefresh: @escaping () -> Void = {},
          onContinuitySelectSession: @escaping (String) -> Void = { _ in },
+         onContinuitySelectTarget: @escaping (ProviderID) -> Void = { _ in },
          onContinuityPrepare: @escaping () -> Void = {},
          onContinuityUpdateDraft: @escaping (HandoffDraft) -> Void = { _ in },
          onContinuityDismissPreview: @escaping () -> Void = {},
@@ -126,6 +128,7 @@ struct DashboardView: View {
         self.onContinuityEnable = onContinuityEnable
         self.onContinuityRefresh = onContinuityRefresh
         self.onContinuitySelectSession = onContinuitySelectSession
+        self.onContinuitySelectTarget = onContinuitySelectTarget
         self.onContinuityPrepare = onContinuityPrepare
         self.onContinuityUpdateDraft = onContinuityUpdateDraft
         self.onContinuityDismissPreview = onContinuityDismissPreview
@@ -415,9 +418,11 @@ struct DashboardView: View {
                 preview: continuityPreview,
                 workspaceEvidence: continuityEvidence,
                 selectedSessionID: continuitySelectedSessionID,
+                availableTargets: presentation.rows.map(\.provider),
                 onEnable: onContinuityEnable,
                 onRefresh: onContinuityRefresh,
                 onSelectSession: onContinuitySelectSession,
+                onSelectTarget: onContinuitySelectTarget,
                 onPrepare: onContinuityPrepare,
                 onUpdateDraft: onContinuityUpdateDraft,
                 onDismissPreview: onContinuityDismissPreview,

@@ -184,6 +184,79 @@ final class ContinuityCoordinatorTests: XCTestCase {
     }
 
     @MainActor
+    func testLateDraftEditAfterDismissCannotReopenPreview() async throws {
+        let project = try makeProject()
+        let session = makeSession(id: "s1", provider: .claude, project: project,
+                                  modified: now.addingTimeInterval(-60))
+        let coordinator = ContinuityCoordinator(
+            sources: [RecordingHandoffSource(provider: .claude, sessions: [session])],
+            git: StubGitWorkspaceProbe())
+        await coordinator.refresh(
+            enabled: true, home: fixtureHome, snapshots: [], forecasts: [:],
+            advisor: AdvisorSummary(), enabledProviders: [.claude],
+            connectionStates: [.claude: .connected], now: now)
+        await coordinator.prepare(sessionID: "s1", target: .codex, now: now)
+        coordinator.dismissPreview()
+
+        // A text field commits its edit after the preview closed.
+        coordinator.updateDraft(
+            HandoffDraft(objective: "late", previousState: "", userNotes: ""),
+            now: now)
+
+        XCTAssertNil(coordinator.draft)
+        XCTAssertNil(coordinator.preview)
+    }
+
+    @MainActor
+    func testManualPrepareOmitsFabricatedCapacityClaim() async throws {
+        let project = try makeProject()
+        let session = makeSession(id: "s1", provider: .claude, project: project,
+                                  modified: now.addingTimeInterval(-60))
+        let coordinator = ContinuityCoordinator(
+            sources: [RecordingHandoffSource(provider: .claude, sessions: [session])],
+            git: StubGitWorkspaceProbe())
+        await coordinator.refresh(
+            enabled: true, home: fixtureHome, snapshots: [], forecasts: [:],
+            advisor: AdvisorSummary(), enabledProviders: [.claude],
+            connectionStates: [.claude: .connected], now: now)
+        await coordinator.prepare(sessionID: "s1", target: .codex, now: now)
+
+        let markdown = try XCTUnwrap(coordinator.preview?.markdown)
+        XCTAssertFalse(markdown.contains("hours available"))
+        XCTAssertTrue(markdown.contains("prepared a local handoff from Claude to Codex"))
+    }
+
+    @MainActor
+    func testSelectingAnotherTargetKeepsDraftEditsAndRetargets() async throws {
+        let project = try makeProject()
+        let session = makeSession(id: "s1", provider: .claude, project: project,
+                                  modified: now.addingTimeInterval(-60))
+        let source = RecordingHandoffSource(provider: .claude, sessions: [session])
+        let git = StubGitWorkspaceProbe()
+        let coordinator = ContinuityCoordinator(sources: [source], git: git)
+        await coordinator.refresh(
+            enabled: true, home: fixtureHome, snapshots: [], forecasts: [:],
+            advisor: AdvisorSummary(), enabledProviders: [.claude],
+            connectionStates: [.claude: .connected], now: now)
+        await coordinator.prepare(sessionID: "s1", target: .codex, now: now)
+        coordinator.updateDraft(
+            HandoffDraft(objective: "edited", previousState: "state",
+                         userNotes: ""),
+            now: now)
+        let gitBefore = git.callCount
+
+        coordinator.selectTarget(.gemini, now: now)
+
+        XCTAssertEqual(coordinator.selectedTarget, .gemini)
+        XCTAssertEqual(coordinator.preview?.target, .gemini)
+        XCTAssertEqual(coordinator.draft?.objective, "edited")
+        XCTAssertTrue(coordinator.preview?.markdown.contains("edited") == true)
+        // Retargeting must not rescan transcripts or re-probe Git.
+        XCTAssertEqual(source.callCount, 1)
+        XCTAssertEqual(git.callCount, gitBefore)
+    }
+
+    @MainActor
     func testClosingPreviewReleasesDraftPackAndEvidence() async throws {
         let project = try makeProject()
         let session = makeSession(id: "s1", provider: .claude, project: project,

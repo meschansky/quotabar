@@ -297,6 +297,9 @@ private struct DashboardRoot: View {
                                 sessionID: id, target: target)
                           }
                       },
+                      onContinuitySelectTarget: { target in
+                          environment.continuity.selectTarget(target)
+                      },
                       onContinuityPrepare: {
                           Task {
                               guard case .ready(let sessions, let suggestion) =

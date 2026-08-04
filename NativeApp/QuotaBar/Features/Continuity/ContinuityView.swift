@@ -8,6 +8,7 @@ struct ContinuityView: View {
     let workspaceEvidence: WorkspaceEvidence?
     var selectedSessionID: String?
     var selectedTarget: ProviderID?
+    var availableTargets: [ProviderID] = []
 
     var onEnable: () -> Void = {}
     var onRefresh: () -> Void = {}
@@ -20,9 +21,6 @@ struct ContinuityView: View {
     var onCopyLaunchCommand: () -> Void = {}
     var onOpenTerminal: () -> Void = {}
 
-    @State private var objectiveText = ""
-    @State private var previousStateText = ""
-    @State private var notesText = ""
     @State private var riskConfirmed = false
     @State private var successBanner: String?
 
@@ -43,8 +41,9 @@ struct ContinuityView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Palette.background.color)
-        .onAppear(perform: syncDraftFields)
-        .onChange(of: draft) { _ in syncDraftFields() }
+        .onChange(of: draft) { newDraft in
+            if newDraft == nil { riskConfirmed = false }
+        }
         .preferredColorScheme(.dark)
     }
 
@@ -185,9 +184,16 @@ struct ContinuityView: View {
             if let warning = presentation.riskWarning {
                 riskBanner(warning)
             }
-            editorField("Objective", text: $objectiveText, height: 90)
-            editorField("Previous assistant state", text: $previousStateText, height: 90)
-            editorField("Your notes", text: $notesText, height: 60)
+            targetPicker
+            editorField("Objective",
+                        placeholder: "What should the next assistant finish? The last prompt is filled in when QuotaBar can read one.",
+                        text: draftBinding(\.objective), height: 90)
+            editorField("Previous assistant state",
+                        placeholder: "Where the previous assistant left off.",
+                        text: draftBinding(\.previousState), height: 90)
+            editorField("Your notes",
+                        placeholder: "Anything the transcript does not say — constraints, dead ends, what not to touch.",
+                        text: draftBinding(\.userNotes), height: 60)
             if let evidence = workspaceEvidence {
                 evidenceCard(evidence)
             }
@@ -196,9 +202,54 @@ struct ContinuityView: View {
             }
             actionRow
         }
-        .onChange(of: objectiveText) { _ in pushDraft() }
-        .onChange(of: previousStateText) { _ in pushDraft() }
-        .onChange(of: notesText) { _ in pushDraft() }
+    }
+
+    private var targetPicker: some View {
+        let targets = availableTargets.filter { $0 != preview?.source }
+        return Group {
+            if targets.count > 1 {
+                HStack(spacing: 8) {
+                    Text("Hand off to")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(Palette.tertiary.color)
+                    ForEach(targets, id: \.self) { target in
+                        let isSelected = target == preview?.target
+                        Button {
+                            onSelectTarget(target)
+                        } label: {
+                            Text(target.displayName)
+                                .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(
+                                    isSelected
+                                        ? Palette.accent.color.opacity(0.18)
+                                        : Color.white.opacity(0.05),
+                                    in: Capsule())
+                                .foregroundStyle(isSelected
+                                    ? Palette.accent.color
+                                    : Palette.secondary.color)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Hand off to \(target.displayName)")
+                        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+                    }
+                }
+                .accessibilityIdentifier("continuity-target-picker")
+            }
+        }
+    }
+
+    private func draftBinding(
+        _ keyPath: WritableKeyPath<HandoffDraft, String>
+    ) -> Binding<String> {
+        Binding(
+            get: { draft?[keyPath: keyPath] ?? "" },
+            set: { newValue in
+                guard var updated = draft else { return }
+                updated[keyPath: keyPath] = newValue
+                onUpdateDraft(updated)
+            })
     }
 
     private func riskBanner(_ warning: String) -> some View {
@@ -220,18 +271,33 @@ struct ContinuityView: View {
                     in: RoundedRectangle(cornerRadius: 10))
     }
 
-    private func editorField(_ title: String, text: Binding<String>, height: CGFloat) -> some View {
+    private func editorField(
+        _ title: String,
+        placeholder: String,
+        text: Binding<String>,
+        height: CGFloat
+    ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(Palette.tertiary.color)
-            TextEditor(text: text)
-                .font(.system(size: 13))
-                .frame(minHeight: height)
-                .padding(8)
-                .background(Color.white.opacity(0.04),
-                            in: RoundedRectangle(cornerRadius: 8))
-                .accessibilityLabel(title)
+            ZStack(alignment: .topLeading) {
+                TextEditor(text: text)
+                    .font(.system(size: 13))
+                    .frame(minHeight: height)
+                    .padding(8)
+                    .background(Color.white.opacity(0.04),
+                                in: RoundedRectangle(cornerRadius: 8))
+                    .accessibilityLabel(title)
+                if text.wrappedValue.isEmpty {
+                    Text(placeholder)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.faint.color)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 16)
+                        .allowsHitTesting(false)
+                }
+            }
         }
     }
 
@@ -308,8 +374,8 @@ struct ContinuityView: View {
                 successBanner = nil
                 onDismissPreview()
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(Palette.secondary.color)
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("continuity-close-preview")
         }
     }
 
@@ -331,19 +397,5 @@ struct ContinuityView: View {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             if successBanner == message { successBanner = nil }
         }
-    }
-
-    private func syncDraftFields() {
-        objectiveText = draft?.objective ?? ""
-        previousStateText = draft?.previousState ?? ""
-        notesText = draft?.userNotes ?? ""
-        if draft == nil { riskConfirmed = false }
-    }
-
-    private func pushDraft() {
-        onUpdateDraft(HandoffDraft(
-            objective: objectiveText,
-            previousState: previousStateText,
-            userNotes: notesText))
     }
 }
