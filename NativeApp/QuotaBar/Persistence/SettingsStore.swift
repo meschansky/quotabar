@@ -45,6 +45,43 @@ final class SettingsStore: ObservableObject, @unchecked Sendable {
         static let hasCompletedOnboarding = "hasCompletedOnboarding"
         static let hasImportedPlans = "hasImportedPlans"
         static let sessionEvidenceEnabled = "sessionEvidenceEnabled"
+        static let dailyWorkGoal = "dailyWorkGoal"
+    }
+
+    // MARK: - Today's goal
+
+    /// "yyyy-MM-dd" in the user's own calendar, so the day rolls over where
+    /// they are rather than in UTC.
+    static func localDateKey(_ date: Date, calendar: Calendar) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0,
+                      parts.month ?? 0, parts.day ?? 0)
+    }
+
+    /// Today's goal, or nil.
+    ///
+    /// A goal set yesterday is ignored rather than applied — it is a number the
+    /// user chose for a different day. It is deliberately not erased: reading
+    /// should not destroy, and tomorrow's write will replace it anyway.
+    func dailyWorkGoal(now: Date = Date(),
+                       calendar: Calendar = .current) -> DailyWorkGoal? {
+        guard let goal: DailyWorkGoal = decode(Key.dailyWorkGoal) else {
+            return nil
+        }
+        return goal.localDateKey == Self.localDateKey(now, calendar: calendar)
+            ? goal : nil
+    }
+
+    func setDailyWorkGoal(_ hours: Double,
+                          now: Date = Date(),
+                          calendar: Calendar = .current) {
+        let clamped = min(max(hours, DailyGoalLimits.range.lowerBound),
+                          DailyGoalLimits.range.upperBound)
+        objectWillChange.send()
+        encode(DailyWorkGoal(localDateKey: Self.localDateKey(now,
+                                                             calendar: calendar),
+                             targetHours: clamped),
+               for: Key.dailyWorkGoal)
     }
 
     /// The user's `plans.json` is read once and then left alone; after that the
