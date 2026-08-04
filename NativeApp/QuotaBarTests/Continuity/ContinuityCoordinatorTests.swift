@@ -1,7 +1,8 @@
 import XCTest
 @testable import QuotaBar
 
-@MainActor
+/// Not class-`@MainActor`: XCTest's `setUp`/`tearDown` are nonisolated on the
+/// Xcode 16.4 toolchain CI uses, so MainActor isolation lives on each test.
 final class ContinuityCoordinatorTests: XCTestCase {
 
     private let now = Date(timeIntervalSince1970: 1_785_840_000)
@@ -19,6 +20,7 @@ final class ContinuityCoordinatorTests: XCTestCase {
         try? FileManager.default.removeItem(at: fixtureHome)
     }
 
+    @MainActor
     func testDisabledRefreshNeverTouchesTranscriptSources() async {
         let source = RecordingHandoffSource(provider: .claude)
         let coordinator = ContinuityCoordinator(
@@ -35,6 +37,7 @@ final class ContinuityCoordinatorTests: XCTestCase {
         XCTAssertEqual(coordinator.state, .disabled)
     }
 
+    @MainActor
     func testEnablingScansOnlyInjectedClaudeAndCodexSources() async throws {
         let project = try makeProject()
         let claude = RecordingHandoffSource(
@@ -62,6 +65,7 @@ final class ContinuityCoordinatorTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testSessionsOlderThan24HoursDisappear() async throws {
         let project = try makeProject()
         let source = RecordingHandoffSource(
@@ -81,6 +85,7 @@ final class ContinuityCoordinatorTests: XCTestCase {
         XCTAssertEqual(coordinator.state, .noRecentSession)
     }
 
+    @MainActor
     func testNewestSessionsAreOrderedFirst() async throws {
         let project = try makeProject()
         let source = RecordingHandoffSource(
@@ -104,6 +109,7 @@ final class ContinuityCoordinatorTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testSourceFailureDoesNotEraseOtherSourceSessions() async throws {
         let project = try makeProject()
         let good = RecordingHandoffSource(
@@ -124,6 +130,7 @@ final class ContinuityCoordinatorTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testPreparingLoadsGitOnlyForSelectedSession() async throws {
         let project = try makeProject()
         let session = makeSession(id: "s1", provider: .claude, project: project,
@@ -148,6 +155,7 @@ final class ContinuityCoordinatorTests: XCTestCase {
         XCTAssertEqual(coordinator.preview?.target, .codex)
     }
 
+    @MainActor
     func testDraftChangesRebuildPreviewWithoutRescanning() async throws {
         let project = try makeProject()
         let session = makeSession(id: "s1", provider: .claude, project: project,
@@ -175,6 +183,7 @@ final class ContinuityCoordinatorTests: XCTestCase {
         XCTAssertTrue(coordinator.preview?.markdown.contains("note") == true)
     }
 
+    @MainActor
     func testClosingPreviewReleasesDraftPackAndEvidence() async throws {
         let project = try makeProject()
         let session = makeSession(id: "s1", provider: .claude, project: project,
@@ -198,6 +207,7 @@ final class ContinuityCoordinatorTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testTurningFeatureOffClearsSensitiveState() async throws {
         let project = try makeProject()
         let session = makeSession(id: "s1", provider: .claude, project: project,
@@ -217,6 +227,7 @@ final class ContinuityCoordinatorTests: XCTestCase {
         XCTAssertNil(coordinator.workspaceEvidence)
     }
 
+    @MainActor
     func testStaleRefreshCannotOverwriteNewerResult() async throws {
         let project = try makeProject()
         let home = fixtureHome!
@@ -250,6 +261,7 @@ final class ContinuityCoordinatorTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testPublishedSummariesNeverIncludeMessageText() async throws {
         let project = try makeProject()
         let secret = "TOP-SECRET-PROMPT-TEXT"

@@ -40,7 +40,7 @@ final class ContinuitySuggestionEngineTests: XCTestCase {
     func testForecastUnsafeUsesRunningOutReasonWithLeadTime() {
         let session = recentSession(provider: .claude, idParts: ["claude-forecast"])
         let forecast = makeForecast(state: .unsafe, emptyIn: 24 * 60, leadTime: 30 * 60)
-        var advisor = readyAdvisor(source: .claude, target: .codex)
+        let advisor = readyAdvisor(source: .claude, target: .codex)
 
         let result = engine.suggest(
             sessions: [session],
