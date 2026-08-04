@@ -48,13 +48,13 @@ export default {
 			request.method === "GET" &&
 			(response.headers.get("content-type") || "").startsWith("text/html");
 
-		if (isPageView && env.ANALYTICS) {
+		if (isPageView && env.QuotaBar_Analytics) {
 			const url = new URL(request.url);
 			// writeDataPoint does not return a promise, but the hash does, so
 			// the whole record is deferred rather than delaying the response.
 			ctx.waitUntil(
 				visitorToken(request).then((visitor) => {
-					env.ANALYTICS.writeDataPoint({
+					env.QuotaBar_Analytics.writeDataPoint({
 						// One index only — Analytics Engine samples on it.
 						indexes: [url.pathname.slice(0, 96)],
 						blobs: [

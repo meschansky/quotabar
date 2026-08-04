@@ -49,7 +49,7 @@ query "
   SELECT toDate(timestamp) AS day,
          sum(_sample_interval) AS views,
          count(DISTINCT blob5) AS visitors
-  FROM quotabar_site
+  FROM "QuotaBar_Analytics"
   WHERE timestamp > now() - INTERVAL '${DAYS}' DAY
   GROUP BY day ORDER BY day DESC
 " | show
@@ -58,7 +58,7 @@ echo
 echo "Where they came from (last ${DAYS}d)"
 query "
   SELECT blob2 AS referrer, sum(_sample_interval) AS views
-  FROM quotabar_site
+  FROM "QuotaBar_Analytics"
   WHERE timestamp > now() - INTERVAL '${DAYS}' DAY
   GROUP BY referrer ORDER BY views DESC LIMIT 20
 " | show
@@ -67,7 +67,7 @@ echo
 echo "Countries (last ${DAYS}d)"
 query "
   SELECT blob3 AS country, sum(_sample_interval) AS views
-  FROM quotabar_site
+  FROM "QuotaBar_Analytics"
   WHERE timestamp > now() - INTERVAL '${DAYS}' DAY
   GROUP BY country ORDER BY views DESC LIMIT 15
 " | show

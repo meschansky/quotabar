@@ -20,7 +20,7 @@
     "run_worker_first": ["/", "/index.html"]
   },
   "analytics_engine_datasets": [
-    { "binding": "ANALYTICS", "dataset": "quotabar_site" }
+    { "binding": "QuotaBar_Analytics", "dataset": "QuotaBar_Analytics" }
   ],
   // Cloudflare creates the DNS records and issues the certificate; .app is on
   // the HSTS preload list, so these are HTTPS-only from the first request.
