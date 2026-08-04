@@ -29,7 +29,9 @@ struct InstructionsView: View {
     var body: some View {
         HStack(spacing: 0) {
             list
-            Divider().background(Palette.line.color)
+            Rectangle()
+                .fill(Color.white.opacity(Palette.cardStroke))
+                .frame(width: 1)
             reader
         }
         .background(Palette.background.color)
@@ -37,12 +39,6 @@ struct InstructionsView: View {
 
     private var list: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Instructions")
-                .font(.headline)
-                .foregroundStyle(Palette.foreground.color)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-
             ForEach(files) { row in
                 Button { selected = row.id } label: {
                     HStack(spacing: 8) {
@@ -54,7 +50,7 @@ struct InstructionsView: View {
                                 .foregroundStyle(Palette.foreground.color)
                             Text(row.costText)
                                 .font(.caption2)
-                                .foregroundStyle(Palette.subdued.color)
+                                .foregroundStyle(Palette.tertiary.color)
                         }
                         Spacer()
                     }
@@ -69,8 +65,9 @@ struct InstructionsView: View {
             }
             Spacer()
         }
+        .padding(.top, 12)
         .frame(width: 230)
-        .background(Palette.railBackground.color)
+        .background(Color.white.opacity(Palette.railFill))
     }
 
     @ViewBuilder
@@ -81,7 +78,7 @@ struct InstructionsView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(current.item.path.path)
                             .font(.caption)
-                            .foregroundStyle(Palette.subdued.color)
+                            .foregroundStyle(Palette.tertiary.color)
                         Spacer(minLength: 8)
                         openButton(for: current)
                     }
@@ -91,7 +88,7 @@ struct InstructionsView: View {
                     } else if readFailed {
                         Text("This file could not be read.")
                             .font(.callout)
-                            .foregroundStyle(Palette.subdued.color)
+                            .foregroundStyle(Palette.tertiary.color)
                     } else {
                         ProgressView()
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -136,7 +133,7 @@ struct InstructionsView: View {
             VStack {
                 Spacer()
                 Text("No instruction files found.")
-                    .foregroundStyle(Palette.subdued.color)
+                    .foregroundStyle(Palette.tertiary.color)
                 Spacer()
             }
             .frame(maxWidth: .infinity)
@@ -156,7 +153,7 @@ struct InstructionsView: View {
             FileOpener.open(row.item.path)
         } label: {
             Image(systemName: "arrow.up.forward.app")
-                .foregroundStyle(enabled ? Palette.foreground.color : Palette.subdued.color)
+                .foregroundStyle(enabled ? Palette.foreground.color : Palette.tertiary.color)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)

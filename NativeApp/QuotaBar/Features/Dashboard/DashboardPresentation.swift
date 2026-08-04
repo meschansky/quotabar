@@ -19,6 +19,20 @@ struct SubscriptionReportPresentation: Equatable, Sendable {
         /// Stated only for a cancellation — the one verdict whose saving needs
         /// no guess about what a cheaper plan would cost.
         let savingText: String?
+        /// The table gives plan and price their own columns, so neither can be
+        /// mistaken for part of the other. Both nil unless the user typed them.
+        let planName: String?
+        let priceText: String?
+        /// "71 / 92%", or "—" when this provider has no measured period.
+        let utilisationText: String
+        /// Bar geometry for the utilisation column; nil rather than zero, so an
+        /// unmeasured provider draws nothing instead of a full-width nothing.
+        let averagePercent: Double?
+        let peakPercent: Double?
+        let verdictChip: String
+        let verdictTint: RGB
+        /// The one-line reason under the chip.
+        let verdictNote: String
 
         var id: ProviderID { provider }
         var needsMoreData: Bool { verdict == .unknown }
@@ -124,6 +138,24 @@ struct SubscriptionReportPresentation: Equatable, Sendable {
             savingText = "Cancelling saves \(money(saving, currency: currency))/mo"
         }
 
+        var priceText: String?
+        if let cost = source.monthlyCost {
+            priceText = money(cost,
+                              currency: effectiveCurrency(source.currency,
+                                                          local: localCurrency))
+        }
+
+        let utilisationText: String
+        if let average = source.average, let peak = source.peak {
+            utilisationText = "\(Int(Statistics.roundHalfToEven(average))) / "
+                + "\(Int(Statistics.roundHalfToEven(peak)))%"
+        } else {
+            // Never "0 / 0%": an unmeasured provider has no utilisation to show.
+            utilisationText = "—"
+        }
+
+        let (chip, tint) = chipAndTint(for: source.verdict)
+
         return Row(provider: source.provider,
                    label: source.label,
                    periodCount: source.periods,
@@ -132,7 +164,51 @@ struct SubscriptionReportPresentation: Equatable, Sendable {
                    verdict: source.verdict,
                    verdictText: verdictText,
                    planText: planText,
-                   savingText: savingText)
+                   savingText: savingText,
+                   planName: source.plan,
+                   priceText: priceText,
+                   utilisationText: utilisationText,
+                   averagePercent: source.average,
+                   peakPercent: source.peak,
+                   verdictChip: chip,
+                   verdictTint: tint,
+                   verdictNote: verdictNote(for: source,
+                                            localCurrency: localCurrency))
+    }
+
+    private static func chipAndTint(
+        for verdict: SubscriptionVerdict
+    ) -> (String, RGB) {
+        switch verdict {
+        case .keep: ("KEEP", Palette.ok)
+        case .downgrade: ("DOWNGRADE", Palette.watch)
+        case .cancel: ("CANCEL", Palette.over)
+        case .upgrade: ("UPGRADE", Palette.over)
+        case .unknown: ("NEEDS DATA", Palette.tertiary)
+        }
+    }
+
+    /// The chip's one-line reason. Only a cancellation names a figure: what a
+    /// smaller plan would cost is not something this app knows.
+    private static func verdictNote(for source: SubscriptionRow,
+                                    localCurrency: String) -> String {
+        switch source.verdict {
+        case .keep:
+            return "Well matched"
+        case .downgrade:
+            return "A smaller plan would do"
+        case .upgrade:
+            return "Hitting the ceiling"
+        case .cancel:
+            guard let saving = source.saving else { return "Barely used" }
+            let currency = effectiveCurrency(source.currency,
+                                             local: localCurrency)
+            return "Saves \(money(saving, currency: currency))/mo"
+        case .unknown:
+            return source.periods == 1
+                ? "1 completed period"
+                : "\(source.periods) completed periods"
+        }
     }
 
     static func percent(_ value: Double?) -> String {

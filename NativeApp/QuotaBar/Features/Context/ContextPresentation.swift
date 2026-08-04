@@ -21,6 +21,18 @@ struct ContextPresentation: Equatable {
         var name: String { item.name }
     }
 
+    /// One row placed in a tab, with its bar scaled against the largest item
+    /// in that same tab — so a small tab is not drawn as though everything in
+    /// it were tiny.
+    struct TabRow: Equatable, Identifiable, Sendable {
+        let row: Row
+        /// 0…1. Always zero when the cost genuinely cannot be measured, which
+        /// is not the same as costing nothing.
+        let barFraction: Double
+
+        var id: String { row.id }
+    }
+
     static let unusedAfter: TimeInterval = 30 * 86_400
 
     let headline: String
@@ -29,8 +41,16 @@ struct ContextPresentation: Equatable {
     let unusedServers: [ContextItem]
     /// Nil until evidence gives something worth saying.
     let advisorLine: String?
+    /// True once a CLI has reported a real figure, which is what decides
+    /// whether the totals carry a tilde.
+    let isMeasured: Bool
+    let alwaysTokens: Int
+    let onInvokeTokens: Int
 
     init(ledger: ContextLedger, evidence: SessionEvidence.Summary?, now: Date) {
+        isMeasured = ledger.measured != nil
+        alwaysTokens = ledger.measured?.tokens ?? ledger.alwaysTokens
+        onInvokeTokens = ledger.onInvokeTokens
         if let measured = ledger.measured {
             headline = "\(Self.compact(measured.tokens)) tokens last session"
             subhead = "Measured by \(measured.cli.displayName), not estimated"
@@ -70,6 +90,56 @@ struct ContextPresentation: Equatable {
             : "\(unusedServers.count) MCP server\(unusedServers.count == 1 ? "" : "s") unused in 30 days"
     }
 
+    /// The rows one tab shows, largest first, each with its bar fraction.
+    ///
+    /// "Largest" is the page's overview: the biggest always-loaded items of any
+    /// kind. Items whose cost cannot be measured are excluded from it entirely
+    /// rather than ranked at zero.
+    func tabRows(for tab: ContextTab) -> [TabRow] {
+        let selected: [Row]
+        if let kind = tab.kind {
+            selected = rows.filter { $0.item.kind == kind }
+                .sorted { lhs, rhs in
+                    lhs.item.alwaysTokens == rhs.item.alwaysTokens
+                        ? lhs.name < rhs.name
+                        : lhs.item.alwaysTokens > rhs.item.alwaysTokens
+                }
+        } else {
+            selected = rows.filter { !$0.item.costUnmeasurable }
+                .sorted { $0.item.alwaysTokens > $1.item.alwaysTokens }
+                .prefix(5)
+                .map { $0 }
+        }
+
+        let largest = selected.filter { !$0.item.costUnmeasurable }
+            .map(\.item.alwaysTokens).max() ?? 0
+        return selected.map { row in
+            let fraction = row.item.costUnmeasurable || largest <= 0
+                ? 0
+                : Double(row.item.alwaysTokens) / Double(largest)
+            return TabRow(row: row, barFraction: fraction)
+        }
+    }
+
+    /// "Before you type", or "Last session" once a CLI has reported a real
+    /// figure — the label has to change with the number it sits above.
+    var firstCardLabel: String { isMeasured ? "Last session" : "Before you type" }
+
+    /// "~70.7k tok" when estimated, "12.3k tok" when the CLI measured it.
+    var alwaysTokensText: String {
+        (isMeasured ? "" : "~") + Self.compact(alwaysTokens) + " tok"
+    }
+
+    var onInvokeTokensText: String {
+        "~" + Self.compact(onInvokeTokens) + " tok"
+    }
+
+    /// Nil with the scanner off: absence of a usage record is not evidence of
+    /// disuse, so the card that would accuse a server does not render at all.
+    var unusedServersCountText: String? {
+        unusedServers.isEmpty ? nil : "\(unusedServers.count)"
+    }
+
     private static func key(for item: ContextItem) -> String {
         item.kind == .mcpServer ? "mcp:\(item.name)" : item.name
     }
@@ -87,5 +157,38 @@ struct ContextPresentation: Equatable {
         if days >= 1 { return "\(days)d ago" }
         let hours = Int(now.timeIntervalSince(date) / 3_600)
         return hours >= 1 ? "\(hours)h ago" : "just now"
+    }
+}
+
+/// The Context page's tabs. "Largest" is the overview; the rest narrow to one
+/// kind. Named for what a person would call them, not for the enum case.
+enum ContextTab: String, CaseIterable, Identifiable, Sendable {
+    case largest
+    case skills
+    case plugins
+    case mcpServers
+    case instructions
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .largest: "Largest"
+        case .skills: "Skills"
+        case .plugins: "Plugins"
+        case .mcpServers: "MCP servers"
+        case .instructions: "Instructions"
+        }
+    }
+
+    /// Nil for the overview tab, which spans every kind.
+    var kind: ContextKind? {
+        switch self {
+        case .largest: nil
+        case .skills: .skill
+        case .plugins: .pluginSkill
+        case .mcpServers: .mcpServer
+        case .instructions: .instructions
+        }
     }
 }

@@ -32,14 +32,20 @@ final class ContextViewTests: XCTestCase {
         XCTAssertNotNil(renderer.cgImage)
     }
 
-    func testListFiltersToOneKind() {
-        let filtered = presentation.rows.filter { $0.item.kind == .mcpServer }
-        XCTAssertEqual(filtered.map(\.name), ["supabase"])
+    /// The five separate rail destinations became five tabs on one page, so
+    /// every one of them has to lay out.
+    func testEveryTabRenders() {
+        for tab in ContextTab.allCases {
+            let renderer = ImageRenderer(content:
+                ContextOverviewView(presentation: presentation, initialTab: tab)
+                    .environment(\.colorScheme, .dark)
+                    .frame(width: 856, height: 600))
+            XCTAssertNotNil(renderer.cgImage, "\(tab) failed to lay out")
+        }
+    }
 
-        let renderer = ImageRenderer(content:
-            ContextListView(presentation: presentation, kind: .mcpServer,
-                            title: "MCP servers")
-                .environment(\.colorScheme, .dark).frame(width: 700, height: 400))
-        XCTAssertNotNil(renderer.cgImage)
+    func testTheMcpTabFiltersToServers() {
+        XCTAssertEqual(presentation.tabRows(for: .mcpServers).map(\.row.name),
+                       ["supabase"])
     }
 }
