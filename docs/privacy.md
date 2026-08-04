@@ -2,8 +2,7 @@
 
 QuotaBar is a local-first app. It has no account, no server of its own, and no
 analytics. This page describes exactly what it reads, what it stores, and what
-leaves your Mac. The project website counts page views separately and is
-described under [The website](#the-website); the app does not.
+leaves your Mac.
 
 ## What leaves your Mac
 
@@ -194,28 +193,3 @@ command into Terminal — "Open Terminal" only opens Terminal.app.
 2. Disable Continuity Mode in Settings — clears cached session excerpts.
 3. Quit QuotaBar — releases all remaining in-memory Continuity state.
 4. There is no handoff file to delete.
-
-## The website
-
-quotabar.app counts page views. This is separate from the app — the app itself
-still has no analytics and still talks to nothing but the provider endpoints
-listed above.
-
-The counting happens on the server, not in your browser. There is no analytics
-script, no cookie, no local storage, and no request to any third party; the page
-remains one HTML file and one stylesheet. When you load the page, the Worker
-serving it records:
-
-- the path requested and the response status;
-- the **hostname** of the referring site, if any — never the full referring URL;
-- the country the request came from, as resolved at the edge;
-- the user agent string;
-- a per-day visitor token: your IP address and user agent hashed together with
-  the current date, so one reader counts once a day.
-
-Your IP address is never written down. The visitor token cannot be reversed to
-recover it, and because the date is part of the hash, the same reader produces
-an unrelated token tomorrow — there is no identifier that follows you between
-days. Records are kept for three months, then expire automatically.
-
-The source is `website-worker/index.js` in this repository.

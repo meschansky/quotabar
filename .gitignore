@@ -3,6 +3,3 @@ __pycache__/
 build/
 .DS_Store
 .worktrees/
-
-# wrangler local state
-.wrangler/

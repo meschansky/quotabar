@@ -1,27 +1,15 @@
 {
   // Deploys the landing page as a static-assets Worker.
   //
-  // The site itself is still plain HTML and CSS with no build step.
-  // `website/_headers` is honoured, which is what applies the
-  // Content-Security-Policy and HSTS.
-  //
-  // The Worker script exists only to count visits first-party, so the page can
-  // keep its promise of no analytics script, no cookies and no third-party
-  // requests. `run_worker_first` is scoped to the document routes: the
-  // stylesheet and images are still served straight from the edge without
-  // invoking the Worker at all.
+  // There is no Worker script: `assets` alone serves the directory, so the site
+  // stays plain HTML and CSS with no build step. `website/_headers` is honoured,
+  // which is what applies the Content-Security-Policy and HSTS.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "quotabar",
   "compatibility_date": "2026-08-03",
-  "main": "./website-worker/index.js",
   "assets": {
-    "directory": "./website",
-    "binding": "ASSETS",
-    "run_worker_first": ["/", "/index.html"]
+    "directory": "./website"
   },
-  "analytics_engine_datasets": [
-    { "binding": "ANALYTICS", "dataset": "quotabar_site" }
-  ],
   // Cloudflare creates the DNS records and issues the certificate; .app is on
   // the HSTS preload list, so these are HTTPS-only from the first request.
   "routes": [
@@ -29,6 +17,6 @@
     { "pattern": "www.quotabar.app", "custom_domain": true }
   ],
   "observability": {
-    "enabled": true
+    "enabled": false
   }
 }
