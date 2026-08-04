@@ -7,6 +7,8 @@ import SwiftUI
 /// declines to show.
 struct SubscriptionReportView: View {
     let presentation: SubscriptionReportPresentation
+    /// Coaching built on the same evidence; nil before any period completes.
+    var value: SubscriptionValuePresentation?
 
     /// PROVIDER · PLAN · PRICE · UTILISATION · PERIODS · VERDICT
     private let widths: [CGFloat] = [1.3, 1.1, 0.7, 1.6, 0.7, 1.6]
@@ -19,6 +21,8 @@ struct SubscriptionReportView: View {
                     .foregroundStyle(Palette.foreground.color)
 
                 statCards
+
+                if let value { coach(value) }
 
                 if presentation.rows.isEmpty {
                     DashboardCard {
@@ -94,6 +98,115 @@ struct SubscriptionReportView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(label): \(value)\(unit ?? "")")
+    }
+
+    // MARK: - Coaching
+
+    private func coach(_ value: SubscriptionValuePresentation) -> some View {
+        DashboardCard {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text("Is each plan earning its price?")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(Palette.foreground.color)
+                    Spacer(minLength: 8)
+                    if let learning = value.learningText {
+                        Text(learning)
+                            .font(.system(size: 11))
+                            .foregroundStyle(Palette.faint.color)
+                    }
+                }
+
+                if let note = value.mixedCurrencyNote {
+                    Text(note)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Palette.watch.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let hint = value.priceHint {
+                    Text(hint)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Palette.faint.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                ForEach(value.rows) { coachRow($0) }
+
+                Text(value.footnote)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Palette.faint.color)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func coachRow(
+        _ row: SubscriptionValuePresentation.Row
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 9) {
+                ProviderMark(provider: row.provider, size: 20, isSelected: true,
+                             cornerRadius: 6)
+                Text(row.name)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.foreground.color)
+                chip(row.actionChip, tint: row.actionTint, bold: true)
+                chip(row.confidenceChip, tint: row.confidenceTint, bold: false)
+                Spacer(minLength: 8)
+                if let renewal = row.renewalText {
+                    Text(renewal)
+                        .font(.system(size: 11))
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.tertiary.color)
+                }
+            }
+            if let saving = row.savingText {
+                Text(saving)
+                    .font(.system(size: 11, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.watch.color)
+            }
+            Text(row.evidence.joined(separator: " "))
+                .font(.system(size: 11))
+                .foregroundStyle(Palette.faint.color)
+                .fixedSize(horizontal: false, vertical: true)
+
+            DisclosureGroup("Why?") {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(row.whyLines, id: \.self) { line in
+                        Text(line)
+                            .font(.system(size: 11))
+                            .foregroundStyle(Palette.tertiary.color)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    SettingsOpener {
+                        Text("Edit plan and price")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Palette.accent.color)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Edit plan and price in Settings")
+                }
+                .padding(.top, 4)
+            }
+            .font(.system(size: 11))
+            .tint(Palette.accent.color)
+            .accessibilityLabel("Why \(row.name) is \(row.actionSentence.lowercased())")
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(row.accessibilityLabel)
+    }
+
+    private func chip(_ text: String, tint: RGB, bold: Bool) -> some View {
+        Text(text)
+            .font(.system(size: 10, weight: bold ? .bold : .semibold))
+            .tracking(bold ? 0.4 : 0)
+            .foregroundStyle(tint.color)
+            .padding(.vertical, 3)
+            .padding(.horizontal, 8)
+            .background(tint.color.opacity(0.13),
+                        in: RoundedRectangle(cornerRadius: 5))
     }
 
     // MARK: - Table

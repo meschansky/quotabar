@@ -25,11 +25,11 @@ final class DashboardViewTests: XCTestCase {
     }
 
     private var snapshots: [UsageSnapshot] {
-        [snapshot(.claude, windows: [("5h", 95, 45 * 60, false),
-                                     ("week", 64, 4 * 86_400, false)]),
-         snapshot(.codex, windows: [("5h", 12, 2 * 3_600, false)]),
-         snapshot(.grok, windows: [("week", 34, 3 * 86_400, false)]),
-         snapshot(.gemini, windows: [("~day", 41, 9 * 3_600, true)])]
+        [snapshot(.claude, windows: [("5h", 95, 45 * 60.0, false),
+                                     ("week", 64, 4 * 86_400.0, false)]),
+         snapshot(.codex, windows: [("5h", 12, 2 * 3_600.0, false)]),
+         snapshot(.grok, windows: [("week", 34, 3 * 86_400.0, false)]),
+         snapshot(.gemini, windows: [("~day", 41, 9 * 3_600.0, true)])]
     }
 
     private var advisor: AdvisorSummary {

@@ -196,15 +196,9 @@ struct NotificationPlanning: Sendable {
             + "Safe to move long-running work back to \(provider.displayName)."
     }
 
+    /// Shared with the task planner so both phrase a span the same way.
     private func proseDuration(_ seconds: TimeInterval) -> String {
-        let totalMinutes = max(1, Int(max(0, seconds) / 60))
-        guard totalMinutes >= 60 else {
-            return "\(totalMinutes) minute\(totalMinutes == 1 ? "" : "s")"
-        }
-        let (hours, minutes) = totalMinutes.quotientAndRemainder(dividingBy: 60)
-        let hourText = "\(hours) hour\(hours == 1 ? "" : "s")"
-        guard minutes > 0 else { return hourText }
-        return hourText + " \(minutes) minute\(minutes == 1 ? "" : "s")"
+        UsageCoordinator.proseDuration(seconds)
     }
 
     private func resetPhrase(_ forecast: UsageForecast, now: Date) -> String {

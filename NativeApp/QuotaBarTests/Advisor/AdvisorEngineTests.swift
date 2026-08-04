@@ -10,8 +10,8 @@ final class AdvisorEngineTests: XCTestCase {
     func testConstantsMatchTheReference() {
         XCTAssertEqual(AdvisorEngine.activeRate, 0.5)
         XCTAssertEqual(AdvisorEngine.minimumIntervals, 8)
-        XCTAssertEqual(AdvisorEngine.sessionGap, 30 * 60)
-        XCTAssertEqual(AdvisorEngine.maximumInterval, 30 * 60)
+        XCTAssertEqual(AdvisorEngine.sessionGap, 30 * 60.0)
+        XCTAssertEqual(AdvisorEngine.maximumInterval, 30 * 60.0)
         XCTAssertEqual(AdvisorEngine.minimumSessions, 5)
     }
 
@@ -132,7 +132,7 @@ final class AdvisorEngineTests: XCTestCase {
             UsageWindow(label: "5h", usedPercent: 10,
                         resetsAt: Date(timeIntervalSince1970: 3_600), approximate: false),
             UsageWindow(label: "week", usedPercent: 94,
-                        resetsAt: Date(timeIntervalSince1970: 4 * 86_400),
+                        resetsAt: Date(timeIntervalSince1970: 4 * 86_400.0),
                         approximate: false),
         ]
         let readiness = engine.readiness(windows: windows, rates: ["5h": 6, "week": 2],

@@ -143,17 +143,33 @@ struct SubscriptionPlan: Codable, Equatable, Sendable {
     let monthlyCost: Decimal?
     /// ISO 4217, e.g. "USD".
     let currency: String?
+    /// When the user says this plan renews. Never inferred, and never assumed
+    /// to recur — a renewal QuotaBar guessed would be a date to act on that
+    /// nobody chose. Optional, so records written before this field existed
+    /// decode unchanged.
+    let renewalDate: Date?
+
+    /// What a price with no currency beside it means.
+    ///
+    /// Deliberately a constant rather than `Locale.current.currency`: these
+    /// plans are billed in dollars wherever the Mac happens to be, and
+    /// inferring the region's currency would put the wrong symbol in front of
+    /// a real number. A user paying in something else can still say so.
+    static let defaultCurrency = "USD"
 
     enum CodingKeys: String, CodingKey {
         case name = "plan"
         case monthlyCost = "monthly_cost"
         case currency
+        case renewalDate = "renewal_date"
     }
 
-    init(name: String?, monthlyCost: Decimal?, currency: String?) {
+    init(name: String?, monthlyCost: Decimal?, currency: String?,
+         renewalDate: Date? = nil) {
         self.name = name
         self.monthlyCost = monthlyCost
         self.currency = currency
+        self.renewalDate = renewalDate
     }
 }
 

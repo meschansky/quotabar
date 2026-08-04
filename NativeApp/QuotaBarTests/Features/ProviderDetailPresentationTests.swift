@@ -12,7 +12,7 @@ final class ProviderDetailPresentationTests: XCTestCase {
                         threshold: Double = 85) -> MenuBarPresentation.Window {
         MenuBarPresentation.Window(
             label: label, usedPercent: used,
-            resetsAt: now.addingTimeInterval(45 * 60),
+            resetsAt: now.addingTimeInterval(45 * 60.0),
             approximate: approximate, forecast: forecast, threshold: threshold)
     }
 
@@ -21,8 +21,8 @@ final class ProviderDetailPresentationTests: XCTestCase {
                           spare: Double? = nil, emptyIn: TimeInterval? = nil,
                           leadTime: TimeInterval? = nil) -> UsageForecast {
         UsageForecast(label: label, usedPercent: used, rate: rate,
-                      resetsAt: now.addingTimeInterval(45 * 60), state: state,
-                      emptyIn: emptyIn, resetIn: 45 * 60, sparePercent: spare,
+                      resetsAt: now.addingTimeInterval(45 * 60.0), state: state,
+                      emptyIn: emptyIn, resetIn: 45 * 60.0, sparePercent: spare,
                       leadTime: leadTime, safeRate: safeRate)
     }
 
@@ -61,8 +61,8 @@ final class ProviderDetailPresentationTests: XCTestCase {
         let paced = window(label: "5h", used: 95,
                            forecast: forecast(label: "5h", used: 95, rate: 6.5,
                                               state: .unsafe, safeRate: 4.1,
-                                              emptyIn: 40 * 60,
-                                              leadTime: 39 * 60))
+                                              emptyIn: 40 * 60.0,
+                                              leadTime: 39 * 60.0))
         XCTAssertEqual(paced.burnText, "6.5%/h")
         XCTAssertEqual(paced.safeRateText, "≤4.1%/h")
         XCTAssertTrue(paced.hasPace)
@@ -86,7 +86,7 @@ final class ProviderDetailPresentationTests: XCTestCase {
         let claude = row(.claude, windows: [
             window(label: "5h", used: 95,
                    forecast: forecast(label: "5h", used: 95, rate: 6.5,
-                                      state: .unsafe, emptyIn: 40 * 60)),
+                                      state: .unsafe, emptyIn: 40 * 60.0)),
             window(label: "week", used: 64),
         ])
         XCTAssertEqual(claude.pillText, "5h at 95% — runs out early")
@@ -137,16 +137,17 @@ final class ProviderDetailPresentationTests: XCTestCase {
 
     func testTheDayRangeKeepsOnlyTheLastTwentyFourHours() {
         let series = HistorySeries(samples: samples([
-            (-72 * 3_600, 10), (-48 * 3_600, 20),
-            (-6 * 3_600, 30), (-1 * 3_600, 40),
+            (-72 * 3_600.0, 10), (-48 * 3_600.0, 20),
+            (-6 * 3_600.0, 30), (-1 * 3_600.0, 40),
         ]))
-        let day = series.within(.day, now: now)
-        XCTAssertEqual(day.segments.flatMap(\.points).map(\.percent), [30, 40])
+        let lastDay = series.within(.day, now: now)
+        XCTAssertEqual(lastDay.segments.flatMap(\.points).map(\.percent),
+                       [30, 40])
     }
 
     func testTheDayRangeDropsSegmentsThatFallEntirelyOutsideIt() {
         let series = HistorySeries(samples: samples([
-            (-72 * 3_600, 90), (-71 * 3_600, 5),
+            (-72 * 3_600.0, 90), (-71 * 3_600.0, 5),
         ]))
         XCTAssertTrue(series.within(.day, now: now).isEmpty)
     }
@@ -155,14 +156,14 @@ final class ProviderDetailPresentationTests: XCTestCase {
     /// anything older is noise.
     func testThePeriodsRangeKeepsTheLastTwoPeriodsOnly() {
         let series = HistorySeries(samples: samples([
-            (-72 * 3_600, 10), (-71 * 3_600, 80),
-            (-48 * 3_600, 5), (-47 * 3_600, 60),
-            (-6 * 3_600, 2), (-1 * 3_600, 40),
+            (-72 * 3_600.0, 10), (-71 * 3_600.0, 80),
+            (-48 * 3_600.0, 5), (-47 * 3_600.0, 60),
+            (-6 * 3_600.0, 2), (-1 * 3_600.0, 40),
         ]))
         XCTAssertEqual(series.segments.count, 3)
-        let periods = series.within(.periods, now: now)
-        XCTAssertEqual(periods.segments.count, 2)
-        XCTAssertEqual(periods.segments.last?.points.map(\.percent), [2, 40])
+        let lastTwo = series.within(.periods, now: now)
+        XCTAssertEqual(lastTwo.segments.count, 2)
+        XCTAssertEqual(lastTwo.segments.last?.points.map(\.percent), [2, 40])
     }
 
     func testPeakTextIsAbsentWithoutHistoryRatherThanZero() {
