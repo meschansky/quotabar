@@ -14,6 +14,8 @@ struct NotificationPlanning: Sendable {
         case reset
         /// The provider you were relying on can no longer finish a feature.
         case switchProvider
+        /// Continuity Mode found a capacity-safe handoff target.
+        case continuity
     }
 
     struct Alert: Equatable, Sendable, Identifiable {
@@ -42,7 +44,8 @@ struct NotificationPlanning: Sendable {
               forecastAlertsEnabled: Bool = true,
               enabledProviders: Set<ProviderID>
                 = Set(ProviderCatalog.usageSupportedIDs),
-              calendar: Calendar = .current) -> [Alert] {
+              calendar: Calendar = .current,
+              switchSuggestionsEnabled: Bool = true) -> [Alert] {
         var alerts: [Alert] = []
 
         for provider in ProviderCatalog.ordered(enabledProviders) {
@@ -99,7 +102,8 @@ struct NotificationPlanning: Sendable {
             }
         }
 
-        if let alert = switchAlert(advisor: advisor, memory: &memory, now: now,
+        if switchSuggestionsEnabled,
+           let alert = switchAlert(advisor: advisor, memory: &memory, now: now,
                                    calendar: calendar,
                                    enabledProviders: enabledProviders) {
             alerts.append(alert)

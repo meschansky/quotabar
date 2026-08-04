@@ -118,7 +118,10 @@ final class UsageCoordinator: ObservableObject {
                                   advisor: advisor, memory: &memory, now: timestamp,
                                   threshold: settings.alertThreshold,
                                   forecastAlertsEnabled: settings.forecastAlertsEnabled,
-                                  enabledProviders: enabledProviders)
+                                  enabledProviders: enabledProviders,
+                                  // Continuity users get the richer handoff alert
+                                  // instead of the older switch-provider duplicate.
+                                  switchSuggestionsEnabled: !settings.continuityEnabled)
         settings.alertMemory = memory
         notifications.deliver(alerts)
     }
