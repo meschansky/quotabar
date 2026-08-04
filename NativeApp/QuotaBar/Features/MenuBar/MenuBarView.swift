@@ -25,6 +25,10 @@ struct MenuBarView: View {
         }
         .padding(14)
         .frame(width: 364)
+        // Tinted over the material rather than instead of it: the blur keeps
+        // the popover feeling attached to the menu bar, the tint keeps the
+        // zone colours reading the same here as everywhere else.
+        .background(Palette.popover.color.opacity(0.92))
         .background(.regularMaterial)
     }
 

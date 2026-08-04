@@ -16,10 +16,13 @@ nothing leaves your Mac except Claude's own usage endpoint.
 [![CI](https://github.com/bbastia/quotabar/actions/workflows/ci.yml/badge.svg)](https://github.com/bbastia/quotabar/actions/workflows/ci.yml)
 [![Licence](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
 
-<img src="docs/images/menu-bar.png" width="372"
-     alt="The QuotaBar dropdown. Claude's 5-hour window is at 95% with 45 minutes
-          before it resets and its weekly window at 64%; Codex, Grok and Gemini are
-          well under. Across the top: Use Codex now, fallback Grok.">
+<img src="docs/images/menu-bar.png" width="396"
+     alt="The QuotaBar dropdown. Across the top: Use Codex now, with 9 hours left
+          at your pace, fallback Grok, and chips reading quick fix and feature
+          ready but long run not. Claude's 5-hour window is at 95% and forecast
+          to empty 39 minutes before it resets; its weekly window is at 64% and
+          on pace. Codex, Grok and Gemini are well under. Gemini's figure is
+          marked as an estimate and carries no forecast.">
 
 *Rendered from the app's own SwiftUI views with fixture data, so it shows nobody's
 real account — see
@@ -39,8 +42,9 @@ QuotaBar is free and open source. If it saves you from one surprise rate limit,
 
 ## What it does
 
-**Tells you where you stand.** Every quota window as a segmented gauge with the
-85% line marked, and a countdown to each reset.
+**Tells you where you stand.** Every quota window as a capacity bar coloured by
+zone, with a tick at your own alert threshold, a translucent forecast of where
+you will be at reset, and a countdown to each one.
 
 **Forecasts the wall.** From your own logged history it derives a burn rate and
 answers the question a percentage cannot: *will this last?*

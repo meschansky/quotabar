@@ -70,8 +70,12 @@ enum Palette {
     static let unknown = RGB(0x4A4E58)
     static let systemBlue = RGB(0x3478F6)
 
-    // Unchanged screens still use these names until their redesign steps.
-    static let railBackground = popover
+    /// The solid card and hairline the Markdown reader uses.
+    ///
+    /// Every other surface in the app is a translucent white overlay, but the
+    /// reader stacks surfaces — a code block inside a table inside a quote —
+    /// and stacked translucency compounds until the nesting is unreadable.
+    /// These two stay opaque for that reason, not as leftovers.
     static let card = RGB(0x1B1E26)
     static let line = RGB(0x262A33)
     static let subdued = tertiary

@@ -72,13 +72,18 @@ struct HistoryChart: View {
             }
         }
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) { value in
+            // Three marks, not four: the fourth lands against the y-axis
+            // gutter, where its label is clipped to an ellipsis. `fixedSize`
+            // then stops any remaining label being truncated rather than
+            // simply drawn a little wide.
+            AxisMarks(values: .automatic(desiredCount: 3)) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: [3, 4]))
                     .foregroundStyle(Color.white.opacity(0.07))
                 AxisValueLabel {
                     Text(label(for: value))
                         .font(.system(size: 10))
                         .monospacedDigit()
+                        .fixedSize()
                         .foregroundStyle(Palette.faint.color)
                 }
             }
