@@ -15,6 +15,13 @@ final class SettingsStore: ObservableObject, @unchecked Sendable {
     static let allowedRefreshIntervals: [TimeInterval] = [60, 300, 600, 900]
     static let defaultGeminiDailyCap = 1_000
 
+    /// What the slider offers. It stops at 95 rather than 100: a warning that
+    /// can only arrive once the window is already spent is not a warning.
+    /// The stored getter still clamps to 1…100, which defends against values
+    /// written by older builds.
+    static let alertThresholdRange: ClosedRange<Double> = 50...95
+    static let alertThresholdStep: Double = 5
+
     private let defaults: UserDefaults
     let objectWillChange = ObservableObjectPublisher()
 

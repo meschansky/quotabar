@@ -20,6 +20,24 @@ enum AppIdentity {
         versionBadge(shortVersion: bundle.object(
             forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
     }
+
+    /// "Version 1.0.0 (214)" for the Updates pane.
+    static func versionText(shortVersion: String?, build: String?) -> String {
+        let version = shortVersion?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !version.isEmpty else { return "Version unknown" }
+        let build = build?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return build.isEmpty ? "Version \(version)"
+                             : "Version \(version) (\(build))"
+    }
+
+    static func versionText(bundle: Bundle = .main) -> String {
+        versionText(
+            shortVersion: bundle.object(
+                forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+            build: bundle.object(forInfoDictionaryKey: "CFBundleVersion")
+                as? String)
+    }
 }
 
 @main
@@ -226,9 +244,10 @@ private struct SettingsRoot: View {
 
     var body: some View {
         SettingsView(settings: environment.settings,
-                    onEvidenceToggleChanged: { enabled in
-                        Task { await environment.setSessionEvidenceEnabled(enabled) }
-                    })
+                     onEvidenceToggleChanged: { enabled in
+                         Task { await environment.setSessionEvidenceEnabled(enabled) }
+                     },
+                     connectionStates: environment.connectionStates)
     }
 }
 
