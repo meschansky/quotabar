@@ -1,0 +1,2 @@
+{"type":"user","timestamp":"2026-08-04T08:00:00Z","cwd":"/tmp/fixture-project","sessionId":"claude-fixture","message":{"content":[{"type":"text","text":"Finish the parser"}]}}
+{"type":"assistant","timestamp":"2026-08-04T08:02:00Z","cwd":"/tmp/fixture-project","sessionId":"claude-fixture","message":{"content":[{"type":"text","text":"The domain tests pass."},{"type":"tool_use","name":"Bash","input":{"command":"SECRET=do-not-retain"}}]}}
