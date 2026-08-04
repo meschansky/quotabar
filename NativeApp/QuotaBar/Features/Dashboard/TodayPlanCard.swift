@@ -3,7 +3,8 @@ import SwiftUI
 /// Today's plan, compact, at the top of Overview.
 struct TodayPlanCard: View {
     let presentation: TodayPlanPresentation
-    var onPlanTask: () -> Void = {}
+    /// "Plan a task" lives on the recommendation banner beside this card, so
+    /// the two adjacent cards do not offer the same action twice.
     var onAdjustGoal: (Double) -> Void = { _ in }
     var currentGoalHours: Double = DailyGoalLimits.fallbackHours
 
@@ -89,11 +90,6 @@ struct TodayPlanCard: View {
 
     private var actions: some View {
         HStack(spacing: 12) {
-            Button("Plan a task", action: onPlanTask)
-                .buttonStyle(.plain)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Palette.accent.color)
-
             Button("Adjust today's goal") {
                 draftGoal = currentGoalHours
                 isAdjusting = true

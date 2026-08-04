@@ -117,10 +117,12 @@ struct DashboardView: View {
     private var rail: some View {
         VStack(alignment: .leading, spacing: 0) {
             railHeader
-            railRow(.overview, label: "Overview",
-                    glyph: .overview, selectedFill: Palette.accent.color.opacity(0.14))
+            railRow(.overview, label: "Overview", glyph: .overview,
+                    selectedFill: Palette.accent.color.opacity(0.14),
+                    marksSelection: true)
             railRow(.planner, label: "Planner", glyph: .text("◷"),
-                    selectedFill: Palette.accent.color.opacity(0.14))
+                    selectedFill: Palette.accent.color.opacity(0.14),
+                    marksSelection: true)
 
             sectionLabel("PROVIDERS")
             ForEach(presentation.rows) { row in
@@ -212,11 +214,12 @@ struct DashboardView: View {
                          trailing: String? = nil,
                          trailingTint: RGB? = nil,
                          selectedFill: Color = Color.white.opacity(0.07),
+                         marksSelection: Bool = false,
                          accessibilityLabel: String? = nil) -> some View {
         let isSelected = selection == target
         return Button { selection = target } label: {
             HStack(spacing: 9) {
-                railGlyph(glyph)
+                railGlyph(glyph, isSelected: isSelected && marksSelection)
                 Text(label)
                     .font(.system(size: 13,
                                   weight: isSelected ? .semibold : .regular))
@@ -233,6 +236,17 @@ struct DashboardView: View {
             .padding(.horizontal, 10)
             .background(isSelected ? selectedFill : Color.clear,
                         in: RoundedRectangle(cornerRadius: 7))
+            .overlay(alignment: .leading) {
+                // A colour-blind-safe second cue for the selected page: the
+                // filled pill alone is the only difference otherwise.
+                if isSelected && marksSelection {
+                    RoundedRectangle(cornerRadius: 1)
+                        .fill(Palette.accent.color)
+                        .frame(width: 2)
+                        .padding(.vertical, 6)
+                        .offset(x: -8)
+                }
+            }
             .contentShape(RoundedRectangle(cornerRadius: 7))
         }
         .buttonStyle(.plain)
@@ -243,7 +257,8 @@ struct DashboardView: View {
     }
 
     @ViewBuilder
-    private func railGlyph(_ glyph: RailGlyph) -> some View {
+    private func railGlyph(_ glyph: RailGlyph,
+                           isSelected: Bool = false) -> some View {
         switch glyph {
         case .provider(let provider):
             ProviderMark(provider: provider, size: 20, isSelected: true,
@@ -254,7 +269,8 @@ struct DashboardView: View {
                     .fill(Color.white.opacity(0.08))
                 Text(symbol)
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(Palette.secondary.color)
+                    .foregroundStyle(isSelected ? Palette.accent.color
+                                                : Palette.secondary.color)
             }
             .frame(width: 20, height: 20)
             .accessibilityHidden(true)
@@ -267,7 +283,8 @@ struct DashboardView: View {
                         HStack(spacing: 2) {
                             ForEach(0..<2, id: \.self) { _ in
                                 RoundedRectangle(cornerRadius: 1)
-                                    .fill(Palette.secondary.color)
+                                    .fill(isSelected ? Palette.accent.color
+                                                     : Palette.secondary.color)
                             }
                         }
                     }
@@ -322,7 +339,8 @@ struct DashboardView: View {
                              onSelectProvider: { selection = .provider($0) },
                              onOpenReport: { selection = .report },
                              onPlanTask: { selection = .planner },
-                             onAdjustGoal: onAdjustGoal)
+                             onAdjustGoal: onAdjustGoal,
+                             seriesProvider: { seriesProvider($0).within(.day, now: now) })
             }
         case .planner:
             TaskPlannerView(snapshots: snapshots, advisor: advisor,

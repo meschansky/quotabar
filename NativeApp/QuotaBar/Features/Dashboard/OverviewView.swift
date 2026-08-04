@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The dashboard's home page: where to work now, every provider at a glance,
-/// what resets next, and what the whole stack costs.
+/// The dashboard's home page: the four figures that decide the day, where to
+/// work now, every provider in one table, what resets next, and what the whole
+/// stack costs.
 ///
 /// Every string, colour and ordering decision arrives already made in
 /// `OverviewPresentation`; this file only lays them out.
@@ -15,27 +16,30 @@ struct OverviewView: View {
     var onOpenReport: () -> Void = {}
     var onPlanTask: () -> Void = {}
     var onAdjustGoal: (Double) -> Void = { _ in }
+    /// Twenty-four hours of readings per provider, for the trend column.
+    var seriesProvider: (ProviderID) -> HistorySeries = { _ in
+        HistorySeries(samples: [])
+    }
 
-    private let columns = [GridItem(.flexible(), spacing: 14),
-                           GridItem(.flexible(), spacing: 14)]
+    private let kpiColumns = Array(repeating: GridItem(.flexible(), spacing: 12),
+                                   count: 4)
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 18) {
                 header
-                banner
-                if let todayPlan {
-                    TodayPlanCard(presentation: todayPlan,
-                                  onPlanTask: onPlanTask,
-                                  onAdjustGoal: onAdjustGoal,
-                                  currentGoalHours: currentGoalHours)
+                LazyVGrid(columns: kpiColumns, spacing: 12) {
+                    ForEach(presentation.kpis) { kpiCard($0) }
                 }
-                LazyVGrid(columns: columns, spacing: 14) {
-                    ForEach(presentation.cards) { providerCard($0) }
-                }
+                adviceRow
+                providerTable
                 bottomRow
             }
-            .padding(24)
+            .frame(maxWidth: 1120)
+            .padding(.horizontal, 28)
+            .padding(.top, 24)
+            .padding(.bottom, 32)
+            .frame(maxWidth: .infinity)
         }
         .frame(maxWidth: .infinity)
         .background(Palette.background.color)
@@ -44,78 +48,171 @@ struct OverviewView: View {
     // MARK: - Header
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text("Overview")
-                .font(.system(size: 21, weight: .bold))
+                .font(.system(size: 22, weight: .bold))
                 .foregroundStyle(Palette.foreground.color)
-            Spacer(minLength: 12)
+                .accessibilityAddTraits(.isHeader)
             Text(presentation.dateText)
                 .font(.system(size: 11))
                 .monospacedDigit()
                 .foregroundStyle(Palette.faint.color)
+            Spacer(minLength: 8)
+            Text(presentation.thresholdText)
+                .font(.system(size: 11))
+                .monospacedDigit()
+                .foregroundStyle(Palette.faint.color)
+                .fixedSize()
         }
     }
 
-    // MARK: - Recommendation
+    // MARK: - KPIs
+
+    private func kpiCard(_ kpi: OverviewPresentation.KPI) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(kpi.label)
+                .font(.system(size: 10, weight: .bold))
+                .tracking(0.8)
+                .foregroundStyle(Palette.faint.color)
+                .lineLimit(1)
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(kpi.value)
+                    .font(.system(size: 22, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(kpi.tint.color)
+                    .lineLimit(1)
+                if let unit = kpi.unit {
+                    Text(unit)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Palette.tertiary.color)
+                        .lineLimit(1)
+                }
+            }
+            if let sub = kpi.sub {
+                Text(sub)
+                    .font(.system(size: 11))
+                    .foregroundStyle(kpi.subTint.color)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 14)
+        .padding(.horizontal, 16)
+        .background(Color.white.opacity(Palette.cardFill),
+                    in: RoundedRectangle(cornerRadius: 10))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10)
+                .strokeBorder(Color.white.opacity(Palette.cardStroke),
+                              lineWidth: 1)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(kpi.accessibilityLabel)
+    }
+
+    // MARK: - Recommendation and today's plan
+
+    private var adviceRow: some View {
+        HStack(alignment: .top, spacing: 12) {
+            banner
+                .frame(maxWidth: .infinity)
+            if let todayPlan {
+                // Capped rather than proportional: at a wide window the banner
+                // takes the extra space it needs for a long forecast sentence,
+                // and at the minimum window the two simply split evenly.
+                TodayPlanCard(presentation: todayPlan,
+                              onAdjustGoal: onAdjustGoal,
+                              currentGoalHours: currentGoalHours)
+                    .frame(maxWidth: 400)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
 
     @ViewBuilder
     private var banner: some View {
         if let banner = presentation.banner {
-            HStack(alignment: .center, spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .center, spacing: 8) {
                     Text("RECOMMENDED NOW")
-                        .font(.system(size: 11, weight: .semibold))
-                        .tracking(0.66)
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(0.8)
                         .foregroundStyle(Palette.accent.color)
-                    HStack(alignment: .center, spacing: 10) {
-                        ProviderMark(provider: banner.provider, size: 26,
-                                     isSelected: true, cornerRadius: 7)
-                        Text(banner.headline)
-                            .font(.system(size: 20, weight: .bold))
-                            .foregroundStyle(Palette.foreground.color)
-                        Text(banner.capacityChip)
+                    Spacer(minLength: 8)
+                    HStack(spacing: 5) {
+                        ForEach(banner.readinessChips) { readinessChip($0) }
+                    }
+                }
+                HStack(alignment: .center, spacing: 12) {
+                    ProviderMark(provider: banner.provider, size: 34,
+                                 isSelected: true, cornerRadius: 9)
+                    Text(banner.headline)
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundStyle(Palette.foreground.color)
+                        .fixedSize()
+                    Text(banner.capacityChip)
+                        .font(.system(size: 12, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.accent.color)
+                        .padding(.vertical, 3)
+                        .padding(.horizontal, 9)
+                        .background(Palette.accent.color.opacity(0.14),
+                                    in: RoundedRectangle(cornerRadius: 5))
+                }
+                if let detail = banner.detailText {
+                    Text(detail)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.tertiary.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                HStack(spacing: 14) {
+                    Button(action: onPlanTask) {
+                        Text("Plan a task")
                             .font(.system(size: 12, weight: .semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(Palette.accent.color)
-                            .padding(.vertical, 2)
-                            .padding(.horizontal, 8)
-                            .background(Palette.accent.color.opacity(0.14),
-                                        in: RoundedRectangle(cornerRadius: 5))
+                            .foregroundStyle(Palette.background.color)
+                            .padding(.vertical, 6)
+                            .padding(.horizontal, 14)
+                            .background(Palette.accent.color,
+                                        in: RoundedRectangle(cornerRadius: 6))
                     }
-                    if let detail = banner.detailText {
-                        Text(detail)
-                            .font(.system(size: 12))
-                            .foregroundStyle(Palette.tertiary.color)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Plan a task")
+
+                    Button("Review subscriptions →", action: onOpenReport)
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Palette.accent.color)
+                        .accessibilityLabel("Review subscriptions")
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 8)
-                VStack(spacing: 5) {
-                    ForEach(banner.readinessChips) { readinessChip($0) }
-                }
+                .padding(.top, 2)
             }
-            .padding(16)
+            .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.accent.color.opacity(0.08),
-                        in: RoundedRectangle(cornerRadius: 12))
+            .background(accentGradient, in: RoundedRectangle(cornerRadius: 12))
             .overlay {
                 RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(Palette.accent.color.opacity(0.20), lineWidth: 1)
+                    .strokeBorder(Palette.accent.color.opacity(0.22),
+                                  lineWidth: 1)
             }
         } else if let learning = presentation.learningText {
             Text(learning)
                 .font(.system(size: 12))
                 .foregroundStyle(Palette.tertiary.color)
-                .padding(16)
+                .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Palette.accent.color.opacity(0.08),
-                            in: RoundedRectangle(cornerRadius: 12))
+                .background(accentGradient, in: RoundedRectangle(cornerRadius: 12))
                 .overlay {
                     RoundedRectangle(cornerRadius: 12)
-                        .strokeBorder(Palette.accent.color.opacity(0.20),
+                        .strokeBorder(Palette.accent.color.opacity(0.22),
                                       lineWidth: 1)
                 }
         }
+    }
+
+    private var accentGradient: LinearGradient {
+        LinearGradient(colors: [Palette.accent.color.opacity(0.10),
+                                Palette.accent.color.opacity(0.05)],
+                       startPoint: .top, endPoint: .bottom)
     }
 
     private func readinessChip(
@@ -139,76 +236,184 @@ struct OverviewView: View {
         return Text("\(chip.taskSize.rawValue) \(mark)")
             .font(.system(size: 10, weight: .semibold))
             .foregroundStyle(tint.color)
-            .frame(maxWidth: .infinity)
             .padding(.vertical, 3)
             .padding(.horizontal, 9)
             .background(fill, in: RoundedRectangle(cornerRadius: 5))
+            .fixedSize()
     }
 
-    // MARK: - Provider cards
+    // MARK: - Provider table
 
-    private func providerCard(_ card: OverviewPresentation.Card) -> some View {
-        Button { onSelectProvider(card.provider) } label: {
-            VStack(alignment: .leading, spacing: 9) {
+    /// PROVIDER · WINDOWS · BURN RATE · TREND · NEXT RESET
+    private enum Column {
+        static let provider: CGFloat = 150
+        static let burn: CGFloat = 92
+        static let trend: CGFloat = 110
+        static let reset: CGFloat = 96
+        static let gap: CGFloat = 16
+    }
+
+    private var providerTable: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Text("Providers")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Palette.foreground.color)
+                Spacer(minLength: 8)
+                Text("LAST 24H")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(0.7)
+                    .foregroundStyle(Palette.faint.color)
+            }
+            .padding(.vertical, 12)
+            .padding(.horizontal, 18)
+            .overlay(alignment: .bottom) { hairline(Palette.cardStroke) }
+            .accessibilityAddTraits(.isHeader)
+
+            tableHeader
+            ForEach(presentation.providerRows) { row in
+                providerRow(row)
+                    .overlay(alignment: .bottom) {
+                        hairline(Palette.rowSeparator)
+                    }
+            }
+        }
+        .background(Color.white.opacity(Palette.cardFill),
+                    in: RoundedRectangle(cornerRadius: 12))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(Color.white.opacity(Palette.cardStroke),
+                              lineWidth: 1)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var tableHeader: some View {
+        HStack(spacing: Column.gap) {
+            columnTitle("PROVIDER", width: Column.provider)
+            columnTitle("WINDOWS", width: nil)
+            columnTitle("BURN RATE", width: Column.burn)
+            columnTitle("TREND", width: Column.trend)
+            columnTitle("NEXT RESET", width: Column.reset, alignment: .trailing)
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 18)
+        .overlay(alignment: .bottom) { hairline(Palette.rowSeparator) }
+        .accessibilityHidden(true)
+    }
+
+    private func columnTitle(_ text: String, width: CGFloat?,
+                             alignment: Alignment = .leading) -> some View {
+        Text(text)
+            .font(.system(size: 10, weight: .bold))
+            .tracking(0.7)
+            .foregroundStyle(Palette.faint.color)
+            .lineLimit(1)
+            .frame(width: width, alignment: alignment)
+            .frame(maxWidth: width == nil ? .infinity : nil,
+                   alignment: alignment)
+    }
+
+    private func providerRow(
+        _ row: OverviewPresentation.ProviderRow
+    ) -> some View {
+        Button { onSelectProvider(row.provider) } label: {
+            HStack(spacing: Column.gap) {
                 HStack(spacing: 9) {
-                    ProviderMark(provider: card.provider, size: 22,
-                                 isSelected: true, cornerRadius: 6)
-                    Text(card.provider.displayName)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Palette.foreground.color)
-                    Spacer(minLength: 8)
-                    Text(card.percentText)
-                        .font(.system(size: 18, weight: .bold))
+                    ProviderMark(provider: row.provider, size: 24,
+                                 isSelected: true, cornerRadius: 7)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(row.provider.displayName)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Palette.foreground.color)
+                        Text(row.shortNote)
+                            .font(.system(size: 10))
+                            .foregroundStyle(row.shortNoteTint.color)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .frame(width: Column.provider, alignment: .leading)
+
+                windowsCell(row)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                Text(row.burnText)
+                    .font(.system(size: 12))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.secondary.color)
+                    .frame(width: Column.burn, alignment: .leading)
+
+                Sparkline(series: seriesProvider(row.provider),
+                          tint: row.worstTint ?? Palette.unknown)
+                    .frame(width: Column.trend, height: 28)
+
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(row.resetInText ?? "—")
+                        .font(.system(size: 12, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle((card.barTint ?? Palette.tertiary).color)
-                }
-
-                if let used = card.usedPercent {
-                    CapacityBar(percent: used,
-                                projectedPercent: card.projectedPercent,
-                                threshold: card.threshold)
-                }
-
-                HStack(alignment: .top, spacing: 8) {
-                    Text(card.noteText ?? card.recoveryText ?? "")
-                        .font(.system(size: 11))
-                        .foregroundStyle((card.noteTint ?? Palette.faint).color)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.leading)
-                    Spacer(minLength: 8)
-                    if let reset = card.resetText {
-                        Text(reset)
-                            .font(.system(size: 11))
+                        .foregroundStyle(Palette.foreground.color)
+                    if let at = row.resetAtText {
+                        Text(at)
+                            .font(.system(size: 10))
                             .monospacedDigit()
                             .foregroundStyle(Palette.faint.color)
-                            .fixedSize()
+                    }
+                }
+                .frame(width: Column.reset, alignment: .trailing)
+            }
+            .padding(.vertical, 13)
+            .padding(.horizontal, 18)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(HoverRowButtonStyle())
+        .accessibilityLabel(row.accessibilityLabel)
+    }
+
+    @ViewBuilder
+    private func windowsCell(
+        _ row: OverviewPresentation.ProviderRow
+    ) -> some View {
+        if row.windows.isEmpty {
+            // "—" is not "0%": a provider that cannot be read draws no bar.
+            Text("—")
+                .font(.system(size: 12))
+                .foregroundStyle(Palette.tertiary.color)
+        } else {
+            VStack(spacing: 6) {
+                ForEach(row.windows) { window in
+                    HStack(spacing: 8) {
+                        Text(window.label)
+                            .font(.system(size: 10))
+                            .monospacedDigit()
+                            .foregroundStyle(Palette.faint.color)
+                            .frame(width: 34, alignment: .leading)
+                        CapacityBar(percent: window.usedPercent,
+                                    projectedPercent: window.projectedPercent,
+                                    height: 8, verticalInset: 1,
+                                    threshold: window.threshold)
+                        Text(window.percentText)
+                            .font(.system(size: 11, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(window.tint.color)
+                            .frame(width: 38, alignment: .trailing)
                     }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 14)
-            .padding(.horizontal, 16)
-            .contentShape(RoundedRectangle(cornerRadius: 12))
         }
-        .buttonStyle(HoverCardButtonStyle())
-        .accessibilityLabel(cardAccessibilityLabel(card))
     }
 
-    private func cardAccessibilityLabel(
-        _ card: OverviewPresentation.Card
-    ) -> String {
-        var parts = [card.provider.displayName]
-        parts.append(card.usedPercent == nil
-                     ? "no data" : "\(card.percentText) used")
-        if let note = card.noteText ?? card.recoveryText { parts.append(note) }
-        if let reset = card.resetText { parts.append(reset) }
-        return parts.joined(separator: ", ")
+    private func hairline(_ opacity: Double) -> some View {
+        Rectangle()
+            .fill(Color.white.opacity(opacity))
+            .frame(height: 1)
     }
 
     // MARK: - Next resets and spend
 
     private var bottomRow: some View {
-        HStack(alignment: .top, spacing: 14) {
+        HStack(alignment: .top, spacing: 12) {
             resetsCard.frame(maxWidth: .infinity)
             spendCard.frame(maxWidth: .infinity)
         }
@@ -216,10 +421,11 @@ struct OverviewView: View {
 
     private var resetsCard: some View {
         DashboardCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text("Next resets")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(Palette.foreground.color)
+                    .padding(.bottom, 10)
                 if presentation.resets.isEmpty {
                     Text("No scheduled resets to show.")
                         .font(.system(size: 12))
@@ -231,7 +437,7 @@ struct OverviewView: View {
                                 .font(.system(size: 12, weight: .semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(Palette.foreground.color)
-                                .frame(width: 40, alignment: .leading)
+                                .frame(width: 44, alignment: .leading)
                             Circle()
                                 .fill(reset.tint.color)
                                 .frame(width: 6, height: 6)
@@ -245,6 +451,10 @@ struct OverviewView: View {
                                 .monospacedDigit()
                                 .foregroundStyle(Palette.faint.color)
                         }
+                        .padding(.vertical, 7)
+                        .overlay(alignment: .top) {
+                            hairline(Palette.rowSeparator)
+                        }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(
                             "\(reset.label), resets in \(reset.inText), "
@@ -257,10 +467,18 @@ struct OverviewView: View {
 
     private var spendCard: some View {
         DashboardCard {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Spend at a glance")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Palette.foreground.color)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Spend at a glance")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(Palette.foreground.color)
+                    Spacer(minLength: 8)
+                    Button("Review →", action: onOpenReport)
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Palette.accent.color)
+                        .accessibilityLabel("Review subscriptions")
+                }
 
                 if let spend = presentation.spend, let total = spend.totalMonthlyText {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -273,6 +491,10 @@ struct OverviewView: View {
                                 .font(.system(size: 12))
                                 .foregroundStyle(Palette.tertiary.color)
                         }
+                    }
+                    if !spend.segments.isEmpty {
+                        spendBar(spend.segments)
+                        spendLegend(spend.segments)
                     }
                     if let recoverable = spend.recoverableText {
                         Text(recoverable + "/mo recoverable"
@@ -289,14 +511,78 @@ struct OverviewView: View {
                         .foregroundStyle(Palette.tertiary.color)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-
-                Button("Review subscriptions →", action: onOpenReport)
-                    .buttonStyle(.plain)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Palette.accent.color)
-                    .accessibilityLabel("Review subscriptions")
             }
         }
+    }
+
+    private func spendBar(
+        _ segments: [OverviewPresentation.SpendSegment]
+    ) -> some View {
+        GeometryReader { geometry in
+            HStack(spacing: 2) {
+                ForEach(segments) { segment in
+                    Rectangle()
+                        .fill(ProviderStyle.brand(segment.provider).color)
+                        .frame(width: max(0, geometry.size.width
+                                          * CGFloat(segment.fraction)
+                                          - 2))
+                }
+            }
+        }
+        .frame(height: 10)
+        .clipShape(RoundedRectangle(cornerRadius: 5))
+        .accessibilityHidden(true)
+    }
+
+    private func spendLegend(
+        _ segments: [OverviewPresentation.SpendSegment]
+    ) -> some View {
+        HStack(spacing: 14) {
+            ForEach(segments) { segment in
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(ProviderStyle.brand(segment.provider).color)
+                        .frame(width: 6, height: 6)
+                    Text(segment.label)
+                        .font(.system(size: 11))
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.tertiary.color)
+                        .fixedSize()
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// Twenty-four hours of usage as one unlabelled line: shape only, because the
+/// exact figures already have their own column.
+struct Sparkline: View {
+    let series: HistorySeries
+    let tint: RGB
+
+    var body: some View {
+        GeometryReader { geometry in
+            let points = series.segments.flatMap(\.points)
+            Path { path in
+                guard points.count > 1 else { return }
+                for (index, point) in points.enumerated() {
+                    let x = geometry.size.width
+                        * CGFloat(index) / CGFloat(points.count - 1)
+                    let y = geometry.size.height
+                        * CGFloat(1 - min(max(point.percent, 0), 100) / 100)
+                    if index == 0 {
+                        path.move(to: CGPoint(x: x, y: y))
+                    } else {
+                        path.addLine(to: CGPoint(x: x, y: y))
+                    }
+                }
+            }
+            .stroke(tint.color, style: StrokeStyle(lineWidth: 1.5,
+                                                   lineCap: .round,
+                                                   lineJoin: .round))
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -308,8 +594,8 @@ struct DashboardCard<Content: View>: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 14)
-            .padding(.horizontal, 16)
+            .padding(.vertical, 16)
+            .padding(.horizontal, 18)
             .background(Color.white.opacity(Palette.cardFill),
                         in: RoundedRectangle(cornerRadius: cornerRadius))
             .overlay {
@@ -320,24 +606,15 @@ struct DashboardCard<Content: View>: View {
     }
 }
 
-/// A card that lifts on hover, so a clickable card is distinguishable from a
-/// static one before the click.
-private struct HoverCardButtonStyle: ButtonStyle {
+/// A table row that lights on hover, so a clickable row is distinguishable
+/// from a static one before the click.
+struct HoverRowButtonStyle: ButtonStyle {
     @State private var isHovering = false
 
     func makeBody(configuration: Configuration) -> some View {
-        let raised = isHovering || configuration.isPressed
-        return configuration.label
-            .background(Color.white.opacity(raised ? Palette.cardHoverFill
-                                                   : Palette.cardFill),
-                        in: RoundedRectangle(cornerRadius: 12))
-            .overlay {
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(Color.white.opacity(raised
-                                                      ? Palette.cardHoverStroke
-                                                      : Palette.cardStroke),
-                                  lineWidth: 1)
-            }
+        configuration.label
+            .background(Color.white.opacity(
+                isHovering || configuration.isPressed ? 0.03 : 0))
             .onHover { isHovering = $0 }
     }
 }

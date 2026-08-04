@@ -211,7 +211,9 @@ private struct DashboardRoot: View {
     var body: some View {
         DashboardView(presentation: presentation,
                       report: SubscriptionReportPresentation(
-                        rows: environment.coordinator.advisor.subscriptions),
+                        rows: environment.coordinator.advisor.subscriptions,
+                        periodPeaks: SubscriptionEngine()
+                            .peaks(periods: settings.periodTrackers)),
                       subscriptionValue: subscriptionValue,
                       context: environment.context,
                       overview: overview,
