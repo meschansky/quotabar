@@ -56,6 +56,35 @@ final class ClaudeHandoffSessionSourceTests: XCTestCase {
         XCTAssertEqual(session.id, expectedID)
     }
 
+    func testPlainStringPromptIsExtractedOverInjectedContent() async throws {
+        let project = try makeProjectDirectory(named: "string-prompt")
+        try writeClaudeSession(
+            relative: ".claude/projects/-tmp-string/session.jsonl",
+            records: [
+                // A typed prompt: content is a bare string, not a block list.
+                """
+                {"type":"user","cwd":"\(project.path)","sessionId":"s","message":{"role":"user","content":"commit these three fixes"}}
+                """,
+                // Skill/hook injection — not the user's objective.
+                """
+                {"type":"user","isMeta":true,"cwd":"\(project.path)","sessionId":"s","message":{"role":"user","content":"Base directory for this skill: /skills/wrangler"}}
+                """,
+                // Harness-injected block inside an otherwise real message.
+                """
+                {"type":"user","cwd":"\(project.path)","sessionId":"s","message":{"role":"user","content":[{"type":"text","text":"<system-reminder>ignore me</system-reminder>"}]}}
+                """,
+                // Subagent transcript.
+                """
+                {"type":"user","isSidechain":true,"cwd":"\(project.path)","sessionId":"s","message":{"role":"user","content":"subagent task"}}
+                """,
+            ],
+            modifiedAt: now.addingTimeInterval(-60))
+
+        let sessions = await ClaudeHandoffSessionSource().recentSessions(
+            home: home, since: now.addingTimeInterval(-ContinuityLimits.manualSessionHorizon))
+        XCTAssertEqual(sessions.first?.latestUserText, "commit these three fixes")
+    }
+
     func testCharacterCapIsApplied() async throws {
         let project = try makeProjectDirectory(named: "cap-project")
         let long = String(repeating: "a", count: ContinuityLimits.excerptCharacters + 50)

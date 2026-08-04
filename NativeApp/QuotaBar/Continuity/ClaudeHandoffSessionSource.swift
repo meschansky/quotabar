@@ -71,11 +71,22 @@ struct ClaudeHandoffSessionSource: HandoffSessionSource {
 
             let type = record["type"] as? String
             guard type == "user" || type == "assistant" else { continue }
-            guard let message = record["message"] as? [String: Any],
-                  let blocks = message["content"] as? [[String: Any]]
+            // Injected skill/hook payloads and subagent transcripts are not
+            // the user's own words.
+            guard record["isMeta"] as? Bool != true,
+                  record["isSidechain"] as? Bool != true,
+                  let message = record["message"] as? [String: Any]
             else { continue }
 
-            let text = Self.joinedText(from: blocks)
+            let text: String?
+            if let blocks = message["content"] as? [[String: Any]] {
+                text = Self.joinedText(from: blocks)
+            } else if let plain = message["content"] as? String {
+                // Typed prompts are stored as a bare string, not a block list.
+                text = Self.usableText(plain)
+            } else {
+                continue
+            }
             guard let text, !text.isEmpty else { continue }
             if type == "user" {
                 latestUser = text
@@ -111,15 +122,28 @@ struct ClaudeHandoffSessionSource: HandoffSessionSource {
         var parts: [String] = []
         for block in blocks {
             guard block["type"] as? String == "text",
-                  let text = block["text"] as? String
+                  let text = block["text"] as? String,
+                  let usable = usableText(text)
             else { continue }
-            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { continue }
-            parts.append(String(trimmed.prefix(ContinuityLimits.excerptCharacters)))
+            parts.append(usable)
         }
         guard !parts.isEmpty else { return nil }
         let joined = parts.joined(separator: "\n")
         return String(joined.prefix(ContinuityLimits.excerptCharacters))
+    }
+
+    /// Harness-injected pseudo-prompts read as an objective but are not one.
+    private static let injectedPrefixes = [
+        "<system-reminder", "<command-name", "<command-message", "<command-args",
+        "<local-command-", "[Image:", "Caveat:",
+    ]
+
+    private static func usableText(_ text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              !injectedPrefixes.contains(where: trimmed.hasPrefix)
+        else { return nil }
+        return String(trimmed.prefix(ContinuityLimits.excerptCharacters))
     }
 
     private static func isDirectory(_ url: URL) -> Bool {
