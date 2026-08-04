@@ -201,3 +201,50 @@ light-vs-dark menu bar) will be reported as unverified.
    `capacity`; no new rate maths is introduced.
 4. **Approved visual system.** Additive only: one rail entry, one Overview card,
    one section above the subscriptions table. The popover is untouched.
+
+---
+
+## Outcome
+
+All eight stages landed. Final gate: **605 tests executed, 5 skipped, 0
+failures**, `** TEST SUCCEEDED **`; Release build for
+`generic/platform=macOS` `** BUILD SUCCEEDED **` with zero Swift warnings.
+
+### Deviations from the plan, and why
+
+1. **The planner does not take `forecasts`.** The design listed it as an
+   input, but the planner computes its own projection from measured rates and
+   would never have read it. An unused parameter is a claim about what the
+   code consults, so it was dropped rather than threaded through.
+2. **A sixth ranking tie-break was added**: within a disclosed class, a
+   measured quota outranks an inferred one. Grok-with-a-borrowed-rate now
+   ranks above Gemini-with-an-inferred-quota, because borrowing a pace is a
+   smaller leap than inferring the quota itself. Caught by a ranking test.
+3. **`ProviderTaskResult` gained `currentPercent` and `resetAt`.** The
+   scenario bar needs both to draw where the user stands and where the refill
+   lands; deriving them in the view would have put planning arithmetic back
+   into rendering.
+4. **`proseDuration` moved to `UsageCoordinator`** from a private method on
+   `NotificationPlanning`, so a notification body and a planner explanation
+   phrase the same span identically.
+
+### Defects the tests and the visual pass caught
+
+- Starting after a future reset was simulated against today's spent quota, so
+  "wait for the reset" could never turn a miss into a fit.
+- A measured rate of zero made capacity infinite rather than unknown.
+- `cardTitle` double-appended "WINDOW" to a spoken name that already ended in
+  one.
+- `shortDuration(0)` renders "0s"; on a card measured entirely in hours that
+  had to be "0h".
+- `ScenarioBar` painted the current span in the *projected* zone colour, so a
+  40% bar heading for 88% read as already red. Current and projected now carry
+  their own zone colours, which is the whole point of showing the crossing.
+
+### Future work, deliberately not built
+
+- Cost-per-active-day and cost-per-session: 14-day sample retention cannot
+  honestly support a figure labelled with a month-long billing period.
+- A menu-bar "Best now" line: it would duplicate the advisor card already at
+  the top of the popover.
+- An opt-in daily brief notification: this release adds no notifications.
