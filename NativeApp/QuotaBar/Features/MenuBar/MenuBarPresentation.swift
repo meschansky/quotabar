@@ -298,6 +298,7 @@ struct MenuBarPresentation: Equatable, Sendable {
     let readiness: [TaskSize: Readiness]
     let isLearning: Bool
     let threshold: Double
+    private let enabledProviders: [ProviderID]
 
     /// Prevents the view from rendering an empty padded advisor shell after
     /// learning completes without a viable recommendation.
@@ -307,13 +308,17 @@ struct MenuBarPresentation: Equatable, Sendable {
          forecasts: [ProviderID: [UsageForecast]] = [:],
          advisor: AdvisorSummary = AdvisorSummary(),
          threshold: Double = UsageThresholds.warningPercent,
+         enabledProviders: Set<ProviderID>
+            = Set(ProviderCatalog.usageSupportedIDs),
          now: Date = Date()) {
 
         self.threshold = threshold
+        let orderedProviders = ProviderCatalog.ordered(enabledProviders)
+        self.enabledProviders = orderedProviders
 
         // Providers always appear in the same order, whatever order they
         // finished refreshing in.
-        rows = ProviderCatalog.usageSupportedIDs.compactMap { provider in
+        rows = orderedProviders.compactMap { provider in
             guard let snapshot = snapshots.first(where: { $0.provider == provider })
             else { return nil }
             let windowForecasts = forecasts[provider] ?? []
@@ -329,7 +334,9 @@ struct MenuBarPresentation: Equatable, Sendable {
                 })
         }
 
-        let live = snapshots.filter(\.hasUsableUsage)
+        let live = snapshots.filter {
+            enabledProviders.contains($0.provider) && $0.hasUsableUsage
+        }
         let activeWindows = live.flatMap { snapshot in
             snapshot.windows.map { (snapshot.provider, $0) }
         }
@@ -368,8 +375,11 @@ struct MenuBarPresentation: Equatable, Sendable {
         }
 
         // The advisor stays silent until it has learned enough to be useful.
-        if let best = advisor.recommended {
-            let next = advisor.fallback
+        let enabledRanking = advisor.ranked.filter {
+            enabledProviders.contains($0.provider)
+        }
+        if let best = enabledRanking.first {
+            let next = enabledRanking.dropFirst().first
             recommendation = Recommendation(
                 provider: best.provider, capacityHours: best.capacityHours,
                 approximate: best.approximate, estimated: best.estimated,
@@ -379,14 +389,16 @@ struct MenuBarPresentation: Equatable, Sendable {
         } else {
             recommendation = nil
         }
-        readiness = advisor.taskSizes == nil ? [:] : advisor.recommendedReadiness
+        readiness = advisor.taskSizes == nil
+            ? [:]
+            : enabledRanking.first.flatMap { advisor.readiness[$0.provider] } ?? [:]
         isLearning = advisor.taskSizes == nil
     }
 
     func emptyRows(
         connectionStates: [ProviderID: ConnectionState]
     ) -> [EmptyRow] {
-        ProviderCatalog.usageSupportedIDs.compactMap { provider in
+        enabledProviders.compactMap { provider in
             guard let state = connectionStates[provider] else { return nil }
             let snapshot = rows.first(where: { $0.provider == provider })
             if state == .connected {

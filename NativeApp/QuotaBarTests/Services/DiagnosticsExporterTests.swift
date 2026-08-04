@@ -110,9 +110,22 @@ final class DiagnosticsExporterTests: XCTestCase {
     }
 
     func testTheReportSaysWhatIsWrongWithoutSayingWhy() throws {
+        settings.replaceProviderSelection(enabled: [.claude, .codex],
+                                          primary: .claude)
         let report = exporter.makeReport(snapshots: snapshots(), settings: settings,
-                                         historySampleCount: 685, now: now)
-        XCTAssertEqual(report.providers.count, 4, "every provider is accounted for")
+                                         historySampleCount: 685, now: now,
+                                         discoveryStates: [
+                                            .claude: .installedAndReady,
+                                            .kimi: .usageIntegrationUnsupported,
+                                         ])
+        XCTAssertEqual(report.supportedProviders,
+                       ProviderID.allCases.map(\.rawValue))
+        XCTAssertEqual(report.enabledProviders, ["claude", "codex"])
+        XCTAssertEqual(report.primaryProvider, "claude")
+        XCTAssertEqual(report.discoveryStates["claude"], "Ready")
+        XCTAssertEqual(report.discoveryStates["kimi"], "Unsupported")
+        XCTAssertEqual(report.providers.count, ProviderCatalog.entries.count,
+                       "every catalog provider is accounted for")
 
         let claude = try XCTUnwrap(report.providers.first { $0.provider == "claude" })
         XCTAssertEqual(claude.status, "ok")
@@ -128,6 +141,11 @@ final class DiagnosticsExporterTests: XCTestCase {
 
         let gemini = try XCTUnwrap(report.providers.first { $0.provider == "gemini" })
         XCTAssertEqual(gemini.status, "absent", "a provider that never ran says so")
+
+        let kimi = try XCTUnwrap(report.providers.first { $0.provider == "kimi" })
+        XCTAssertEqual(kimi.status, "unsupported")
+        XCTAssertFalse(kimi.adapterAvailable)
+        XCTAssertFalse(kimi.sourceAvailable)
     }
 
     /// Usage percentages are the user's own data and are not support material.

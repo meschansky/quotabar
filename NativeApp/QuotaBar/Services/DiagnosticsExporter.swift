@@ -12,6 +12,7 @@ struct DiagnosticsExporter: Sendable {
         let status: String
         /// Labels only — never the percentages, which are the user's business.
         let windowLabels: [String]
+        let adapterAvailable: Bool
         let sourceAvailable: Bool
         let lastSuccessAgeSeconds: Int?
         /// The provider's own message, redacted.
@@ -36,6 +37,10 @@ struct DiagnosticsExporter: Sendable {
         let architecture: String
         let generatedAt: Date
         let historySampleCount: Int
+        let supportedProviders: [String]
+        let enabledProviders: [String]
+        let primaryProvider: String?
+        let discoveryStates: [String: String]
         let providers: [ProviderDiagnostic]
         let settings: SettingsDiagnostic
     }
@@ -80,7 +85,9 @@ struct DiagnosticsExporter: Sendable {
                     now: Date,
                     bundle: Bundle = .main,
                     systemVersion: String = ProcessInfo.processInfo
-                        .operatingSystemVersionString) -> Report {
+                        .operatingSystemVersionString,
+                    discoveryStates: [ProviderID: ProviderDiscoveryState] = [:])
+        -> Report {
         Report(
             appVersion: bundle.infoDictionary?["CFBundleShortVersionString"]
                 as? String ?? "unknown",
@@ -90,12 +97,21 @@ struct DiagnosticsExporter: Sendable {
             architecture: Self.architecture,
             generatedAt: now,
             historySampleCount: historySampleCount,
-            providers: ProviderCatalog.usageSupportedIDs.map { provider in
+            supportedProviders: ProviderCatalog.entries.map { $0.id.rawValue },
+            enabledProviders: ProviderCatalog.ordered(settings.enabledProviderIDs)
+                .map(\.rawValue),
+            primaryProvider: settings.primaryProviderID?.rawValue,
+            discoveryStates: Dictionary(uniqueKeysWithValues:
+                discoveryStates.map { ($0.key.rawValue, $0.value.statusLabel) }),
+            providers: ProviderCatalog.entries.map { entry in
+                let provider = entry.id
                 let snapshot = snapshots.first { $0.provider == provider }
                 return ProviderDiagnostic(
                     provider: provider.rawValue,
-                    status: snapshot?.status.rawValue ?? "absent",
+                    status: entry.supportStatus == .usageUnsupported
+                        ? "unsupported" : snapshot?.status.rawValue ?? "absent",
                     windowLabels: snapshot?.windows.map(\.label) ?? [],
+                    adapterAvailable: entry.supportStatus == .usageSupported,
                     sourceAvailable: snapshot?.hasUsableUsage ?? false,
                     lastSuccessAgeSeconds: snapshot.flatMap { snapshot in
                         snapshot.hasUsableUsage

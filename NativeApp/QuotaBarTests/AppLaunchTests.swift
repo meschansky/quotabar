@@ -56,6 +56,9 @@ final class AppLaunchTests: XCTestCase {
     func testConnectionStateCacheStartsEmptyAndUsesInjectedProviders() async throws {
         let settings = SettingsStore(defaults: try XCTUnwrap(
             UserDefaults(suiteName: "connection-cache-\(UUID().uuidString)")))
+        settings.replaceProviderSelection(
+            enabled: Set(ProviderCatalog.usageSupportedIDs),
+            primary: .claude)
         let environment = AppEnvironment(
             settings: settings,
             history: try HistoryStore(path: ":memory:"),
@@ -115,6 +118,7 @@ final class AppLaunchTests: XCTestCase {
         let detections = DetectionCounter()
         let settings = SettingsStore(defaults: try XCTUnwrap(
             UserDefaults(suiteName: "connection-refresh-\(UUID().uuidString)")))
+        settings.replaceProviderSelection(enabled: [.claude], primary: .claude)
         let environment = AppEnvironment(
             settings: settings,
             history: try HistoryStore(path: ":memory:"),

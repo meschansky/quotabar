@@ -80,11 +80,13 @@ final class UsageCoordinator: ObservableObject {
         defer { isRefreshing = false }
 
         let timestamp = now()
-        let results = await fetchAll(at: timestamp)
+        let enabledProviders = settings.enabledProviderIDs
+        let results = await fetchAll(at: timestamp,
+                                     enabledProviders: enabledProviders)
 
         var fresh: [UsageSnapshot] = []
         var connectionStates: [ProviderID: ConnectionState] = [:]
-        for provider in ProviderCatalog.usageSupportedIDs {
+        for provider in ProviderCatalog.ordered(enabledProviders) {
             guard let result = results[provider] else { continue }
             switch result {
             case .success(let snapshot):
@@ -109,9 +111,9 @@ final class UsageCoordinator: ObservableObject {
     private func raiseAlerts(at timestamp: Date) {
         guard settings.alertsEnabled, let notifications else { return }
         var memory = settings.alertMemory
-        let enabledProviders = Set(ProviderID.allCases.filter {
+        let enabledProviders = settings.enabledProviderIDs.filter {
             settings.alertsEnabled(for: $0)
-        })
+        }
         let alerts = planner.plan(snapshots: snapshots, forecasts: forecasts,
                                   advisor: advisor, memory: &memory, now: timestamp,
                                   threshold: settings.alertThreshold,
@@ -143,13 +145,14 @@ final class UsageCoordinator: ObservableObject {
     }
 
     private func fetchAll(
-        at timestamp: Date
+        at timestamp: Date,
+        enabledProviders: Set<ProviderID>
     ) async -> [ProviderID: Result<UsageSnapshot, any Error>] {
         let timeout = providerTimeout
         return await withTaskGroup(
             of: (ProviderID, Result<UsageSnapshot, any Error>).self
         ) { group in
-            for provider in providers {
+            for provider in providers where enabledProviders.contains(provider.id) {
                 group.addTask {
                     do {
                         let snapshot = try await Self.withTimeout(timeout) {
@@ -332,10 +335,15 @@ final class UsageCoordinator: ObservableObject {
             }
         }
         forecasts = computed
+        let enabled = settings.enabledProviderIDs
+        let enabledPlans = settings.plans.filter { enabled.contains($0.key) }
+        let enabledPeriods = await reportPeriods().filter { key, _ in
+            Self.split(key).map { enabled.contains($0.0) } ?? false
+        }
         advisor = advisorEngine.summarize(snapshots: snapshots, forecasts: computed,
                                           history: samples,
-                                          periods: await reportPeriods(),
-                                          plans: settings.plans, now: timestamp)
+                                          periods: enabledPeriods,
+                                          plans: enabledPlans, now: timestamp)
     }
 
     /// Completed periods live in the database; the in-flight one lives in

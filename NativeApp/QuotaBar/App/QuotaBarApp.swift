@@ -107,7 +107,8 @@ private struct MenuBarLabel: View {
         let presentation = MenuBarPresentation(snapshots: coordinator.snapshots,
                                                forecasts: coordinator.forecasts,
                                                advisor: coordinator.advisor,
-                                               threshold: settings.alertThreshold)
+                                               threshold: settings.alertThreshold,
+                                               enabledProviders: settings.enabledProviderIDs)
         let item = presentation.menuBarItem(mode: settings.menuBarDisplayMode)
         HStack(spacing: 5) {
             if item.showsIcon {
@@ -177,6 +178,7 @@ private struct MenuBarRoot: View {
                             forecasts: environment.coordinator.forecasts,
                             advisor: environment.coordinator.advisor,
                             threshold: settings.alertThreshold,
+                            enabledProviders: settings.enabledProviderIDs,
                             now: now)
     }
 
@@ -213,6 +215,7 @@ private struct DashboardRoot: View {
                             forecasts: environment.coordinator.forecasts,
                             advisor: environment.coordinator.advisor,
                             threshold: settings.alertThreshold,
+                            enabledProviders: settings.enabledProviderIDs,
                             now: now)
     }
 
@@ -223,6 +226,7 @@ private struct DashboardRoot: View {
             advisor: environment.coordinator.advisor,
             threshold: settings.alertThreshold,
             subscriptionRows: environment.coordinator.advisor.subscriptions,
+            providers: ProviderCatalog.ordered(settings.enabledProviderIDs),
             now: now)
     }
 

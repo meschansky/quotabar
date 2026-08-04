@@ -40,11 +40,12 @@ struct NotificationPlanning: Sendable {
               now: Date,
               threshold: Double = UsageThresholds.warningPercent,
               forecastAlertsEnabled: Bool = true,
-              enabledProviders: Set<ProviderID> = Set(ProviderID.allCases),
+              enabledProviders: Set<ProviderID>
+                = Set(ProviderCatalog.usageSupportedIDs),
               calendar: Calendar = .current) -> [Alert] {
         var alerts: [Alert] = []
 
-        for provider in ProviderID.allCases where enabledProviders.contains(provider) {
+        for provider in ProviderCatalog.ordered(enabledProviders) {
             guard let snapshot = snapshots.first(where: { $0.provider == provider }),
                   snapshot.hasUsableUsage,
                   let windowForecasts = forecasts[provider] else { continue }

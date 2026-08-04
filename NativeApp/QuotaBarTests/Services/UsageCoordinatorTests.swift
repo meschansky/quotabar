@@ -48,10 +48,15 @@ final class UsageCoordinatorTests: XCTestCase {
     private func makeCoordinator(
         providers: [any UsageProvider],
         now: Date = Date(timeIntervalSince1970: 1_785_715_200),
-        timeout: TimeInterval = 8
+        timeout: TimeInterval = 8,
+        enabledProviders: Set<ProviderID>? = nil
     ) throws -> (UsageCoordinator, HistoryStore) {
         let store = try HistoryStore(database: SQLiteDatabase(path: ":memory:"))
         let clock = ClockStub(now)
+        settings.replaceProviderSelection(
+            enabled: enabledProviders
+                ?? Set(providers.map(\.id).filter(ProviderCatalog.isUsageSupported)),
+            primary: nil)
         let coordinator = UsageCoordinator(providers: providers, history: store,
                                            settings: settings,
                                            providerTimeout: timeout,
@@ -107,6 +112,45 @@ final class UsageCoordinatorTests: XCTestCase {
         func increment() { count += 1 }
     }
 
+    func testRefreshOnlyCallsEnabledProviders() async throws {
+        let claudeCalls = CallCounter()
+        let codexCalls = CallCounter()
+        let claude = FakeProvider(id: .claude) { now in
+            await claudeCalls.increment()
+            return try await FakeProvider.healthy(.claude).fetchUsage(now: now)
+        }
+        let codex = FakeProvider(id: .codex) { now in
+            await codexCalls.increment()
+            return try await FakeProvider.healthy(.codex).fetchUsage(now: now)
+        }
+        let (coordinator, _) = try makeCoordinator(
+            providers: [claude, codex], enabledProviders: [.claude])
+
+        await coordinator.refresh()
+
+        let claudeCount = await claudeCalls.count
+        let codexCount = await codexCalls.count
+        XCTAssertEqual(claudeCount, 1)
+        XCTAssertEqual(codexCount, 0)
+        XCTAssertEqual(coordinator.snapshots.map(\.provider), [.claude])
+        XCTAssertFalse(coordinator.advisor.ranked.contains { $0.provider == .codex })
+    }
+
+    func testDisablingAProviderRemovesItsCurrentSnapshotOnNextRefresh() async throws {
+        let providers: [any UsageProvider] = [
+            FakeProvider.healthy(.claude), FakeProvider.healthy(.codex),
+        ]
+        let (coordinator, _) = try makeCoordinator(providers: providers)
+        await coordinator.refresh()
+        XCTAssertEqual(coordinator.snapshots.map(\.provider), [.claude, .codex])
+
+        settings.setProviderEnabled(.codex, enabled: false)
+        await coordinator.refresh()
+
+        XCTAssertEqual(coordinator.snapshots.map(\.provider), [.claude])
+        XCTAssertNil(coordinator.snapshot(for: .codex))
+    }
+
     // MARK: - Isolation
 
     func testOneFailureDoesNotSuppressTheOthers() async throws {
@@ -153,6 +197,7 @@ final class UsageCoordinatorTests: XCTestCase {
         let base = Date(timeIntervalSince1970: 1_785_715_200)
         let store = try HistoryStore(database: SQLiteDatabase(path: ":memory:"))
         let clock = ClockStub(base)
+        settings.replaceProviderSelection(enabled: [.claude], primary: .claude)
         let coordinator = UsageCoordinator(providers: [provider], history: store,
                                            settings: settings, providerTimeout: 8,
                                            now: { clock.value })
@@ -298,6 +343,7 @@ final class UsageCoordinatorTests: XCTestCase {
                                       resetsAt: await resets.value, approximate: false)],
                 status: .ok, fetchedAt: now)
         }
+        settings.replaceProviderSelection(enabled: [.claude], primary: .claude)
         let coordinator = UsageCoordinator(providers: [provider], history: store,
                                            settings: settings, providerTimeout: 8,
                                            now: { clock.value })

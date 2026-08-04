@@ -77,6 +77,15 @@ final class OverviewPresentationTests: XCTestCase {
         XCTAssertNotNil(presentation.cards[3].recoveryText)
     }
 
+    func testDisabledProvidersDoNotBecomeFakeUnavailableCards() {
+        let presentation = OverviewPresentation(
+            snapshots: [snapshot(.claude,
+                                 windows: [("5h", 20, 3_600, false)])],
+            providers: [.claude], now: now)
+
+        XCTAssertEqual(presentation.cards.map(\.provider), [.claude])
+    }
+
     func testNoConfiguredPriceKeepsTheHonestSpendFallback() {
         let row = SubscriptionRow(provider: .claude, label: "week", periods: 3,
                                   peak: 70, average: 60, verdict: .keep,

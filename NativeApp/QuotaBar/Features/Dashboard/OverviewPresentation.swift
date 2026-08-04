@@ -64,6 +64,7 @@ struct OverviewPresentation: Equatable, Sendable {
          advisor: AdvisorSummary = AdvisorSummary(),
          threshold: Double = UsageThresholds.warningPercent,
          subscriptionRows: [SubscriptionRow] = [],
+         providers: [ProviderID] = ProviderCatalog.usageSupportedIDs,
          now: Date = Date(),
          locale: Locale = .current,
          timeZone: TimeZone = .current) {
@@ -71,7 +72,7 @@ struct OverviewPresentation: Equatable, Sendable {
 
         let menu = MenuBarPresentation(
             snapshots: snapshots, forecasts: forecasts, advisor: advisor,
-            threshold: threshold, now: now)
+            threshold: threshold, enabledProviders: Set(providers), now: now)
         isLearning = menu.isLearning
         learningText = menu.isLearning ? "Learning your pace…" : nil
         if !menu.isLearning, let recommendation = menu.recommendation {
@@ -89,7 +90,7 @@ struct OverviewPresentation: Equatable, Sendable {
             banner = nil
         }
 
-        cards = ProviderCatalog.usageSupportedIDs.map { provider in
+        cards = providers.map { provider in
             Self.card(provider: provider, snapshots: snapshots,
                       forecasts: forecasts, threshold: threshold, now: now)
         }
