@@ -11,6 +11,9 @@ struct ProviderManagerView: View {
     var onSetEnabled: (ProviderID, Bool) -> Void = { _, _ in }
     var onSetPrimary: (ProviderID) -> Void = { _ in }
     var onCheckAgain: () -> Void = {}
+    /// Only the sheet supplies this; the onboarding page embeds the picker
+    /// inline and has its own navigation, so it stays nil there.
+    var onDone: (() -> Void)?
 
     @State private var query = ""
 
@@ -68,6 +71,15 @@ struct ProviderManagerView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
                 .accessibilityHint("Checks installed CLIs and local configuration again")
+            if let onDone {
+                // A macOS sheet has no title bar, so without this — and its
+                // Escape shortcut — the picker cannot be dismissed at all.
+                Button("Done", action: onDone)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityLabel("Done managing providers")
+            }
         }
     }
 

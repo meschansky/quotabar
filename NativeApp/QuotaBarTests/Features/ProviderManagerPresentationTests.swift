@@ -87,4 +87,31 @@ final class ProviderManagerPresentationTests: XCTestCase {
             XCTAssertNotNil(image)
         }
     }
+
+    /// A macOS sheet draws no title bar, so the picker owns its only exit.
+    /// Without this the dashboard sheet trapped the user.
+    @MainActor
+    func testTheSheetCarriesItsOwnDismissal() {
+        var dismissals = 0
+        let sheet = ProviderManagerView(discoveryStates: [:],
+                                        enabledProviders: [.claude],
+                                        primaryProvider: .claude,
+                                        onDone: { dismissals += 1 })
+        let done = try? XCTUnwrap(sheet.onDone)
+        done?()
+        XCTAssertEqual(dismissals, 1)
+        XCTAssertNotNil(ImageRenderer(content:
+            sheet.frame(width: 580, height: 560)
+                .environment(\.colorScheme, .dark)).cgImage)
+    }
+
+    /// Onboarding embeds the same picker inline behind its own Continue/Back,
+    /// so a second dismissal there would be a dead end.
+    @MainActor
+    func testTheOnboardingCopyHasNoDismissal() {
+        XCTAssertNil(ProviderManagerView(discoveryStates: [:],
+                                         enabledProviders: [.claude],
+                                         primaryProvider: .claude,
+                                         compact: true).onDone)
+    }
 }

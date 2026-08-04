@@ -94,7 +94,8 @@ struct DashboardView: View {
                 primaryProvider: primaryProvider,
                 onSetEnabled: onSetProviderEnabled,
                 onSetPrimary: onSetPrimaryProvider,
-                onCheckAgain: onCheckProvidersAgain)
+                onCheckAgain: onCheckProvidersAgain,
+                onDone: { isManagingProviders = false })
         }
         .onChange(of: enabledProviders) { providers in
             selection = Self.selectionAfterProviderChange(
