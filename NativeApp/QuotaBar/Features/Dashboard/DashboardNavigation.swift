@@ -11,6 +11,9 @@ import Foundation
 /// so there is exactly one context destination here.
 enum DashboardSelection: Hashable, Sendable {
     case overview
+    /// "Can I finish this?" — a doing destination, so it sits beside Overview
+    /// rather than under Insights.
+    case planner
     case provider(ProviderID)
     case report
     case context

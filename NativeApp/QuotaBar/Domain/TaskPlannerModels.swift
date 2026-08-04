@@ -86,8 +86,13 @@ struct ProviderTaskResult: Equatable, Identifiable, Sendable {
     let usableCapacityHours: Double?
     /// Percentage of the limiting window left when the task ends.
     let expectedRemainingPercent: Double?
+    /// The limiting window's usage right now, so a scenario can be drawn from
+    /// where the user actually stands rather than from zero.
+    let currentPercent: Double?
     let limitingWindowLabel: String?
     let crossesReset: Bool
+    /// When the reset lands inside the task, so the bar can mark it.
+    let resetAt: Date?
     let rateProvenance: RateProvenance
     let quotaApproximate: Bool
     let isStale: Bool

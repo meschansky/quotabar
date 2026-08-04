@@ -7,6 +7,10 @@ struct DashboardView: View {
     let context: ContextPresentation
     let overview: OverviewPresentation
     let now: Date
+    /// The planner simulates against live readings, so it needs the snapshots
+    /// and learned rates rather than a pre-derived presentation.
+    var snapshots: [UsageSnapshot] = []
+    var advisor = AdvisorSummary()
     var isRefreshing = false
     var lastRefresh: Date?
     var seriesProvider: (ProviderID) -> HistorySeries = { _ in
@@ -20,6 +24,8 @@ struct DashboardView: View {
          context: ContextPresentation,
          overview: OverviewPresentation,
          now: Date,
+         snapshots: [UsageSnapshot] = [],
+         advisor: AdvisorSummary = AdvisorSummary(),
          isRefreshing: Bool = false,
          lastRefresh: Date? = nil,
          selection: DashboardSelection = .default,
@@ -31,6 +37,8 @@ struct DashboardView: View {
         self.context = context
         self.overview = overview
         self.now = now
+        self.snapshots = snapshots
+        self.advisor = advisor
         self.isRefreshing = isRefreshing
         self.lastRefresh = lastRefresh
         self.seriesProvider = seriesProvider
@@ -57,6 +65,8 @@ struct DashboardView: View {
             railHeader
             railRow(.overview, label: "Overview",
                     glyph: .overview, selectedFill: Palette.accent.color.opacity(0.14))
+            railRow(.planner, label: "Planner", glyph: .text("◷"),
+                    selectedFill: Palette.accent.color.opacity(0.14))
 
             sectionLabel("PROVIDERS")
             ForEach(presentation.rows) { row in
@@ -231,6 +241,9 @@ struct DashboardView: View {
             OverviewView(presentation: overview,
                          onSelectProvider: { selection = .provider($0) },
                          onOpenReport: { selection = .report })
+        case .planner:
+            TaskPlannerView(snapshots: snapshots, advisor: advisor,
+                            threshold: presentation.threshold, now: now)
         case .provider(let id):
             if let row = presentation.rows.first(where: { $0.provider == id }) {
                 ProviderDetailView(row: row,

@@ -1,0 +1,404 @@
+import SwiftUI
+
+/// "Can I finish this?" — and, by changing any input, "what if I…".
+///
+/// Recomputation is local and synchronous: the engine is pure, so there is
+/// nothing to await and nothing to write. Scenario inputs live in view state
+/// only; the planner takes a duration, not a description, so there is no task
+/// text to store, log or export.
+struct TaskPlannerView: View {
+    let snapshots: [UsageSnapshot]
+    let advisor: AdvisorSummary
+    let threshold: Double
+    let now: Date
+
+    @State private var duration: TimeInterval = 2 * 3_600
+    @State private var parallelSessions = 1
+    @State private var usesDeadline = false
+    @State private var deadline = Date()
+    @State private var preferred: ProviderID?
+    @State private var startMode = StartMode.now
+    @State private var customStart = Date()
+    @State private var plan: TaskPlan?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private enum StartMode: String, CaseIterable, Identifiable {
+        case now, afterReset, custom
+        var id: String { rawValue }
+        var label: String {
+            switch self {
+            case .now: "Now"
+            case .afterReset: "After next reset"
+            case .custom: "Custom"
+            }
+        }
+    }
+
+    private var presentation: TaskPlannerPresentation {
+        TaskPlannerPresentation(plan: plan, advisor: advisor,
+                                threshold: threshold, now: now)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                header
+                inputCard
+                if !presentation.errorMessages.isEmpty { errorCard }
+                if let card = presentation.recommended { recommendationCard(card) }
+                if !presentation.rows.isEmpty { comparison }
+                disclosureFooter
+            }
+            .padding(24)
+        }
+        .frame(maxWidth: .infinity)
+        .background(Palette.background.color)
+        .onAppear(perform: seedDefaults)
+    }
+
+    // MARK: - Header
+
+    private var header: some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(presentation.headline)
+                    .font(.system(size: 21, weight: .bold))
+                    .foregroundStyle(Palette.foreground.color)
+                    .accessibilityAddTraits(.isHeader)
+                if let subhead = presentation.subhead {
+                    Text(subhead)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.tertiary.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 12)
+            Button("Reset scenario", action: reset)
+                .buttonStyle(.plain)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Palette.accent.color)
+        }
+    }
+
+    // MARK: - Input
+
+    private var inputCard: some View {
+        DashboardCard {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
+                    ForEach(presentation.presets) { preset in
+                        presetButton(preset)
+                    }
+                    Spacer(minLength: 0)
+                }
+                if let disclosure = presentation.presetDisclosure {
+                    Text(disclosure)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Palette.faint.color)
+                }
+
+                Stepper(value: $duration, in: 900...TaskPlanLimits.maximumDuration,
+                        step: 900) {
+                    row("Task length",
+                        UsageCoordinator.proseDuration(duration))
+                }
+                .accessibilityLabel("Task length")
+                .accessibilityValue(UsageCoordinator.proseDuration(duration))
+
+                Stepper(value: $parallelSessions,
+                        in: TaskPlanLimits.parallelSessions) {
+                    row("Sessions running at once", "\(parallelSessions)")
+                }
+                .accessibilityLabel("Sessions running at once")
+                .accessibilityValue("\(parallelSessions)")
+
+                Toggle(isOn: $usesDeadline) { row("Has a deadline", "") }
+                    .toggleStyle(QuotaToggleStyle())
+                if usesDeadline {
+                    DatePicker("Deadline", selection: $deadline,
+                               in: now...now.addingTimeInterval(7 * 86_400))
+                        .datePickerStyle(.compact)
+                        .font(.system(size: 12))
+                }
+
+                HStack {
+                    Text("Start")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Palette.foreground.color)
+                    Spacer(minLength: 12)
+                    SettingsSegmented(
+                        options: StartMode.allCases.map { ($0, $0.label) },
+                        selection: $startMode,
+                        accessibilityLabel: "Start")
+                }
+                if startMode == .custom {
+                    DatePicker("Start at", selection: $customStart,
+                               in: now...now.addingTimeInterval(
+                                TaskPlanLimits.maximumStartOffset))
+                        .datePickerStyle(.compact)
+                        .font(.system(size: 12))
+                }
+
+                HStack {
+                    Text("Prefer")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Palette.foreground.color)
+                    Spacer(minLength: 12)
+                    Picker("Preferred provider", selection: $preferred) {
+                        Text("No preference").tag(ProviderID?.none)
+                        ForEach(snapshots.map(\.provider), id: \.self) { provider in
+                            Text(provider.displayName).tag(ProviderID?.some(provider))
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                }
+
+                Button(action: check) {
+                    Text("Check this task")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.vertical, 6)
+                        .padding(.horizontal, 18)
+                        .background(Palette.systemBlue.color,
+                                    in: RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Check this task")
+            }
+        }
+    }
+
+    private func presetButton(_ preset: TaskPlannerPresentation.Preset) -> some View {
+        let isSelected = abs(duration - preset.duration) < 1
+        return Button { duration = preset.duration } label: {
+            VStack(spacing: 1) {
+                Text(preset.label)
+                    .font(.system(size: 12,
+                                  weight: isSelected ? .semibold : .regular))
+                Text(preset.detail)
+                    .font(.system(size: 10))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.faint.color)
+            }
+            .foregroundStyle(isSelected ? Palette.foreground.color
+                                        : Palette.tertiary.color)
+            .padding(.vertical, 5)
+            .padding(.horizontal, 13)
+            .background(isSelected ? Color.white.opacity(0.12) : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 6))
+            .contentShape(RoundedRectangle(cornerRadius: 6))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(preset.label), \(preset.detail)")
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+    }
+
+    private func row(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title)
+                .font(.system(size: 13))
+                .foregroundStyle(Palette.foreground.color)
+            Spacer(minLength: 12)
+            if !value.isEmpty {
+                Text(value)
+                    .font(.system(size: 12, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.secondary.color)
+            }
+        }
+    }
+
+    // MARK: - Output
+
+    private var errorCard: some View {
+        DashboardCard {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(presentation.errorMessages, id: \.self) { message in
+                    Text(message)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.over.color)
+                }
+            }
+        }
+    }
+
+    private func recommendationCard(
+        _ card: TaskPlannerPresentation.Row
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                ProviderMark(provider: card.provider, size: 26,
+                             isSelected: true, cornerRadius: 7)
+                Text(card.name)
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(Palette.foreground.color)
+                verdictChip(card)
+                Spacer(minLength: 8)
+                if let finish = card.finishText {
+                    Text(finish)
+                        .font(.system(size: 12))
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.tertiary.color)
+                }
+            }
+            ScenarioBar(currentPercent: card.currentPercent,
+                        projectedPercent: card.projectedPercent,
+                        threshold: card.threshold,
+                        crossesResetAtFraction: card.resetFraction)
+            Text(card.explanation)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Palette.foreground.color)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                if let limiting = card.limitingText {
+                    Text(limiting)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Palette.faint.color)
+                }
+                if let fallback = presentation.fallbackText {
+                    Text("· \(fallback)")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Palette.faint.color)
+                }
+                Spacer(minLength: 0)
+                if let wait = presentation.waitText {
+                    Text(wait)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Palette.accent.color)
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.accent.color.opacity(0.08),
+                    in: RoundedRectangle(cornerRadius: 12))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(Palette.accent.color.opacity(0.20), lineWidth: 1)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(card.accessibilityLabel)
+    }
+
+    private var comparison: some View {
+        DashboardCard {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Every provider")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Palette.foreground.color)
+                ForEach(presentation.rows) { row in
+                    comparisonRow(row)
+                }
+            }
+        }
+    }
+
+    private func comparisonRow(
+        _ row: TaskPlannerPresentation.Row
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 9) {
+                ProviderMark(provider: row.provider, size: 20,
+                             isSelected: true, cornerRadius: 6)
+                Text(row.name)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.foreground.color)
+                verdictChip(row)
+                Spacer(minLength: 8)
+                Text(row.remainingText)
+                    .font(.system(size: 12, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.secondary.color)
+            }
+            ScenarioBar(currentPercent: row.currentPercent,
+                        projectedPercent: row.projectedPercent,
+                        threshold: row.threshold,
+                        crossesResetAtFraction: row.resetFraction,
+                        height: 12, verticalInset: 3)
+            HStack(spacing: 8) {
+                Text(row.explanation)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Palette.faint.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                ForEach(row.disclosures, id: \.self) { disclosure in
+                    Text(disclosure)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Palette.watch.color)
+                        .padding(.vertical, 2)
+                        .padding(.horizontal, 6)
+                        .background(Palette.watch.color.opacity(0.12),
+                                    in: RoundedRectangle(cornerRadius: 4))
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(row.accessibilityLabel)
+    }
+
+    private func verdictChip(_ row: TaskPlannerPresentation.Row) -> some View {
+        Text(row.verdictChip)
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(row.verdictTint.color)
+            .padding(.vertical, 3)
+            .padding(.horizontal, 8)
+            .background(row.verdictTint.color.opacity(0.13),
+                        in: RoundedRectangle(cornerRadius: 5))
+    }
+
+    private var disclosureFooter: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let note = presentation.evidenceNote {
+                Text(note)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Palette.faint.color)
+            }
+            ForEach(presentation.assumptions, id: \.self) { assumption in
+                Text(assumption)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Palette.faint.color)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: - Actions
+
+    private func seedDefaults() {
+        if let feature = advisor.taskSizes?[.feature] {
+            duration = feature * 3_600
+        }
+        deadline = now.addingTimeInterval(4 * 3_600)
+        customStart = now.addingTimeInterval(3_600)
+    }
+
+    private func check() {
+        let request = TaskPlanRequest(
+            duration: duration,
+            deadline: usesDeadline ? deadline : nil,
+            preferredProvider: preferred,
+            parallelSessions: parallelSessions,
+            start: startMode == .now ? .now
+                : (startMode == .afterReset ? .afterNextReset : .at(customStart)))
+        let computed = TaskPlannerEngine().plan(request, snapshots: snapshots,
+                                                advisor: advisor, now: now)
+        // A scenario appearing is information, not motion: honour the setting.
+        if reduceMotion {
+            plan = computed
+        } else {
+            withAnimation(.easeOut(duration: 0.15)) { plan = computed }
+        }
+    }
+
+    private func reset() {
+        plan = nil
+        parallelSessions = 1
+        usesDeadline = false
+        preferred = nil
+        startMode = .now
+        seedDefaults()
+    }
+}

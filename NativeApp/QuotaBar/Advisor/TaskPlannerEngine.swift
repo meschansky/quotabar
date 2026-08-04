@@ -152,6 +152,8 @@ struct TaskPlannerEngine: Sendable {
         let capacityHours: Double?
         let bufferSeconds: TimeInterval?
         let crossesReset: Bool
+        let resetAt: Date?
+        let currentPercent: Double?
         let provenance: RateProvenance
         let reason: TaskFitReason?
     }
@@ -170,7 +172,8 @@ struct TaskPlannerEngine: Sendable {
                 provider: snapshot.provider, verdict: .unknown,
                 expectedFinish: finish, requestedDuration: request.duration,
                 usableCapacityHours: nil, expectedRemainingPercent: nil,
-                limitingWindowLabel: nil, crossesReset: false,
+                currentPercent: nil, limitingWindowLabel: nil,
+                crossesReset: false, resetAt: nil,
                 rateProvenance: .unknown, quotaApproximate: approximate,
                 isStale: snapshot.status == .stale, reason: .noUsableUsage,
                 explanation: Self.explain(provider: snapshot.provider,
@@ -189,7 +192,8 @@ struct TaskPlannerEngine: Sendable {
                 provider: snapshot.provider, verdict: .doesNotFit,
                 expectedFinish: finish, requestedDuration: request.duration,
                 usableCapacityHours: nil, expectedRemainingPercent: nil,
-                limitingWindowLabel: nil, crossesReset: false,
+                currentPercent: snapshot.windows.first?.usedPercent,
+                limitingWindowLabel: nil, crossesReset: false, resetAt: nil,
                 rateProvenance: .measured, quotaApproximate: approximate,
                 isStale: snapshot.status == .stale,
                 reason: .missesDeadline(bySeconds: by),
@@ -238,8 +242,10 @@ struct TaskPlannerEngine: Sendable {
             requestedDuration: request.duration,
             usableCapacityHours: limiting?.capacityHours,
             expectedRemainingPercent: verdict == .unknown ? nil : limiting?.remaining,
+            currentPercent: limiting?.currentPercent,
             limitingWindowLabel: limiting?.label,
             crossesReset: outcomes.contains(where: \.crossesReset),
+            resetAt: outcomes.compactMap(\.resetAt).min(),
             rateProvenance: provenance,
             quotaApproximate: approximate,
             isStale: snapshot.status == .stale,
@@ -279,6 +285,8 @@ struct TaskPlannerEngine: Sendable {
             return WindowOutcome(label: window.label, verdict: .unknown,
                                  remaining: nil, capacityHours: nil,
                                  bufferSeconds: nil, crossesReset: false,
+                                 resetAt: nil,
+                                 currentPercent: window.usedPercent,
                                  provenance: provenance, reason: .rateNotMeasured)
         }
 
@@ -300,15 +308,19 @@ struct TaskPlannerEngine: Sendable {
 
         var projected: Double
         var crossesReset = startsAfterReset
+        var resetInsideTask: Date?
 
         if let resetsAt = window.resetsAt, resetsAt > start,
            resetsAt < start.addingTimeInterval(request.duration) {
+            resetInsideTask = resetsAt
             let hoursBeforeReset = resetsAt.timeIntervalSince(start) / 3_600
             let atReset = startingUsage + simulated * hoursBeforeReset
             if atReset > 100 {
                 return WindowOutcome(label: window.label, verdict: .doesNotFit,
                                      remaining: nil, capacityHours: capacityHours,
                                      bufferSeconds: nil, crossesReset: true,
+                                     resetAt: resetsAt,
+                                     currentPercent: startingUsage,
                                      provenance: provenance,
                                      reason: .exhaustsBeforeReset)
             }
@@ -326,10 +338,9 @@ struct TaskPlannerEngine: Sendable {
             return WindowOutcome(
                 label: window.label, verdict: .doesNotFit, remaining: nil,
                 capacityHours: capacityHours, bufferSeconds: nil,
-                crossesReset: crossesReset, provenance: provenance,
-                reason: crossesReset
-                    ? .exhaustsBeforeFinish(shortfallSeconds: max(0, shortfall))
-                    : .exhaustsBeforeFinish(shortfallSeconds: max(0, shortfall)))
+                crossesReset: crossesReset, resetAt: resetInsideTask,
+                currentPercent: startingUsage, provenance: provenance,
+                reason: .exhaustsBeforeFinish(shortfallSeconds: max(0, shortfall)))
         }
 
         let remaining = 100 - projected
@@ -340,6 +351,8 @@ struct TaskPlannerEngine: Sendable {
                              verdict: isTight ? .tight : .fits,
                              remaining: remaining, capacityHours: capacityHours,
                              bufferSeconds: buffer, crossesReset: crossesReset,
+                             resetAt: resetInsideTask,
+                             currentPercent: startingUsage,
                              provenance: provenance, reason: nil)
     }
 
@@ -524,7 +537,9 @@ private extension ProviderTaskResult {
             requestedDuration: requestedDuration,
             usableCapacityHours: usableCapacityHours,
             expectedRemainingPercent: expectedRemainingPercent,
+            currentPercent: currentPercent,
             limitingWindowLabel: limitingWindowLabel, crossesReset: crossesReset,
+            resetAt: resetAt,
             rateProvenance: rateProvenance, quotaApproximate: quotaApproximate,
             isStale: isStale, reason: reason, explanation: explanation,
             bufferSeconds: bufferSeconds, suggestedStart: start)

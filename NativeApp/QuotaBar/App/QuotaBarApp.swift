@@ -200,6 +200,8 @@ private struct DashboardRoot: View {
                       context: environment.context,
                       overview: overview,
                       now: now,
+                      snapshots: environment.coordinator.snapshots,
+                      advisor: environment.coordinator.advisor,
                       isRefreshing: environment.coordinator.isRefreshing,
                       lastRefresh: environment.coordinator.lastRefresh,
                       seriesProvider: { series[$0] ?? HistorySeries(samples: []) })
