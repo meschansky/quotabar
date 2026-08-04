@@ -87,6 +87,58 @@ final class ContextTabPresentationTests: XCTestCase {
         XCTAssertEqual(servers.first?.row.costText, "not measurable")
     }
 
+    // MARK: - Per-CLI filter
+
+    /// Four CLIs' worth of skills in one list is not a list anyone can read.
+    func testATabCanBeNarrowedToOneCli() {
+        XCTAssertEqual(presentation().tabRows(for: .skills, cli: .claude)
+            .map(\.row.name), ["superpowers", "pdf-tools", "commit-helper"])
+        XCTAssertEqual(presentation().tabRows(for: .instructions, cli: .gemini)
+            .map(\.row.name), ["GEMINI.md"])
+        XCTAssertEqual(presentation().tabRows(for: .instructions, cli: .codex)
+            .map(\.row.name), ["AGENTS.md"])
+    }
+
+    func testNoFilterStillShowsEveryCli() {
+        XCTAssertEqual(presentation().tabRows(for: .instructions).map(\.row.name),
+                       ["CLAUDE.md", "AGENTS.md", "GEMINI.md"])
+    }
+
+    /// "Largest" is still the largest — of whatever you are looking at.
+    func testTheLargestTabRespectsTheFilterToo() {
+        XCTAssertEqual(presentation().tabRows(for: .largest, cli: .codex)
+            .map(\.row.name), ["AGENTS.md"])
+    }
+
+    /// Filtered to one CLI, its own biggest item fills the bar. Otherwise a
+    /// small provider's list would read as though everything in it were tiny.
+    func testBarsRescaleToTheLargestItemInTheFilteredList() {
+        let gemini = presentation().tabRows(for: .instructions, cli: .gemini)
+        XCTAssertEqual(gemini.first?.barFraction, 1.0)
+
+        let unfiltered = presentation().tabRows(for: .instructions)
+        let geminiUnfiltered = unfiltered.first { $0.row.name == "GEMINI.md" }
+        XCTAssertEqual(geminiUnfiltered?.barFraction ?? 0, 1_900.0 / 8_300.0,
+                       accuracy: 0.001)
+    }
+
+    /// Only CLIs that actually have something in this tab are offered, so no
+    /// chip leads to an empty list.
+    func testOnlyClisPresentInTheTabAreOffered() {
+        XCTAssertEqual(presentation().availableCLIs(for: .instructions),
+                       [.claude, .codex, .gemini])
+        XCTAssertEqual(presentation().availableCLIs(for: .skills), [.claude])
+        XCTAssertEqual(presentation().availableCLIs(for: .mcpServers), [.claude])
+    }
+
+    func testAnEmptyTabOffersNoFilters() {
+        let empty = ContextPresentation(
+            ledger: ContextLedger(items: [], scope: .global, measured: nil),
+            evidence: nil, now: now)
+        XCTAssertTrue(empty.availableCLIs(for: .skills).isEmpty)
+        XCTAssertTrue(empty.tabRows(for: .skills, cli: .claude).isEmpty)
+    }
+
     // MARK: - Stat cards
 
     func testTheStatCardsReadFromTheLedgerNotTheHeadline() {
