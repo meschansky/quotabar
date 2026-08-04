@@ -63,6 +63,13 @@ upgrade. Prices come only from what you enter — nothing is fetched or guessed.
 **Warns you before it matters.** One notification per provider per reset period,
 and never for an estimated number.
 
+**Shows what's loading into every request.** A Context Ledger reads
+`CLAUDE.md`, skills, agents, plugins and MCP server lists across all four
+CLIs and estimates the token cost each one carries — read-only, recomputed
+from disk each time, never written anywhere. An opt-in scan of Claude Code
+transcripts adds measured (not estimated) figures and flags MCP servers
+you have not touched in 30 days.
+
 ## Privacy
 
 This app reads credentials that other tools own, so it should not get the

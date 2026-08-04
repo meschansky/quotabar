@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="design_doc_mode" content="canvas">
+<style>
+body{margin:0;background:#0b0c10;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue',sans-serif;-webkit-font-smoothing:antialiased}
+a{color:#3cc5ab;text-decoration:none}a:hover{color:#63d8c2}
+</style>
+</helmet>
+<div style="padding:36px 40px 80px;display:flex;flex-direction:column;gap:40px">
+  <div style="max-width:820px;display:flex;flex-direction:column;gap:8px">
+    <div style="font:600 11px ui-monospace,Menlo,monospace;color:#5a5f6b;letter-spacing:0.08em">QUOTABAR · ENTERPRISE REDESIGN — INTERACTIVE PROTOTYPE</div>
+    <div style="font-size:22px;font-weight:700;color:#eceef2">Step 2 — one direction, executed deeply</div>
+    <div style="font-size:13px;line-height:1.6;color:#8b8f99">Same palette family, evolved: layered translucent surfaces, hairline borders, SF&nbsp;Pro with tabular numerals. The 16-segment rainbow gauge becomes a calm zone-colored capacity bar — teal on pace, amber past 60%, red past the alert threshold — with a translucent <b style="color:#b6bac2">forecast ghost</b> showing where you'll be at reset, and a tick at the alert line. Forecasts and advice now live inline everywhere. Everything below is clickable: dashboard rail, context tabs, settings panes, onboarding. New ideas included: Overview home, menu-bar icon states, notifications, error states, per-provider alert controls. Use the Tweaks panel to move the alert threshold or toggle the forecast ghost.</div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:12px">
+    <div style="font:600 11px ui-monospace,Menlo,monospace;color:#5a5f6b">1 · MENU-BAR POPOVER — richer: inline forecasts, advisor, readiness</div>
+    <div style="display:flex;gap:36px;align-items:flex-start;flex-wrap:wrap">
+      <div style="width:440px;border-radius:16px;background:linear-gradient(135deg,#1c2230 0%,#171b26 55%,#131720 100%);padding:28px;display:flex;justify-content:center">
+        <div style="width:364px;background:rgba(24,27,34,0.92);backdrop-filter:blur(30px);border:1px solid rgba(255,255,255,0.09);border-radius:14px;box-shadow:0 22px 60px rgba(0,0,0,0.6);padding:14px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box">
+          <div style="display:flex;flex-direction:column;gap:8px;background:rgba(60,197,171,0.09);border:1px solid rgba(60,197,171,0.22);border-radius:10px;padding:11px 12px">
+            <div style="display:flex;align-items:baseline;gap:8px">
+              <div style="font-size:14px;font-weight:700;color:#eceef2">Use Codex now</div>
+              <div style="font-size:11px;font-weight:600;color:#3cc5ab;background:rgba(60,197,171,0.14);border-radius:5px;padding:2px 7px;font-variant-numeric:tabular-nums">≈9h left at your pace</div>
+            </div>
+            <div style="font-size:11px;color:#969ba6">Fallback Grok ≈6h · from your typical session lengths</div>
+            <div style="display:flex;gap:6px">
+              <div style="font-size:10px;font-weight:600;color:#3cc5ab;background:rgba(60,197,171,0.12);border-radius:5px;padding:3px 8px">quick fix ✓</div>
+              <div style="font-size:10px;font-weight:600;color:#3cc5ab;background:rgba(60,197,171,0.12);border-radius:5px;padding:3px 8px">feature ✓</div>
+              <div style="font-size:10px;font-weight:600;color:#e35d55;background:rgba(227,93,85,0.12);border-radius:5px;padding:3px 8px">long run ✕</div>
+            </div>
+          </div>
+          <sc-for list="{{pop}}" as="p" hint-placeholder-count="4">
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <div style="display:flex;align-items:center;gap:8px">
+                <div style="width:20px;height:20px;border-radius:6px;background:{{p.brand}};display:flex;align-items:center;justify-content:center;flex:none"><div style="width:12px;height:12px;filter:brightness(0) invert(1);background:{{p.logo}}"></div></div>
+                <div style="font-size:13px;font-weight:600;color:#eceef2;flex:1">{{p.name}}</div>
+                <div style="font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;color:{{p.worstC}}">{{p.worst}}</div>
+              </div>
+              <sc-for list="{{p.windows}}" as="w" hint-placeholder-count="2">
+                <div style="display:flex;flex-direction:column;gap:3px;padding-left:28px">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <div style="width:34px;font-size:11px;color:#969ba6;flex:none">{{w.label}}</div>
+                    <div style="flex:1;position:relative;height:12px;display:flex;align-items:center">
+                      <div style="position:absolute;inset:3px 0;border-radius:3px;background:rgba(255,255,255,0.07)"></div>
+                      <div style="position:absolute;top:3px;bottom:3px;left:0;width:{{w.ghost}};border-radius:3px;background:{{w.color}};opacity:0.26"></div>
+                      <div style="position:absolute;top:3px;bottom:3px;left:0;width:{{w.fill}};border-radius:3px;background:{{w.color}}"></div>
+                      <div style="position:absolute;left:{{w.tick}};top:0;width:1px;height:12px;background:rgba(255,255,255,0.3)"></div>
+                    </div>
+                    <div style="width:38px;text-align:right;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;color:#eceef2;flex:none">{{w.pctText}}</div>
+                    <div style="width:52px;text-align:right;font-size:10px;color:#969ba6;flex:none">{{w.reset}}</div>
+                  </div>
+                  <sc-if value="{{w.showNote}}" hint-placeholder-val="{{false}}">
+                    <div style="font-size:10.5px;color:{{w.noteC}}">{{w.note}}</div>
+                  </sc-if>
+                </div>
+              </sc-for>
+              <sc-if value="{{p.div}}" hint-placeholder-val="{{true}}">
+                <div style="height:1px;background:rgba(255,255,255,0.06);margin-top:4px"></div>
+              </sc-if>
+            </div>
+          </sc-for>
+          <div style="display:flex;align-items:center;gap:14px">
+            <div style="font-size:10px;color:#6a7078;flex:1">Updated 1m ago</div>
+            <div style="font-size:11px;font-weight:500;color:#b6bac2;cursor:pointer">Refresh</div>
+            <div style="font-size:11px;font-weight:500;color:#b6bac2;cursor:pointer">Dashboard</div>
+            <div style="font-size:11px;font-weight:500;color:#b6bac2;cursor:pointer">Settings</div>
+            <div style="font-size:11px;font-weight:500;color:#6a7078;cursor:pointer">Quit</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:24px">
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="font:600 11px ui-monospace,Menlo,monospace;color:#5a5f6b">MENU-BAR ICON STATES — status at a glance, before you click</div>
+          <sc-for list="{{bars}}" as="b" hint-placeholder-count="4">
+            <div style="display:flex;align-items:center;gap:14px">
+              <div style="width:430px;height:30px;border-radius:8px;background:rgba(32,35,42,0.95);border:1px solid rgba(255,255,255,0.07);display:flex;align-items:center;justify-content:flex-end;gap:16px;padding:0 14px;box-sizing:border-box">
+                <div style="width:10px;height:10px;border-radius:50%;border:1.5px solid #5c6069;box-sizing:border-box"></div>
+                <div style="display:flex;align-items:center;gap:5px;background:{{b.bg}};border-radius:5px;padding:3px 7px">
+                  <div style="display:flex;align-items:flex-end;gap:1.5px;height:11px">
+                    <div style="width:3px;height:5px;border-radius:1px;background:{{b.iconC}}"></div>
+                    <div style="width:3px;height:8px;border-radius:1px;background:{{b.iconC}}"></div>
+                    <div style="width:3px;height:11px;border-radius:1px;background:{{b.iconC2}}"></div>
+                  </div>
+                  <div style="font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:{{b.textC}}">{{b.text}}</div>
+                </div>
+                <div style="font-size:12px;color:#9ca0a9;font-variant-numeric:tabular-nums">Mon 3 Aug&nbsp; 9:41</div>
+              </div>
+              <div style="font-size:11px;color:#8b8f99">{{b.caption}}</div>
+            </div>
+          </sc-for>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="font:600 11px ui-monospace,Menlo,monospace;color:#5a5f6b">NOTIFICATIONS — one per provider per reset, never on estimates</div>
+          <div style="display:flex;gap:16px;flex-wrap:wrap">
+            <div style="width:340px;background:rgba(34,37,44,0.94);border:1px solid rgba(255,255,255,0.1);border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,0.5);padding:12px;display:flex;gap:11px;align-items:flex-start">
+              <div style="width:36px;height:36px;border-radius:9px;background:linear-gradient(160deg,#2ea78f,#1f7f6c);display:flex;align-items:flex-end;justify-content:center;gap:2px;padding-bottom:9px;box-sizing:border-box;flex:none">
+                <div style="width:4px;height:7px;border-radius:1px;background:rgba(255,255,255,0.95)"></div>
+                <div style="width:4px;height:11px;border-radius:1px;background:rgba(255,255,255,0.95)"></div>
+                <div style="width:4px;height:15px;border-radius:1px;background:rgba(255,255,255,0.95)"></div>
+              </div>
+              <div style="flex:1;display:flex;flex-direction:column;gap:2px">
+                <div style="display:flex;justify-content:space-between;align-items:baseline">
+                  <div style="font-size:13px;font-weight:600;color:#eceef2">Claude · 5-hour window at 85%</div>
+                  <div style="font-size:10px;color:#8b8f99">now</div>
+                </div>
+                <div style="font-size:12px;line-height:1.4;color:#b6bac2">On pace to run out 39 minutes before reset. Codex has ≈9h available — switch now to stay unblocked.</div>
+              </div>
+            </div>
+            <div style="width:340px;background:rgba(34,37,44,0.94);border:1px solid rgba(255,255,255,0.1);border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,0.5);padding:12px;display:flex;gap:11px;align-items:flex-start">
+              <div style="width:36px;height:36px;border-radius:9px;background:linear-gradient(160deg,#2ea78f,#1f7f6c);display:flex;align-items:flex-end;justify-content:center;gap:2px;padding-bottom:9px;box-sizing:border-box;flex:none">
+                <div style="width:4px;height:7px;border-radius:1px;background:rgba(255,255,255,0.95)"></div>
+                <div style="width:4px;height:11px;border-radius:1px;background:rgba(255,255,255,0.95)"></div>
+                <div style="width:4px;height:15px;border-radius:1px;background:rgba(255,255,255,0.95)"></div>
+              </div>
+              <div style="flex:1;display:flex;flex-direction:column;gap:2px">
+                <div style="display:flex;justify-content:space-between;align-items:baseline">
+                  <div style="font-size:13px;font-weight:600;color:#eceef2">Claude reset — window is fresh</div>
+                  <div style="font-size:10px;color:#8b8f99">45m</div>
+                </div>
+                <div style="font-size:12px;line-height:1.4;color:#b6bac2">The 5-hour window reset with 0% used. Safe to move long-running work back to Claude.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="font:600 11px ui-monospace,Menlo,monospace;color:#5a5f6b">EMPTY / ERROR STATE — every failure names its recovery</div>
+          <div style="width:364px;background:rgba(24,27,34,0.95);border:1px solid rgba(255,255,255,0.09);border-radius:14px;box-shadow:0 22px 60px rgba(0,0,0,0.6);padding:14px;display:flex;flex-direction:column;gap:10px;box-sizing:border-box">
+            <div style="font-size:13px;font-weight:600;color:#eceef2">No usage data yet</div>
+            <div style="font-size:11px;color:#969ba6;margin-top:-6px">QuotaBar reads what your CLIs already keep — nothing to paste.</div>
+            <div style="height:1px;background:rgba(255,255,255,0.06)"></div>
+            <sc-for list="{{errRows}}" as="e" hint-placeholder-count="4">
+              <div style="display:flex;align-items:center;gap:8px">
+                <div style="width:20px;height:20px;border-radius:6px;background:{{e.brand}};opacity:0.55;display:flex;align-items:center;justify-content:center;flex:none"><div style="width:12px;height:12px;filter:brightness(0) invert(1);background:{{e.logo}}"></div></div>
+                <div style="flex:1;display:flex;flex-direction:column;gap:1px">
+                  <div style="font-size:13px;font-weight:600;color:#eceef2">{{e.name}}</div>
+                  <div style="font-size:10.5px;color:#969ba6">{{e.hint}}</div>
+                </div>
+                <div style="font-size:10px;font-weight:600;color:{{e.chipC}};background:{{e.chipBg}};border-radius:5px;padding:3px 8px;flex:none">{{e.chip}}</div>
+              </div>
+            </sc-for>
+            <div style="height:1px;background:rgba(255,255,255,0.06)"></div>
+            <div style="display:flex;align-items:center;gap:14px">
+              <div style="font-size:10px;color:#6a7078;flex:1">Checked 10s ago</div>
+              <div style="font-size:11px;font-weight:500;color:#b6bac2">Refresh</div>
+              <div style="font-size:11px;font-weight:500;color:#6a7078">Quit</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:12px">
+    <div style="font:600 11px ui-monospace,Menlo,monospace;color:#5a5f6b">2 · DASHBOARD — new Overview home; rail, tabs and rows are clickable</div>
+    <div style="width:1080px;height:700px;border-radius:12px;overflow:hidden;box-shadow:0 28px 70px rgba(0,0,0,0.65);border:1px solid rgba(255,255,255,0.08);display:flex;background:#101216">
+      <div style="width:224px;flex:none;background:rgba(255,255,255,0.025);border-right:1px solid rgba(255,255,255,0.07);display:flex;flex-direction:column;box-sizing:border-box">
+        <div style="display:flex;gap:8px;padding:14px 16px 0">
+          <div style="width:12px;height:12px;border-radius:50%;background:#ff5f57"></div>
+          <div style="width:12px;height:12px;border-radius:50%;background:#febc2e"></div>
+          <div style="width:12px;height:12px;border-radius:50%;background:#28c840"></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:9px;padding:18px 16px 14px">
+          <div style="width:26px;height:26px;border-radius:7px;background:linear-gradient(160deg,#2ea78f,#1f7f6c);display:flex;align-items:flex-end;justify-content:center;gap:1.5px;padding-bottom:6px;box-sizing:border-box">
+            <div style="width:3px;height:5px;border-radius:1px;background:rgba(255,255,255,0.95)"></div>
+            <div style="width:3px;height:8px;border-radius:1px;background:rgba(255,255,255,0.95)"></div>
+            <div style="width:3px;height:11px;border-radius:1px;background:rgba(255,255,255,0.95)"></div>
+          </div>
+          <div style="font-size:14px;font-weight:700;color:#eceef2;flex:1">QuotaBar</div>
+          <div style="font-size:9px;font-weight:600;color:#6a7078;border:1px solid rgba(255,255,255,0.1);border-radius:4px;padding:1px 5px">v2.1</div>
+        </div>
+        <sc-for list="{{nav1}}" as="n" hint-placeholder-count="1">
+          <div style="padding:0 8px 2px">
+            <div onClick="{{n.on}}" style="display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:7px;background:{{n.bg}};cursor:pointer">
+              <div style="width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,0.08);display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:5px;box-sizing:border-box;flex:none">
+                <div style="background:#b6bac2;border-radius:1px"></div><div style="background:#b6bac2;border-radius:1px"></div>
+                <div style="background:#b6bac2;border-radius:1px"></div><div style="background:#b6bac2;border-radius:1px"></div>
+              </div>
+              <div style="font-size:13px;font-weight:{{n.wt}};color:#eceef2">{{n.label}}</div>
+            </div>
+          </div>
+        </sc-for>
+        <div style="font-size:10px;font-weight:700;letter-spacing:0.09em;color:#6a7078;padding:14px 18px 6px">PROVIDERS</div>
+        <sc-for list="{{rail}}" as="r" hint-placeholder-count="4">
+          <div style="padding:0 8px 2px">
+            <div onClick="{{r.on}}" style="display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:7px;background:{{r.bg}};cursor:pointer">
+              <div style="width:20px;height:20px;border-radius:6px;background:{{r.brand}};display:flex;align-items:center;justify-content:center;flex:none"><div style="width:12px;height:12px;filter:brightness(0) invert(1);background:{{r.logo}}"></div></div>
+              <div style="font-size:13px;font-weight:{{r.wt}};color:#eceef2;flex:1">{{r.name}}</div>
+              <div style="font-size:12px;font-variant-numeric:tabular-nums;color:{{r.pctC}}">{{r.pct}}</div>
+            </div>
+          </div>
+        </sc-for>
+        <div style="font-size:10px;font-weight:700;letter-spacing:0.09em;color:#6a7078;padding:14px 18px 6px">INSIGHTS</div>
+        <sc-for list="{{nav2}}" as="n" hint-placeholder-count="2">
+          <div style="padding:0 8px 2px">
+            <div onClick="{{n.on}}" style="display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:7px;background:{{n.bg}};cursor:pointer">
+              <div style="width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#b6bac2;flex:none">{{n.glyph}}</div>
+              <div style="font-size:13px;font-weight:{{n.wt}};color:#eceef2">{{n.label}}</div>
+            </div>
+          </div>
+        </sc-for>
+        <div style="flex:1"></div>
+        <div style="display:flex;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid rgba(255,255,255,0.06)">
+          <div style="font-size:11px;color:#8b8f99;flex:1">Settings</div>
+          <div style="font-size:10px;color:#6a7078">Updated 1m ago</div>
+        </div>
+      </div>
+      <div style="flex:1;overflow-y:auto;background:#101216">
+
+        <sc-if value="{{showOverview}}" hint-placeholder-val="{{true}}">
+          <div style="padding:24px;display:flex;flex-direction:column;gap:16px">
+            <div style="display:flex;align-items:baseline;justify-content:space-between">
+              <div style="font-size:21px;font-weight:700;color:#eceef2">Overview</div>
+              <div style="font-size:11px;color:#6a7078">Monday 3 August · 9:41</div>
+            </div>
+            <div style="display:flex;gap:14px;align-items:stretch;background:rgba(60,197,171,0.08);border:1px solid rgba(60,197,171,0.2);border-radius:12px;padding:16px">
+              <div style="flex:1;display:flex;flex-direction:column;gap:4px">
+                <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;color:#3cc5ab">RECOMMENDED NOW</div>
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div style="width:26px;height:26px;border-radius:7px;background:#10a37f;display:flex;align-items:center;justify-content:center"><img src="assets/logos/codex.png" style="width:16px;height:16px;filter:brightness(0) invert(1)" alt=""></img></div>
+                  <div style="font-size:20px;font-weight:700;color:#eceef2">Codex</div>
+                  <div style="font-size:12px;font-weight:600;color:#3cc5ab;background:rgba(60,197,171,0.14);border-radius:5px;padding:2px 8px;font-variant-numeric:tabular-nums">≈9h of your typical work</div>
+                </div>
+                <div style="font-size:12px;color:#969ba6">Fallback Grok ≈6h · Claude's 5h window is forecast to run dry 39m before reset</div>
+              </div>
+              <div style="display:flex;flex-direction:column;justify-content:center;gap:5px">
+                <div style="font-size:10px;font-weight:600;color:#3cc5ab;background:rgba(60,197,171,0.12);border-radius:5px;padding:3px 9px;text-align:center">quick fix ✓</div>
+                <div style="font-size:10px;font-weight:600;color:#3cc5ab;background:rgba(60,197,171,0.12);border-radius:5px;padding:3px 9px;text-align:center">feature ✓</div>
+                <div style="font-size:10px;font-weight:600;color:#e35d55;background:rgba(227,93,85,0.12);border-radius:5px;padding:3px 9px;text-align:center">long run ✕</div>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+              <sc-for list="{{cards}}" as="c" hint-placeholder-count="4">
+                <div onClick="{{c.on}}" style="background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:9px;cursor:pointer" style-hover="background:rgba(255,255,255,0.055);border:1px solid rgba(255,255,255,0.12)">
+                  <div style="display:flex;align-items:center;gap:9px">
+                    <div style="width:22px;height:22px;border-radius:6px;background:{{c.brand}};display:flex;align-items:center;justify-content:center;flex:none"><div style="width:13px;height:13px;filter:brightness(0) invert(1);background:{{c.logo}}"></div></div>
+                    <div style="font-size:14px;font-weight:600;color:#eceef2;flex:1">{{c.name}}</div>
+                    <div style="font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;color:{{c.worstC}}">{{c.worst}}</div>
+                  </div>
+                  <div style="position:relative;height:12px;display:flex;align-items:center">
+                    <div style="position:absolute;inset:3px 0;border-radius:3px;background:rgba(255,255,255,0.07)"></div>
+                    <div style="position:absolute;top:3px;bottom:3px;left:0;width:{{c.ghost}};border-radius:3px;background:{{c.color}};opacity:0.26"></div>
+                    <div style="position:absolute;top:3px;bottom:3px;left:0;width:{{c.fill}};border-radius:3px;background:{{c.color}}"></div>
+                    <div style="position:absolute;left:{{c.tick}};top:0;width:1px;height:12px;background:rgba(255,255,255,0.3)"></div>
+                  </div>
+                  <div style="display:flex;justify-content:space-between">
+                    <div style="font-size:11px;color:{{c.noteC}}">{{c.note}}</div>
+                    <div style="font-size:11px;color:#6a7078;font-variant-numeric:tabular-nums">{{c.reset}}</div>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+            <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:14px">
+              <div style="background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+                <div style="font-size:12px;font-weight:700;color:#eceef2">Next resets</div>
+                <sc-for list="{{resets}}" as="t" hint-placeholder-count="4">
+                  <div style="display:flex;align-items:center;gap:10px">
+                    <div style="width:40px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:#eceef2;flex:none">{{t.in}}</div>
+                    <div style="width:6px;height:6px;border-radius:50%;background:{{t.c}};flex:none"></div>
+                    <div style="font-size:12px;color:#b6bac2;flex:1">{{t.label}}</div>
+                    <div style="font-size:11px;color:#6a7078;font-variant-numeric:tabular-nums">{{t.at}}</div>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px">
+                <div style="font-size:12px;font-weight:700;color:#eceef2">Spend at a glance</div>
+                <div style="display:flex;align-items:baseline;gap:6px">
+                  <div style="font-size:26px;font-weight:700;color:#eceef2;font-variant-numeric:tabular-nums">$150</div>
+                  <div style="font-size:12px;color:#969ba6">/mo across 3 plans</div>
+                </div>
+                <div style="font-size:12px;color:#e2a13d">≈ $30/mo recoverable — Grok is barely used</div>
+                <div onClick="{{goReport}}" style="font-size:11px;font-weight:600;color:#3cc5ab;cursor:pointer">Review subscriptions →</div>
+              </div>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{showProvider}}" hint-placeholder-val="{{false}}">
+          <div style="padding:24px;display:flex;flex-direction:column;gap:16px">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div style="width:32px;height:32px;border-radius:9px;background:{{det.brand}};display:flex;align-items:center;justify-content:center"><div style="width:19px;height:19px;filter:brightness(0) invert(1);background:{{det.logo}}"></div></div>
+              <div style="font-size:24px;font-weight:700;color:#eceef2">{{det.name}}</div>
+              <div style="font-size:12px;font-weight:600;color:{{det.pillC}};background:{{det.pillBg}};padding:4px 10px;border-radius:6px">{{det.pill}}</div>
+              <div style="flex:1"></div>
+              <div style="font-size:11px;color:#6a7078">Measured · updated 1m ago</div>
+            </div>
+            <div style="display:flex;gap:14px">
+              <sc-for list="{{det.windows}}" as="w" hint-placeholder-count="2">
+                <div style="flex:1;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px">
+                  <div style="display:flex;justify-content:space-between;align-items:baseline">
+                    <div style="font-size:11px;font-weight:700;letter-spacing:0.07em;color:#6a7078">{{w.title}}</div>
+                    <div style="font-size:11px;color:#969ba6;font-variant-numeric:tabular-nums">{{w.reset}}</div>
+                  </div>
+                  <div style="display:flex;align-items:baseline;gap:4px">
+                    <div style="font-size:38px;font-weight:700;color:#eceef2;line-height:1;font-variant-numeric:tabular-nums">{{w.big}}</div>
+                    <div style="font-size:15px;font-weight:600;color:#969ba6">{{w.unit}}</div>
+                  </div>
+                  <div style="position:relative;height:14px;display:flex;align-items:center">
+                    <div style="position:absolute;inset:4px 0;border-radius:3px;background:rgba(255,255,255,0.07)"></div>
+                    <div style="position:absolute;top:4px;bottom:4px;left:0;width:{{w.ghost}};border-radius:3px;background:{{w.color}};opacity:0.26"></div>
+                    <div style="position:absolute;top:4px;bottom:4px;left:0;width:{{w.fill}};border-radius:3px;background:{{w.color}}"></div>
+                    <div style="position:absolute;left:{{w.tick}};top:0;width:1px;height:14px;background:rgba(255,255,255,0.3)"></div>
+                  </div>
+                  <div style="font-size:13px;font-weight:600;color:{{w.noteC}}">{{w.note}}</div>
+                  <sc-if value="{{w.hasPace}}" hint-placeholder-val="{{false}}">
+                    <div style="display:flex;gap:14px;margin-top:-4px">
+                      <div style="font-size:11px;color:#969ba6"><span style="color:#6a7078">burn</span> {{w.rate}}</div>
+                      <div style="font-size:11px;color:#969ba6"><span style="color:#6a7078">safe</span> {{w.safe}}</div>
+                    </div>
+                  </sc-if>
+                </div>
+              </sc-for>
+            </div>
+            <div style="background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <div style="font-size:12px;font-weight:700;color:#eceef2">History</div>
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div style="font-size:11px;color:#6a7078">peak 95%</div>
+                  <div style="display:flex;gap:3px;background:rgba(255,255,255,0.05);border-radius:7px;padding:2px">
+                    <sc-for list="{{histTabs}}" as="h" hint-placeholder-count="2">
+                      <div onClick="{{h.on}}" style="font-size:11px;font-weight:{{h.wt}};color:{{h.c}};background:{{h.bg}};border-radius:5px;padding:3px 10px;cursor:pointer">{{h.label}}</div>
+                    </sc-for>
+                  </div>
+                </div>
+              </div>
+              <sc-if value="{{det.hasHistory}}" hint-placeholder-val="{{true}}">
+                <sc-if value="{{histDay}}" hint-placeholder-val="{{true}}">
+                <div style="display:flex;gap:6px">
+                  <div style="position:relative;flex:1;height:150px">
+                    <svg width="100%" height="150" viewBox="0 0 680 150" preserveAspectRatio="none" style="display:block;position:absolute;inset:0">
+                      <line x1="0" y1="1" x2="680" y2="1" stroke="rgba(255,255,255,0.06)" stroke-width="1"></line>
+                      <line x1="0" y1="38" x2="680" y2="38" stroke="rgba(255,255,255,0.05)" stroke-width="1"></line>
+                      <line x1="0" y1="75" x2="680" y2="75" stroke="rgba(255,255,255,0.05)" stroke-width="1"></line>
+                      <line x1="0" y1="112" x2="680" y2="112" stroke="rgba(255,255,255,0.05)" stroke-width="1"></line>
+                      <line x1="0" y1="149" x2="680" y2="149" stroke="rgba(255,255,255,0.08)" stroke-width="1"></line>
+                      <line x1="85" y1="0" x2="85" y2="150" stroke="rgba(255,255,255,0.07)" stroke-width="1" stroke-dasharray="3 4"></line>
+                      <line x1="255" y1="0" x2="255" y2="150" stroke="rgba(255,255,255,0.07)" stroke-width="1" stroke-dasharray="3 4"></line>
+                      <line x1="425" y1="0" x2="425" y2="150" stroke="rgba(255,255,255,0.07)" stroke-width="1" stroke-dasharray="3 4"></line>
+                      <line x1="595" y1="0" x2="595" y2="150" stroke="rgba(255,255,255,0.07)" stroke-width="1" stroke-dasharray="3 4"></line>
+                      <polygon points="68,149 68,57 240,57 240,149" fill="rgba(60,197,171,0.26)"></polygon>
+                      <line x1="68" y1="57" x2="240" y2="57" stroke="#3cc5ab" stroke-width="1.8"></line>
+                      <polygon points="262,149 262,53 274,53 274,149" fill="rgba(60,197,171,0.26)"></polygon>
+                      <line x1="262" y1="53" x2="274" y2="53" stroke="#3cc5ab" stroke-width="1.8"></line>
+                      <polygon points="540,149 540,42 556,40 570,36 580,30 590,25 590,149" fill="rgba(60,197,171,0.16)"></polygon>
+                      <polyline points="540,42 556,40 570,36 580,30 590,25" fill="none" stroke="#3cc5ab" stroke-width="1.8"></polyline>
+                      <circle cx="590" cy="25" r="3" fill="#3cc5ab"></circle>
+                    </svg>
+                  </div>
+                  <div style="position:relative;width:24px;height:150px;flex:none">
+                    <div style="position:absolute;top:0.7%;right:0;transform:translateY(-50%);font-size:10px;color:#6a7078;font-variant-numeric:tabular-nums">100</div>
+                    <div style="position:absolute;top:25.3%;right:0;transform:translateY(-50%);font-size:10px;color:#6a7078;font-variant-numeric:tabular-nums">75</div>
+                    <div style="position:absolute;top:50%;right:0;transform:translateY(-50%);font-size:10px;color:#6a7078;font-variant-numeric:tabular-nums">50</div>
+                    <div style="position:absolute;top:74.7%;right:0;transform:translateY(-50%);font-size:10px;color:#6a7078;font-variant-numeric:tabular-nums">25</div>
+                    <div style="position:absolute;top:99.3%;right:0;transform:translateY(-50%);font-size:10px;color:#6a7078;font-variant-numeric:tabular-nums">0</div>
+                  </div>
+                </div>
+                <div style="position:relative;height:14px;margin-right:30px">
+                  <div style="position:absolute;left:12.5%;transform:translateX(-50%);font-size:10px;color:#6a7078">3 AM</div>
+                  <div style="position:absolute;left:37.5%;transform:translateX(-50%);font-size:10px;color:#6a7078">9 AM</div>
+                  <div style="position:absolute;left:62.5%;transform:translateX(-50%);font-size:10px;color:#6a7078">3 PM</div>
+                  <div style="position:absolute;left:87.5%;transform:translateX(-50%);font-size:10px;color:#6a7078">9 PM</div>
+                </div>
+                <div style="font-size:10px;color:#6a7078"><span style="display:inline-block;width:8px;height:2px;background:#3cc5ab;vertical-align:middle;margin-right:5px"></span>today · 5-hour window while in use</div>
+                </sc-if>
+                <sc-if value="{{histPeriods}}" hint-placeholder-val="{{false}}">
+                <svg width="100%" height="150" viewBox="0 0 680 150" preserveAspectRatio="none" style="display:block">
+                  <defs>
+                    <linearGradient id="qb-area" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#3cc5ab" stop-opacity="0.35"></stop>
+                      <stop offset="100%" stop-color="#3cc5ab" stop-opacity="0.02"></stop>
+                    </linearGradient>
+                  </defs>
+                  <line x1="0" y1="1" x2="680" y2="1" stroke="rgba(255,255,255,0.06)" stroke-width="1"></line>
+                  <line x1="0" y1="50" x2="680" y2="50" stroke="rgba(255,255,255,0.05)" stroke-width="1"></line>
+                  <line x1="0" y1="100" x2="680" y2="100" stroke="rgba(255,255,255,0.05)" stroke-width="1"></line>
+                  <line x1="0" y1="149" x2="680" y2="149" stroke="rgba(255,255,255,0.08)" stroke-width="1"></line>
+                  <polyline points="6,136 50,126 94,118 138,100 182,94 226,72 270,63 314,40 330,30" fill="none" stroke="rgba(150,155,166,0.55)" stroke-width="1.5"></polyline>
+                  <polygon points="348,150 348,134 392,123 436,108 480,95 524,82 568,74 612,54 656,44 674,18 674,150" fill="url(#qb-area)"></polygon>
+                  <polyline points="348,134 392,123 436,108 480,95 524,82 568,74 612,54 656,44 674,18" fill="none" stroke="#3cc5ab" stroke-width="1.8"></polyline>
+                  <circle cx="674" cy="18" r="3" fill="#3cc5ab"></circle>
+                </svg>
+                <div style="display:flex;gap:16px">
+                  <div style="font-size:10px;color:#6a7078"><span style="display:inline-block;width:8px;height:2px;background:rgba(150,155,166,0.55);vertical-align:middle;margin-right:5px"></span>previous period</div>
+                  <div style="font-size:10px;color:#6a7078"><span style="display:inline-block;width:8px;height:2px;background:#3cc5ab;vertical-align:middle;margin-right:5px"></span>current period</div>
+                </div>
+                </sc-if>
+              </sc-if>
+              <sc-if value="{{det.noHistory}}" hint-placeholder-val="{{false}}">
+                <div style="height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px">
+                  <div style="font-size:12px;color:#969ba6">Not enough history yet</div>
+                  <div style="font-size:11px;color:#6a7078">QuotaBar charts usage once it has a full day of samples.</div>
+                </div>
+              </sc-if>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{showReport}}" hint-placeholder-val="{{false}}">
+          <div style="padding:24px;display:flex;flex-direction:column;gap:16px">
+            <div style="font-size:21px;font-weight:700;color:#eceef2">Subscriptions</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px">
+              <div style="background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:14px 16px">
+                <div style="font-size:11px;color:#6a7078;margin-bottom:4px">Total spend</div>
+                <div style="font-size:24px;font-weight:700;color:#eceef2;font-variant-numeric:tabular-nums">$150.00<span style="font-size:12px;font-weight:500;color:#969ba6">/mo</span></div>
+              </div>
+              <div style="background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:14px 16px">
+                <div style="font-size:11px;color:#6a7078;margin-bottom:4px">Average utilisation</div>
+                <div style="font-size:24px;font-weight:700;color:#eceef2;font-variant-numeric:tabular-nums">32%</div>
+              </div>
+              <div style="background:rgba(226,161,61,0.08);border:1px solid rgba(226,161,61,0.25);border-radius:12px;padding:14px 16px">
+                <div style="font-size:11px;color:#e2a13d;margin-bottom:4px">Recoverable</div>
+                <div style="font-size:24px;font-weight:700;color:#e2a13d;font-variant-numeric:tabular-nums">≈$30.00<span style="font-size:12px;font-weight:500;color:#e2a13d;opacity:0.7">/mo</span></div>
+              </div>
+            </div>
+            <div style="background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.07);border-radius:12px;overflow:hidden">
+              <div style="display:grid;grid-template-columns:1.3fr 1.1fr 0.7fr 1.6fr 0.7fr 1.6fr;gap:12px;padding:10px 16px;border-bottom:1px solid rgba(255,255,255,0.07)">
+                <div style="font-size:10px;font-weight:700;letter-spacing:0.07em;color:#6a7078">PROVIDER</div>
+                <div style="font-size:10px;font-weight:700;letter-spacing:0.07em;color:#6a7078">PLAN</div>
+                <div style="font-size:10px;font-weight:700;letter-spacing:0.07em;color:#6a7078">PRICE</div>
+                <div style="font-size:10px;font-weight:700;letter-spacing:0.07em;color:#6a7078">UTILISATION · AVG / PEAK</div>
+                <div style="font-size:10px;font-weight:700;letter-spacing:0.07em;color:#6a7078">PERIODS</div>
+                <div style="font-size:10px;font-weight:700;letter-spacing:0.07em;color:#6a7078">VERDICT</div>
+              </div>
+              <sc-for list="{{subs}}" as="s" hint-placeholder-count="4">
+                <div style="display:grid;grid-template-columns:1.3fr 1.1fr 0.7fr 1.6fr 0.7fr 1.6fr;gap:12px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,0.05);align-items:center">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <div style="width:20px;height:20px;border-radius:6px;background:{{s.brand}};display:flex;align-items:center;justify-content:center;flex:none"><div style="width:12px;height:12px;filter:brightness(0) invert(1);background:{{s.logo}}"></div></div>
+                    <div style="font-size:13px;font-weight:600;color:#eceef2">{{s.name}}</div>
+                  </div>
+                  <div style="font-size:12px;color:#b6bac2">{{s.plan}}</div>
+                  <div style="font-size:12px;color:#b6bac2;font-variant-numeric:tabular-nums">{{s.price}}</div>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <div style="flex:1;position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,0.07)">
+                      <div style="position:absolute;inset:0 auto 0 0;width:{{s.avg}};border-radius:3px;background:rgba(150,155,166,0.5)"></div>
+                      <div style="position:absolute;left:{{s.peak}};top:-2px;width:2px;height:10px;border-radius:1px;background:#eceef2"></div>
+                    </div>
+                    <div style="font-size:11px;color:#969ba6;font-variant-numeric:tabular-nums;width:64px">{{s.utilText}}</div>
+                  </div>
+                  <div style="font-size:12px;color:#969ba6;font-variant-numeric:tabular-nums">{{s.periods}}</div>
+                  <div style="display:flex;flex-direction:column;gap:2px;align-items:flex-start">
+                    <div style="font-size:10px;font-weight:700;color:{{s.vC}};background:{{s.vBg}};border-radius:5px;padding:3px 8px;letter-spacing:0.04em">{{s.verdict}}</div>
+                    <div style="font-size:10.5px;color:#6a7078">{{s.vNote}}</div>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+            <div style="font-size:11px;color:#6a7078">Prices come only from what you enter in Settings — nothing is fetched or guessed. Verdicts use completed billing periods only.</div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{showContext}}" hint-placeholder-val="{{false}}">
+          <div style="padding:24px;display:flex;flex-direction:column;gap:16px">
+            <div style="display:flex;align-items:baseline;justify-content:space-between">
+              <div style="font-size:21px;font-weight:700;color:#eceef2">Context</div>
+              <div style="font-size:11px;color:#6a7078">Estimated from file sizes · measured when the CLI reports it</div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px">
+              <div style="background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:14px 16px">
+                <div style="font-size:11px;color:#6a7078;margin-bottom:4px">Before you type</div>
+                <div style="font-size:24px;font-weight:700;color:#eceef2;font-variant-numeric:tabular-nums">~70.7k <span style="font-size:12px;font-weight:500;color:#969ba6">tok</span></div>
+              </div>
+              <div style="background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:14px 16px">
+                <div style="font-size:11px;color:#6a7078;margin-bottom:4px">Only if invoked</div>
+                <div style="font-size:24px;font-weight:700;color:#eceef2;font-variant-numeric:tabular-nums">~24.1k <span style="font-size:12px;font-weight:500;color:#969ba6">tok</span></div>
+              </div>
+              <div style="background:rgba(226,161,61,0.08);border:1px solid rgba(226,161,61,0.25);border-radius:12px;padding:14px 16px">
+                <div style="font-size:11px;color:#e2a13d;margin-bottom:4px">Unused MCP servers</div>
+                <div style="font-size:24px;font-weight:700;color:#e2a13d;font-variant-numeric:tabular-nums">2 <span style="font-size:12px;font-weight:500;opacity:0.7">in 30 days</span></div>
+              </div>
+            </div>
+            <div style="display:flex;gap:4px;background:rgba(255,255,255,0.05);border-radius:8px;padding:3px;align-self:flex-start">
+              <sc-for list="{{ctxTabs}}" as="t" hint-placeholder-count="5">
+                <div onClick="{{t.on}}" style="font-size:12px;font-weight:{{t.wt}};color:{{t.c}};background:{{t.bg}};border-radius:6px;padding:5px 13px;cursor:pointer">{{t.label}}</div>
+              </sc-for>
+            </div>
+            <div style="background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.07);border-radius:12px;overflow:hidden">
+              <sc-for list="{{ctxRows}}" as="c" hint-placeholder-count="5">
+                <div style="display:flex;align-items:center;gap:11px;padding:11px 16px;border-bottom:1px solid rgba(255,255,255,0.05)">
+                  <div style="width:20px;height:20px;border-radius:6px;background:{{c.brand}};display:flex;align-items:center;justify-content:center;flex:none"><div style="width:12px;height:12px;filter:brightness(0) invert(1);background:{{c.logo}}"></div></div>
+                  <div style="flex:1;display:flex;flex-direction:column;gap:1px">
+                    <div style="font-size:13px;font-weight:600;color:#eceef2">{{c.name}}</div>
+                    <div style="font-size:11px;color:#6a7078">{{c.detail}}</div>
+                  </div>
+                  <div style="width:130px;position:relative;height:5px;border-radius:3px;background:rgba(255,255,255,0.07)">
+                    <div style="position:absolute;inset:0 auto 0 0;width:{{c.barW}};border-radius:3px;background:rgba(60,197,171,0.6)"></div>
+                  </div>
+                  <div style="width:80px;text-align:right;font-size:11px;font-variant-numeric:tabular-nums;color:#b6bac2">{{c.cost}}</div>
+                  <div style="width:60px;text-align:right;font-size:10.5px;color:{{c.lastC}}">{{c.last}}</div>
+                </div>
+              </sc-for>
+            </div>
+            <div style="font-size:11px;color:#6a7078">Nothing is called unused without evidence — enable session-log scanning in Settings → Context.</div>
+          </div>
+        </sc-if>
+
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:36px;align-items:flex-start;flex-wrap:wrap">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="font:600 11px ui-monospace,Menlo,monospace;color:#5a5f6b">3 · SETTINGS — System Settings pattern; panes are clickable</div>
+      <div style="width:680px;height:520px;border-radius:12px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.08);display:flex;background:#14161c">
+        <div style="width:186px;flex:none;background:rgba(255,255,255,0.025);border-right:1px solid rgba(255,255,255,0.07);box-sizing:border-box;display:flex;flex-direction:column">
+          <div style="display:flex;gap:8px;padding:14px 14px 16px">
+            <div style="width:12px;height:12px;border-radius:50%;background:#ff5f57"></div>
+            <div style="width:12px;height:12px;border-radius:50%;background:#febc2e"></div>
+            <div style="width:12px;height:12px;border-radius:50%;background:#28c840"></div>
+          </div>
+          <sc-for list="{{setNav}}" as="n" hint-placeholder-count="5">
+            <div style="padding:0 8px 2px">
+              <div onClick="{{n.on}}" style="display:flex;align-items:center;gap:9px;padding:6px 9px;border-radius:7px;background:{{n.bg}};cursor:pointer">
+                <div style="width:20px;height:20px;border-radius:6px;background:{{n.iconBg}};display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;flex:none">{{n.glyph}}</div>
+                <div style="font-size:13px;font-weight:{{n.wt}};color:#eceef2">{{n.label}}</div>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="flex:1;overflow-y:auto;padding:20px 22px;box-sizing:border-box">
+
+          <sc-if value="{{setGeneral}}" hint-placeholder-val="{{true}}">
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <div style="font-size:16px;font-weight:700;color:#eceef2">General</div>
+              <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:10px;overflow:hidden">
+                <div style="padding:11px 14px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.06)">
+                  <div style="font-size:13px;color:#eceef2">Refresh every</div>
+                  <div style="font-size:12px;color:#eceef2;background:rgba(255,255,255,0.09);border-radius:6px;padding:3px 10px">5 minutes ⌄</div>
+                </div>
+                <div style="padding:11px 14px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.06)">
+                  <div style="font-size:13px;color:#eceef2">Open at login</div>
+                  <div onClick="{{tg.login}}" style="width:38px;height:22px;border-radius:11px;background:{{tv.loginBg}};display:flex;align-items:center;justify-content:{{tv.loginJ}};padding:2px;box-sizing:border-box;cursor:pointer"><div style="width:18px;height:18px;border-radius:50%;background:#fff"></div></div>
+                </div>
+                <div style="padding:11px 14px;display:flex;justify-content:space-between;align-items:center">
+                  <div style="font-size:13px;color:#eceef2">Menu bar shows</div>
+                  <div style="display:flex;gap:3px;background:rgba(255,255,255,0.07);border-radius:7px;padding:2px">
+                    <sc-for list="{{segOpts}}" as="o" hint-placeholder-count="3">
+                      <div onClick="{{o.on}}" style="font-size:11px;font-weight:{{o.wt}};color:{{o.c}};background:{{o.bg}};border-radius:5px;padding:3px 10px;cursor:pointer">{{o.label}}</div>
+                    </sc-for>
+                  </div>
+                </div>
+              </div>
+              <div style="font-size:11px;color:#6a7078">The menu-bar item always shows the worst window across providers.</div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{setAlerts}}" hint-placeholder-val="{{false}}">
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <div style="font-size:16px;font-weight:700;color:#eceef2">Alerts</div>
+              <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:10px;overflow:hidden">
+                <div style="padding:11px 14px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.06)">
+                  <div style="font-size:13px;color:#eceef2">Warn me before I run out</div>
+                  <div onClick="{{tg.alerts}}" style="width:38px;height:22px;border-radius:11px;background:{{tv.alertsBg}};display:flex;align-items:center;justify-content:{{tv.alertsJ}};padding:2px;box-sizing:border-box;cursor:pointer"><div style="width:18px;height:18px;border-radius:50%;background:#fff"></div></div>
+                </div>
+                <div style="padding:11px 14px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid rgba(255,255,255,0.06)">
+                  <div style="display:flex;justify-content:space-between"><div style="font-size:13px;color:#eceef2">Alert threshold</div><div style="font-size:12px;font-weight:600;color:#3cc5ab;font-variant-numeric:tabular-nums">{{thText}}</div></div>
+                  <div style="position:relative;height:16px;display:flex;align-items:center">
+                    <div style="width:100%;height:4px;border-radius:2px;background:rgba(255,255,255,0.09)"></div>
+                    <div style="position:absolute;left:0;width:{{thPos}};height:4px;border-radius:2px;background:#3cc5ab"></div>
+                    <div style="position:absolute;left:{{thPos}};width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.4);transform:translateX(-8px)"></div>
+                  </div>
+                </div>
+                <div style="padding:11px 14px;display:flex;justify-content:space-between;align-items:center">
+                  <div style="display:flex;flex-direction:column;gap:1px">
+                    <div style="font-size:13px;color:#eceef2">Forecast alerts</div>
+                    <div style="font-size:11px;color:#6a7078">Warn when the burn rate will empty a window before it resets</div>
+                  </div>
+                  <div onClick="{{tg.fc}}" style="width:38px;height:22px;border-radius:11px;background:{{tv.fcBg}};display:flex;align-items:center;justify-content:{{tv.fcJ}};padding:2px;box-sizing:border-box;cursor:pointer;flex:none"><div style="width:18px;height:18px;border-radius:50%;background:#fff"></div></div>
+                </div>
+              </div>
+              <div style="font-size:12px;font-weight:600;color:#969ba6">Per provider</div>
+              <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:10px;overflow:hidden">
+                <sc-for list="{{provToggles}}" as="p" hint-placeholder-count="4">
+                  <div style="padding:9px 14px;display:flex;align-items:center;gap:9px;border-bottom:1px solid rgba(255,255,255,0.05)">
+                    <div style="width:18px;height:18px;border-radius:5px;background:{{p.brand}};display:flex;align-items:center;justify-content:center;flex:none"><div style="width:11px;height:11px;filter:brightness(0) invert(1);background:{{p.logo}}"></div></div>
+                    <div style="font-size:13px;color:#eceef2;flex:1">{{p.name}}</div>
+                    <div onClick="{{p.on}}" style="width:38px;height:22px;border-radius:11px;background:{{p.bg}};display:flex;align-items:center;justify-content:{{p.j}};padding:2px;box-sizing:border-box;cursor:pointer"><div style="width:18px;height:18px;border-radius:50%;background:#fff"></div></div>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{setProviders}}" hint-placeholder-val="{{false}}">
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <div style="font-size:16px;font-weight:700;color:#eceef2">Providers</div>
+              <div style="font-size:11px;color:#6a7078;margin-top:-8px">Plans and prices power the subscription report. Nothing is fetched or guessed.</div>
+              <sc-for list="{{provRows}}" as="p" hint-placeholder-count="4">
+                <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:10px;padding:11px 14px;display:flex;align-items:center;gap:10px">
+                  <div style="width:22px;height:22px;border-radius:6px;background:{{p.brand}};display:flex;align-items:center;justify-content:center;flex:none"><div style="width:13px;height:13px;filter:brightness(0) invert(1);background:{{p.logo}}"></div></div>
+                  <div style="flex:1;display:flex;flex-direction:column;gap:1px">
+                    <div style="font-size:13px;font-weight:600;color:#eceef2">{{p.name}}</div>
+                    <div style="font-size:10.5px;color:{{p.stateC}}">{{p.state}}</div>
+                  </div>
+                  <div style="font-size:12px;color:#b6bac2;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);border-radius:6px;padding:4px 10px;min-width:72px">{{p.plan}}</div>
+                  <div style="font-size:12px;color:#b6bac2;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);border-radius:6px;padding:4px 10px;min-width:64px;text-align:right;font-variant-numeric:tabular-nums">{{p.price}}</div>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{setContext}}" hint-placeholder-val="{{false}}">
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <div style="font-size:16px;font-weight:700;color:#eceef2">Context</div>
+              <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:10px;padding:11px 14px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+                <div style="display:flex;flex-direction:column;gap:4px">
+                  <div style="font-size:13px;color:#eceef2">Detect unused MCP servers</div>
+                  <div style="font-size:11px;line-height:1.5;color:#6a7078">Reads your Claude Code session logs to see which tools you actually call. Only tool names, timestamps and token totals are kept — message text never leaves that step, and nothing is included in a support export.</div>
+                </div>
+                <div onClick="{{tg.ev}}" style="width:38px;height:22px;border-radius:11px;background:{{tv.evBg}};display:flex;align-items:center;justify-content:{{tv.evJ}};padding:2px;box-sizing:border-box;cursor:pointer;flex:none"><div style="width:18px;height:18px;border-radius:50%;background:#fff"></div></div>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{setUpdates}}" hint-placeholder-val="{{false}}">
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <div style="font-size:16px;font-weight:700;color:#eceef2">Updates</div>
+              <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:10px;overflow:hidden">
+                <div style="padding:11px 14px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.06)">
+                  <div style="font-size:13px;color:#eceef2">Check for updates automatically</div>
+                  <div onClick="{{tg.auto}}" style="width:38px;height:22px;border-radius:11px;background:{{tv.autoBg}};display:flex;align-items:center;justify-content:{{tv.autoJ}};padding:2px;box-sizing:border-box;cursor:pointer"><div style="width:18px;height:18px;border-radius:50%;background:#fff"></div></div>
+                </div>
+                <div style="padding:11px 14px;display:flex;justify-content:space-between;align-items:center">
+                  <div style="display:flex;flex-direction:column;gap:1px">
+                    <div style="font-size:13px;color:#eceef2">Version 2.1.0 (214)</div>
+                    <div style="font-size:11px;color:#37b992">Up to date</div>
+                  </div>
+                  <div style="font-size:12px;color:#eceef2;background:rgba(255,255,255,0.09);border-radius:6px;padding:4px 12px;cursor:pointer">Check Now</div>
+                </div>
+              </div>
+            </div>
+          </sc-if>
+
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="font:600 11px ui-monospace,Menlo,monospace;color:#5a5f6b">4 · ONBOARDING — three steps, clickable</div>
+      <div style="width:560px;height:420px;border-radius:12px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.08);display:flex;background:#14161c;position:relative">
+        <div style="position:absolute;top:12px;left:12px;display:flex;gap:8px;z-index:2">
+          <div style="width:12px;height:12px;border-radius:50%;background:#ff5f57"></div>
+          <div style="width:12px;height:12px;border-radius:50%;background:#febc2e"></div>
+          <div style="width:12px;height:12px;border-radius:50%;background:#28c840"></div>
+        </div>
+        <div style="width:180px;flex:none;background:linear-gradient(170deg,rgba(60,197,171,0.14),rgba(60,197,171,0.03));border-right:1px solid rgba(255,255,255,0.06);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px">
+          <div style="width:52px;height:52px;border-radius:13px;background:linear-gradient(160deg,#2ea78f,#1f7f6c);display:flex;align-items:flex-end;justify-content:center;gap:3px;padding-bottom:13px;box-sizing:border-box;box-shadow:0 10px 26px rgba(31,127,108,0.4)">
+            <div style="width:5px;height:9px;border-radius:1.5px;background:rgba(255,255,255,0.95)"></div>
+            <div style="width:5px;height:15px;border-radius:1.5px;background:rgba(255,255,255,0.95)"></div>
+            <div style="width:5px;height:21px;border-radius:1.5px;background:rgba(255,255,255,0.95)"></div>
+          </div>
+          <div style="font-size:15px;font-weight:700;color:#eceef2">QuotaBar</div>
+          <div style="font-size:11px;color:#969ba6;text-align:center;padding:0 18px;line-height:1.5">See your AI quota before you hit it.</div>
+        </div>
+        <div style="flex:1;padding:28px 26px 20px;display:flex;flex-direction:column;box-sizing:border-box">
+          <div style="display:flex;gap:6px;justify-content:flex-end">
+            <sc-for list="{{obDots}}" as="d" hint-placeholder-count="3">
+              <div onClick="{{d.on}}" style="width:20px;height:4px;border-radius:2px;background:{{d.c}};cursor:pointer"></div>
+            </sc-for>
+          </div>
+          <div style="flex:1;display:flex;flex-direction:column;gap:12px;padding-top:16px">
+            <sc-if value="{{ob0}}" hint-placeholder-val="{{true}}">
+              <div style="font-size:19px;font-weight:700;color:#eceef2">Private by design</div>
+              <div style="display:flex;flex-direction:column;gap:10px">
+                <div style="display:flex;gap:10px;align-items:flex-start"><div style="width:6px;height:6px;border-radius:50%;background:#3cc5ab;margin-top:5px;flex:none"></div><div style="font-size:13px;line-height:1.45;color:#dfe2e8">Your usage history stays on this Mac. No telemetry, no analytics, no account.</div></div>
+                <div style="display:flex;gap:10px;align-items:flex-start"><div style="width:6px;height:6px;border-radius:50%;background:#3cc5ab;margin-top:5px;flex:none"></div><div style="font-size:13px;line-height:1.45;color:#dfe2e8">Your prompts and code are never read — only quota numbers and timestamps.</div></div>
+                <div style="display:flex;gap:10px;align-items:flex-start"><div style="width:6px;height:6px;border-radius:50%;background:#3cc5ab;margin-top:5px;flex:none"></div><div style="font-size:13px;line-height:1.45;color:#dfe2e8">One outbound host: api.anthropic.com, for your own Claude usage. The rest is local.</div></div>
+              </div>
+              <div style="font-size:11px;color:#6a7078">Every claim is verifiable — see docs/trust.md for the commands.</div>
+            </sc-if>
+            <sc-if value="{{ob1}}" hint-placeholder-val="{{false}}">
+              <div style="font-size:19px;font-weight:700;color:#eceef2">Found on this Mac</div>
+              <sc-for list="{{obProv}}" as="p" hint-placeholder-count="4">
+                <div style="display:flex;align-items:center;gap:9px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px 11px">
+                  <div style="width:20px;height:20px;border-radius:6px;background:{{p.brand}};display:flex;align-items:center;justify-content:center;flex:none"><div style="width:12px;height:12px;filter:brightness(0) invert(1);background:{{p.logo}}"></div></div>
+                  <div style="font-size:13px;font-weight:600;color:#eceef2;flex:1">{{p.name}}</div>
+                  <div style="font-size:10px;font-weight:600;color:{{p.cC}};background:{{p.cBg}};border-radius:5px;padding:3px 8px">{{p.chip}}</div>
+                </div>
+              </sc-for>
+              <div style="font-size:11px;color:#6a7078">Gemini publishes no quota, so its figures are always an estimate.</div>
+            </sc-if>
+            <sc-if value="{{ob2}}" hint-placeholder-val="{{false}}">
+              <div style="font-size:19px;font-weight:700;color:#eceef2">Warn me before it matters</div>
+              <div style="font-size:13px;line-height:1.5;color:#dfe2e8">At most one notification per provider per reset, and never on an estimated number.</div>
+              <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:10px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start">
+                <div style="width:28px;height:28px;border-radius:7px;background:linear-gradient(160deg,#2ea78f,#1f7f6c);flex:none;display:flex;align-items:flex-end;justify-content:center;gap:1.5px;padding-bottom:7px;box-sizing:border-box">
+                  <div style="width:3px;height:5px;border-radius:1px;background:rgba(255,255,255,0.95)"></div>
+                  <div style="width:3px;height:8px;border-radius:1px;background:rgba(255,255,255,0.95)"></div>
+                  <div style="width:3px;height:11px;border-radius:1px;background:rgba(255,255,255,0.95)"></div>
+                </div>
+                <div><div style="font-size:12px;font-weight:600;color:#eceef2">Claude · 5-hour window at 85%</div><div style="font-size:11px;color:#969ba6">On pace to run out 39m before reset.</div></div>
+              </div>
+              <div style="display:flex;gap:10px">
+                <div onClick="{{obNext}}" style="font-size:12px;font-weight:600;color:#fff;background:#3478f6;border-radius:6px;padding:6px 16px;cursor:pointer">Enable alerts</div>
+                <div onClick="{{obNext}}" style="font-size:12px;color:#dfe2e8;background:rgba(255,255,255,0.09);border-radius:6px;padding:6px 16px;cursor:pointer">Not now</div>
+              </div>
+            </sc-if>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div onClick="{{obBack}}" style="font-size:12px;color:{{obBackC}};cursor:pointer">Back</div>
+            <sc-if value="{{obShowNext}}" hint-placeholder-val="{{true}}">
+              <div onClick="{{obNext}}" style="font-size:12px;font-weight:600;color:#fff;background:#3478f6;border-radius:6px;padding:6px 18px;cursor:pointer">Continue</div>
+            </sc-if>
+            <sc-if value="{{obShowDone}}" hint-placeholder-val="{{false}}">
+              <div style="font-size:12px;font-weight:600;color:#fff;background:#3478f6;border-radius:6px;padding:6px 18px;cursor:pointer">Open Dashboard</div>
+            </sc-if>
+          </div>
+        </div>
+      </div>
+      <div style="max-width:560px;font-size:12px;line-height:1.6;color:#6a7078;padding-top:8px">
+        <b style="color:#969ba6">Next steps:</b> pick which new ideas to keep (Overview home, forecast ghost, per-provider alerts, menu-bar display modes, spend summary) · light mode pass · hover/keyboard states for the rail · then a SwiftUI handoff spec with exact tokens.
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;threshold&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;default&quot;:85,&quot;min&quot;:50,&quot;max&quot;:95,&quot;step&quot;:5,&quot;unit&quot;:&quot;%&quot;,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Gauge&quot;},&quot;forecastGhost&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Gauge&quot;},&quot;compactPopover&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Popover&quot;}}">
+class Component extends DCLogic {
+  state = {
+    screen: 'overview', ctxTab: 'top', setTab: 'general', obPage: 0, seg: 0, histTab: 'day',
+    tg: { login:false, alerts:true, fc:true, ev:false, auto:true, pClaude:true, pCodex:true, pGrok:false, pGemini:false }
+  };
+
+  renderVals() {
+    const TH = this.props.threshold ?? 85;
+    const GH = this.props.forecastGhost ?? true;
+    const compact = this.props.compactPopover ?? false;
+    const L = { claude:"url('assets/logos/claude.png') center/contain no-repeat", codex:"url('assets/logos/codex.png') center/contain no-repeat", grok:"url('assets/logos/grok.png') center/contain no-repeat", gemini:"url('assets/logos/gemini.png') center/contain no-repeat" };
+    const B = { claude:'#d97757', codex:'#10a37f', grok:'#63636d', gemini:'#4c8df6' };
+    const N = { claude:'Claude', codex:'Codex', grok:'Grok', gemini:'Gemini' };
+    const OK='#37b992', WATCH='#e2a13d', CRIT='#e35d55', SUB='#969ba6', FAINT='#6a7078';
+    const zone = p => p >= TH ? CRIT : p >= 60 ? WATCH : OK;
+    const s = this.state.screen;
+    const go = k => () => this.setState({screen:k});
+
+    const W = {
+      claude: [
+        {label:'5h', title:'5-HOUR WINDOW', pct:95, proj:100, pctText:'95%', reset:'45m', note:'Empty in ~40m — 39m before reset', noteC:CRIT, rate:'6.5%/h', safe:'≤4.1%/h'},
+        {label:'week', title:'WEEK WINDOW', pct:64, proj:72, pctText:'64%', reset:'4d', note:'On pace · 12% spare at reset', noteC:SUB, rate:'1.8%/h', safe:'≤2.4%/h'}],
+      codex: [
+        {label:'5h', title:'5-HOUR WINDOW', pct:12, proj:22, pctText:'12%', reset:'2h', note:'On pace · 74% spare at reset', noteC:SUB, rate:'2.1%/h', safe:'≤17.6%/h'},
+        {label:'week', title:'WEEK WINDOW', pct:28, proj:30, pctText:'28%', reset:'5d', note:'No meaningful burn', noteC:SUB, rate:'0.2%/h', safe:'≤9.8%/h'}],
+      grok: [
+        {label:'week', title:'WEEK WINDOW', pct:34, proj:37, pctText:'34%', reset:'3d', note:'On pace · 41% spare at reset', noteC:SUB, rate:'0.9%/h', safe:'≤1.5%/h'}],
+      gemini: [
+        {label:'~day', title:'~DAY WINDOW (ESTIMATED)', pct:41, proj:null, pctText:'~41%', reset:'9h', note:'Estimated — no forecast on inferred numbers', noteC:FAINT, rate:null, safe:null}]
+    };
+    const worst = { claude:95, codex:28, grok:34, gemini:41 };
+    const worstT = { claude:'95%', codex:'28%', grok:'34%', gemini:'~41%' };
+
+    const mkBar = w => ({
+      fill: w.pct+'%', ghost: (GH && w.proj!=null ? w.proj : w.pct)+'%',
+      tick: TH+'%', color: zone(w.pct)
+    });
+
+    const keys = ['claude','codex','grok','gemini'];
+    const pop = keys.map((k,i) => ({
+      name:N[k], brand:B[k], logo:L[k], worst:worstT[k], worstC:zone(worst[k]),
+      div: i<3,
+      windows: W[k].map(w => ({...w, ...mkBar(w), reset:'in '+w.reset, showNote: !compact}))
+    }));
+
+    const bars = [
+      {text:'41%', iconC:'rgba(236,238,242,0.9)', iconC2:'rgba(236,238,242,0.9)', textC:'#eceef2', bg:'transparent', caption:'Calm — worst window under 60%'},
+      {text:'72%', iconC:'#e2a13d', iconC2:'#e2a13d', textC:'#e2a13d', bg:'transparent', caption:'Caution — a window past 60%'},
+      {text:'95%', iconC:'#e35d55', iconC2:'#e35d55', textC:'#e35d55', bg:'rgba(227,93,85,0.16)', caption:'Critical — past threshold, or forecast to run dry'},
+      {text:'—', iconC:'rgba(236,238,242,0.4)', iconC2:'rgba(236,238,242,0.4)', textC:'#8b8f99', bg:'transparent', caption:'No data — nothing implies zero usage'}
+    ];
+
+    const errRows = [
+      {name:'Claude', brand:B.claude, logo:L.claude, chip:'Needs login', chipC:'#e2a13d', chipBg:'rgba(226,161,61,0.13)', hint:'Open Claude Code and sign in — QuotaBar reads its token'},
+      {name:'Codex', brand:B.codex, logo:L.codex, chip:'Not installed', chipC:'#969ba6', chipBg:'rgba(255,255,255,0.07)', hint:'codex CLI not found on PATH'},
+      {name:'Grok', brand:B.grok, logo:L.grok, chip:'Unavailable', chipC:'#e2a13d', chipBg:'rgba(226,161,61,0.13)', hint:'No billing info in grok logs yet — run one prompt'},
+      {name:'Gemini', brand:B.gemini, logo:L.gemini, chip:'Not installed', chipC:'#969ba6', chipBg:'rgba(255,255,255,0.07)', hint:'gemini CLI not found on PATH'}
+    ];
+
+    const nav1 = [{key:'overview', label:'Overview'}].map(n => ({
+      ...n, on:go(n.key), bg: s===n.key?'rgba(60,197,171,0.14)':'transparent', wt: s===n.key?'600':'400'
+    }));
+    const rail = keys.map(k => ({
+      name:N[k], brand:B[k], logo:L[k], pct:worstT[k], pctC:zone(worst[k]), on:go(k),
+      bg: s===k?'rgba(255,255,255,0.07)':'transparent', wt: s===k?'600':'400'
+    }));
+    const nav2 = [{key:'report', label:'Subscriptions', glyph:'$'}, {key:'context', label:'Context', glyph:'{}'}].map(n => ({
+      ...n, on:go(n.key), bg: s===n.key?'rgba(255,255,255,0.07)':'transparent', wt: s===n.key?'600':'400'
+    }));
+
+    const cards = keys.map(k => {
+      const w0 = W[k].reduce((a,b)=>a.pct>b.pct?a:b);
+      return { name:N[k], brand:B[k], logo:L[k], worst:worstT[k], worstC:zone(worst[k]),
+        ...mkBar(w0), note:w0.note, noteC:w0.noteC, reset:'resets in '+w0.reset, on:go(k) };
+    });
+
+    const resets = [
+      {in:'45m', label:'Claude · 5-hour window', c:CRIT, at:'10:26'},
+      {in:'2h', label:'Codex · 5-hour window', c:OK, at:'11:41'},
+      {in:'9h', label:'Gemini · daily (estimated)', c:OK, at:'18:41'},
+      {in:'3d', label:'Grok · week window', c:OK, at:'Thu'}
+    ];
+
+    const isProvider = !!W[s];
+    const pills = {
+      claude:{t:'5h at 95% — runs out early', c:CRIT}, codex:{t:'On pace', c:OK},
+      grok:{t:'On pace', c:OK}, gemini:{t:'Estimated', c:SUB}
+    };
+    const det = isProvider ? {
+      name:N[s], brand:B[s], logo:L[s], pill:pills[s].t, pillC:pills[s].c, pillBg:pills[s].c+'24',
+      hasHistory:s==='claude', noHistory:s!=='claude',
+      windows: W[s].map(w => ({...w, ...mkBar(w), reset:'resets in '+w.reset,
+        big:(w.pctText.startsWith('~')?'~':'')+w.pct, unit:w.pctText.startsWith('~')?'% est.':'%', hasPace:!!w.rate}))
+    } : {windows:[], name:'', brand:'#262a33', logo:'', pill:'', pillC:'', pillBg:'', hasHistory:false, noHistory:false};
+
+    const subs = [
+      {name:'Claude', brand:B.claude, logo:L.claude, plan:'Max 5×', price:'$100.00', avg:'71%', peak:'92%', utilText:'71 / 92%', periods:'3', verdict:'KEEP', vC:OK, vBg:'rgba(55,185,146,0.13)', vNote:'Well matched'},
+      {name:'Codex', brand:B.codex, logo:L.codex, plan:'Plus', price:'$20.00', avg:'22%', peak:'41%', utilText:'22 / 41%', periods:'3', verdict:'DOWNGRADE', vC:WATCH, vBg:'rgba(226,161,61,0.13)', vNote:'A smaller plan would do'},
+      {name:'Grok', brand:B.grok, logo:L.grok, plan:'SuperGrok', price:'$30.00', avg:'4%', peak:'9%', utilText:'4 / 9%', periods:'2', verdict:'CANCEL', vC:CRIT, vBg:'rgba(227,93,85,0.13)', vNote:'Saves $30.00/mo'},
+      {name:'Gemini', brand:B.gemini, logo:L.gemini, plan:'—', price:'—', avg:'0%', peak:'0%', utilText:'—', periods:'1', verdict:'NEEDS DATA', vC:SUB, vBg:'rgba(255,255,255,0.07)', vNote:'1 completed period'}
+    ];
+
+    const ct = this.state.ctxTab;
+    const ctxTabs = [
+      {key:'top', label:'Largest'}, {key:'skills', label:'Skills'}, {key:'plugins', label:'Plugins'},
+      {key:'mcp', label:'MCP servers'}, {key:'instr', label:'Instructions'}
+    ].map(t => ({...t, on:()=>this.setState({ctxTab:t.key}),
+      bg: ct===t.key?'rgba(255,255,255,0.12)':'transparent', c: ct===t.key?'#eceef2':'#969ba6', wt: ct===t.key?'600':'400'}));
+    const bar = tok => Math.min(100, tok/83*100)+'%';
+    const ctxData = {
+      top: [
+        {name:'CLAUDE.md', detail:'~/.claude/CLAUDE.md', cost:'~8.3k tok', tok:83, last:'', brand:B.claude, logo:L.claude},
+        {name:'AGENTS.md', detail:'~/AGENTS.md', cost:'~6.1k tok', tok:61, last:'', brand:B.codex, logo:L.codex},
+        {name:'superpowers', detail:'~/.claude/skills/superpowers/SKILL.md', cost:'~4.9k tok', tok:49, last:'2d ago', brand:B.claude, logo:L.claude},
+        {name:'pdf-tools', detail:'~/.claude/skills/pdf-tools/SKILL.md', cost:'~3.3k tok', tok:33, last:'6d ago', brand:B.claude, logo:L.claude},
+        {name:'GEMINI.md', detail:'~/.gemini/GEMINI.md', cost:'~1.9k tok', tok:19, last:'', brand:B.gemini, logo:L.gemini}],
+      skills: [
+        {name:'superpowers', detail:'~/.claude/skills/superpowers/SKILL.md', cost:'~4.9k tok', tok:49, last:'2d ago', brand:B.claude, logo:L.claude},
+        {name:'pdf-tools', detail:'~/.claude/skills/pdf-tools/SKILL.md', cost:'~3.3k tok', tok:33, last:'6d ago', brand:B.claude, logo:L.claude},
+        {name:'commit-helper', detail:'~/.claude/skills/commit-helper/SKILL.md', cost:'~1.2k tok', tok:12, last:'41d ago', brand:B.claude, logo:L.claude}],
+      plugins: [
+        {name:'code-review', detail:'~/.claude/plugins/code-review', cost:'~2.8k tok', tok:28, last:'1d ago', brand:B.claude, logo:L.claude},
+        {name:'docs-writer', detail:'~/.claude/plugins/docs-writer', cost:'~1.4k tok', tok:14, last:'12d ago', brand:B.claude, logo:L.claude}],
+      mcp: [
+        {name:'github', detail:'12 tools · ~/.claude.json', cost:'not measurable', tok:0, last:'3d ago', brand:B.claude, logo:L.claude},
+        {name:'postgres', detail:'6 tools · ~/.claude.json', cost:'not measurable', tok:0, last:'34d ago', brand:B.claude, logo:L.claude},
+        {name:'playwright', detail:'8 tools · ~/.claude.json', cost:'not measurable', tok:0, last:'51d ago', brand:B.claude, logo:L.claude}],
+      instr: [
+        {name:'CLAUDE.md', detail:'~/.claude/CLAUDE.md', cost:'~8.3k tok', tok:83, last:'', brand:B.claude, logo:L.claude},
+        {name:'AGENTS.md', detail:'~/AGENTS.md', cost:'~6.1k tok', tok:61, last:'', brand:B.codex, logo:L.codex},
+        {name:'GEMINI.md', detail:'~/.gemini/GEMINI.md', cost:'~1.9k tok', tok:19, last:'', brand:B.gemini, logo:L.gemini}]
+    };
+    const ctxRows = ctxData[ct].map(r => ({...r, barW:bar(r.tok),
+      last: r.last || '—', lastC: r.last && parseInt(r.last)>=30 ? WATCH : FAINT}));
+
+    const st = this.state.setTab;
+    const setNav = [
+      {key:'general', label:'General', glyph:'⚙', iconBg:'#5f6672'},
+      {key:'alerts', label:'Alerts', glyph:'!', iconBg:'#e35d55'},
+      {key:'providers', label:'Providers', glyph:'◇', iconBg:'#3478f6'},
+      {key:'contextS', label:'Context', glyph:'{}', iconBg:'#8a63d2'},
+      {key:'updates', label:'Updates', glyph:'↻', iconBg:'#37b992'}
+    ].map(n => ({...n, on:()=>this.setState({setTab:n.key}),
+      bg: st===n.key?'rgba(255,255,255,0.08)':'transparent', wt: st===n.key?'600':'400'}));
+
+    const tg = {}, tv = {};
+    for (const [k,label] of [['login','login'],['alerts','alerts'],['fc','fc'],['ev','ev'],['auto','auto']]) {
+      tg[k] = () => this.setState(prev => ({tg:{...prev.tg,[k]:!prev.tg[k]}}));
+      tv[k+'Bg'] = this.state.tg[k] ? '#37b992' : 'rgba(255,255,255,0.14)';
+      tv[k+'J'] = this.state.tg[k] ? 'flex-end' : 'flex-start';
+    }
+    const provToggles = keys.map(k => {
+      const sk = 'p'+N[k];
+      return {name:N[k], brand:B[k], logo:L[k],
+        on:()=>this.setState(prev=>({tg:{...prev.tg,[sk]:!prev.tg[sk]}})),
+        bg:this.state.tg[sk]?'#37b992':'rgba(255,255,255,0.14)',
+        j:this.state.tg[sk]?'flex-end':'flex-start'};
+    });
+    const segOpts = ['Icon + %','Icon','%'].map((label,i) => ({label,
+      on:()=>this.setState({seg:i}),
+      bg:this.state.seg===i?'rgba(255,255,255,0.16)':'transparent',
+      c:this.state.seg===i?'#eceef2':'#969ba6', wt:this.state.seg===i?'600':'400'}));
+    const provRows = [
+      {name:'Claude', brand:B.claude, logo:L.claude, state:'Connected · measured', stateC:OK, plan:'Max 5×', price:'$100.00'},
+      {name:'Codex', brand:B.codex, logo:L.codex, state:'Connected · measured', stateC:OK, plan:'Plus', price:'$20.00'},
+      {name:'Grok', brand:B.grok, logo:L.grok, state:'Connected · from logs', stateC:OK, plan:'SuperGrok', price:'$30.00'},
+      {name:'Gemini', brand:B.gemini, logo:L.gemini, state:'Connected · estimated', stateC:WATCH, plan:'Add plan…', price:'—'}
+    ];
+
+    const p = this.state.obPage;
+    const obDots = [0,1,2].map(i => ({c: i===p?'#3cc5ab':'rgba(255,255,255,0.14)', on:()=>this.setState({obPage:i})}));
+    const obProv = [
+      {name:'Claude', brand:B.claude, logo:L.claude, chip:'Connected', cC:OK, cBg:'rgba(55,185,146,0.13)'},
+      {name:'Codex', brand:B.codex, logo:L.codex, chip:'Connected', cC:OK, cBg:'rgba(55,185,146,0.13)'},
+      {name:'Grok', brand:B.grok, logo:L.grok, chip:'Connected', cC:OK, cBg:'rgba(55,185,146,0.13)'},
+      {name:'Gemini', brand:B.gemini, logo:L.gemini, chip:'Needs login', cC:WATCH, cBg:'rgba(226,161,61,0.13)'}
+    ];
+
+    const ht = this.state.histTab;
+    const histTabs = [{key:'day', label:'24 hours'}, {key:'periods', label:'Periods'}].map(t => ({
+      ...t, on:()=>this.setState({histTab:t.key}),
+      bg: ht===t.key?'rgba(255,255,255,0.12)':'transparent',
+      c: ht===t.key?'#eceef2':'#969ba6', wt: ht===t.key?'600':'400'}));
+    return {
+      histTabs, histDay: ht==='day', histPeriods: ht==='periods',
+      pop, bars, errRows,
+      nav1, rail, nav2, cards, resets, det, subs, ctxTabs, ctxRows,
+      goReport: go('report'),
+      showOverview:s==='overview', showProvider:isProvider, showReport:s==='report', showContext:s==='context',
+      setNav, tg, tv, provToggles, segOpts, provRows,
+      setGeneral:st==='general', setAlerts:st==='alerts', setProviders:st==='providers', setContext:st==='contextS', setUpdates:st==='updates',
+      thText:TH+'%', thPos:((TH-50)/50*100)+'%',
+      obDots, obProv, ob0:p===0, ob1:p===1, ob2:p===2,
+      obNext:()=>this.setState({obPage:Math.min(2,p+1)}),
+      obBack:()=>this.setState({obPage:Math.max(0,p-1)}),
+      obBackC: p>0?'#dfe2e8':'transparent',
+      obShowNext: p<2, obShowDone: p===2
+    };
+  }
+}
+</script>
+</body>
+</html>
