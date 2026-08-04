@@ -77,6 +77,36 @@ struct MenuBarPresentation: Equatable, Sendable {
             }
         }
 
+        /// "5-HOUR WINDOW" — the spoken name, not the "5H" abbreviation that
+        /// nobody says out loud.
+        var cardTitle: String {
+            UsageWindow.spokenName(for: label).uppercased()
+        }
+
+        /// The detail card's headline figure, tilde included when inferred.
+        var bigNumberText: String {
+            let rounded = Int(Statistics.roundHalfToEven(usedPercent))
+            return approximate ? "~\(rounded)" : "\(rounded)"
+        }
+
+        /// The unit repeats the disclosure, because a large number read on its
+        /// own is exactly where an estimate gets mistaken for a measurement.
+        var unitText: String { approximate ? "% est." : "%" }
+
+        /// "6.5%/h", or nil while there is no measured pace to state.
+        var burnText: String? {
+            guard !approximate, let rate = forecast?.rate else { return nil }
+            return String(format: "%.1f%%/h", rate)
+        }
+
+        /// "≤4.1%/h" — the fastest pace that would still last to the reset.
+        var safeRateText: String? {
+            guard !approximate, let safeRate = forecast?.safeRate else { return nil }
+            return String(format: "≤%.1f%%/h", safeRate)
+        }
+
+        var hasPace: Bool { burnText != nil }
+
         func countdown(
             at now: Date,
             style: CountdownStyle = .dashboard
@@ -130,6 +160,52 @@ struct MenuBarPresentation: Equatable, Sendable {
             worstWindow.map {
                 Palette.zone(percent: $0.usedPercent, threshold: $0.threshold)
             }
+        }
+
+        /// The detail header's pill: the tightest window, in one phrase.
+        var pillText: String {
+            guard let worst = worstWindow else {
+                return detail.isEmpty ? "no usage data yet" : detail
+            }
+            let suffix = switch worst.forecast?.state {
+            case .unsafe: " — runs out early"
+            case .tight: " — tight"
+            case .safe: " — on pace"
+            default: ""
+            }
+            return "\(worst.label) at \(worst.percentText)\(suffix)"
+        }
+
+        var pillTint: RGB {
+            guard let worst = worstWindow else { return Palette.unknown }
+            if worst.forecast?.state == .unsafe { return Palette.over }
+            return Palette.zone(percent: worst.usedPercent,
+                                threshold: worst.threshold)
+        }
+
+        /// "Measured · updated 1m ago". The first word says how the number was
+        /// obtained, so an estimate is never read as a measurement.
+        func provenanceText(isRefreshing: Bool,
+                            lastRefresh: Date?,
+                            now: Date) -> String {
+            let provenance = provider.usageProvenance
+            let capitalised = provenance.prefix(1).uppercased()
+                + provenance.dropFirst()
+            return capitalised + " · "
+                + UsageCoordinator.refreshStatus(prefix: "updated",
+                                                 isRefreshing: isRefreshing,
+                                                 lastRefresh: lastRefresh,
+                                                 now: now)
+        }
+
+        /// What the user can safely do when this provider cannot report.
+        /// Sourced from `RecoveryAction` so the popover, the Overview card and
+        /// this page never carry three different versions of the same advice.
+        var recoveryText: String? {
+            RecoveryAction.instruction(
+                for: provider,
+                state: status == .notConnected ? .notInstalled
+                                               : .unavailable(detail))
         }
 
         /// What the dashboard rail row reads as. A provider that cannot be read

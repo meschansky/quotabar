@@ -232,9 +232,60 @@ struct HistorySeries: Equatable, Sendable {
         return false
     }
 
+    private init(segments: [Segment]) {
+        self.segments = segments
+    }
+
     var pointCount: Int { segments.reduce(0) { $0 + $1.points.count } }
     var isEmpty: Bool { segments.isEmpty }
 
     /// Highest reading in the window, for the chart's headline.
     var peak: Double? { segments.flatMap(\.points).map(\.percent).max() }
+
+    /// "peak 95%", or nil when there is no history — never "peak 0%", which
+    /// would read as a measured quiet day rather than an absence of data.
+    var peakText: String? {
+        peak.map { "peak \(Int(Statistics.roundHalfToEven($0)))%" }
+    }
+
+    /// The slice of history one chart tab draws.
+    ///
+    /// Segment ids are preserved rather than renumbered, so a run keeps its
+    /// identity — and its colour — when the user switches tabs.
+    func within(_ range: HistoryRange, now: Date) -> HistorySeries {
+        switch range {
+        case .day:
+            let cutoff = now.addingTimeInterval(-86_400)
+            let trimmed = segments.compactMap { segment -> Segment? in
+                let points = segment.points.filter { $0.date >= cutoff }
+                return points.isEmpty ? nil : Segment(id: segment.id,
+                                                      points: points)
+            }
+            return HistorySeries(segments: trimmed)
+        case .periods:
+            // The period that just ended, and the one running now. Anything
+            // older is not a comparison the user asked for.
+            return HistorySeries(segments: Array(segments.suffix(2)))
+        }
+    }
+
+    /// True for the run still in progress, which the chart draws in accent.
+    func isCurrent(_ segment: Segment) -> Bool {
+        segment.id == segments.last?.id
+    }
+}
+
+/// The two views the history chart offers.
+enum HistoryRange: String, CaseIterable, Identifiable, Sendable {
+    case day
+    case periods
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .day: "24 hours"
+        case .periods: "Periods"
+        }
+    }
 }

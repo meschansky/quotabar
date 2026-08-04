@@ -235,6 +235,8 @@ struct DashboardView: View {
             if let row = presentation.rows.first(where: { $0.provider == id }) {
                 ProviderDetailView(row: row,
                                    now: now,
+                                   isRefreshing: isRefreshing,
+                                   lastRefresh: lastRefresh,
                                    series: seriesProvider(row.provider))
             } else {
                 placeholder("No data for this provider yet")
