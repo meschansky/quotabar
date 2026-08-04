@@ -13,15 +13,15 @@ final class ProviderDetailViewTests: XCTestCase {
         -> MenuBarPresentation.Window {
         MenuBarPresentation.Window(
             label: label, usedPercent: used,
-            resetsAt: now.addingTimeInterval(45 * 60),
+            resetsAt: now.addingTimeInterval(45 * 60.0),
             approximate: approximate, forecast: forecast, threshold: 85)
     }
 
     private var unsafeForecast: UsageForecast {
         UsageForecast(label: "5h", usedPercent: 95, rate: 6.5,
-                      resetsAt: now.addingTimeInterval(45 * 60), state: .unsafe,
-                      emptyIn: 40 * 60, resetIn: 45 * 60, sparePercent: nil,
-                      leadTime: 39 * 60, safeRate: 4.1)
+                      resetsAt: now.addingTimeInterval(45 * 60.0), state: .unsafe,
+                      emptyIn: 40 * 60.0, resetIn: 45 * 60.0, sparePercent: nil,
+                      leadTime: 39 * 60.0, safeRate: 4.1)
     }
 
     private func row(_ provider: ProviderID,
@@ -48,7 +48,7 @@ final class ProviderDetailViewTests: XCTestCase {
 
     func testAProviderWithTwoWindowsAndHistoryRenders() {
         let series = HistorySeries(samples: samples([
-            (-20 * 3_600, 10), (-12 * 3_600, 45), (-2 * 3_600, 95),
+            (-20 * 3_600.0, 10), (-12 * 3_600.0, 45), (-2 * 3_600.0, 95),
         ]))
         XCTAssertNotNil(rendered(ProviderDetailView(
             row: row(.claude, windows: [window(label: "5h", used: 95,
@@ -73,8 +73,8 @@ final class ProviderDetailViewTests: XCTestCase {
 
     func testBothHistoryTabsRender() {
         let series = HistorySeries(samples: samples([
-            (-72 * 3_600, 10), (-71 * 3_600, 80),
-            (-20 * 3_600, 5), (-2 * 3_600, 60),
+            (-72 * 3_600.0, 10), (-71 * 3_600.0, 80),
+            (-20 * 3_600.0, 5), (-2 * 3_600.0, 60),
         ]))
         for range in HistoryRange.allCases {
             XCTAssertNotNil(

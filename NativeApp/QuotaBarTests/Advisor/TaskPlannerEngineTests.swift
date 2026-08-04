@@ -51,7 +51,7 @@ final class TaskPlannerEngineTests: XCTestCase {
             .first { $0.provider == provider }
     }
 
-    private var twoHours: TimeInterval { 2 * 3_600 }
+    private var twoHours: TimeInterval { 2 * 3_600.0 }
 
     // MARK: - Validation
 
@@ -142,7 +142,7 @@ final class TaskPlannerEngineTests: XCTestCase {
 
     func testAProviderThatFitsReportsItsRemainingCapacity() {
         let outcome = plan(TaskPlanRequest(duration: twoHours),
-                           [snapshot(.codex, [("5h", 12, 5 * 3_600, false)])],
+                           [snapshot(.codex, [("5h", 12, 5 * 3_600.0, false)])],
                            advisor([.codex: ["5h": 2]]))
         let codex = result(outcome, .codex)
         XCTAssertEqual(codex?.verdict, .fits)
@@ -158,7 +158,7 @@ final class TaskPlannerEngineTests: XCTestCase {
     /// Exactly 15% left is not yet tight; the rule is "less than".
     func testFifteenPercentRemainingIsTheTightBoundaryAndIsNotTight() {
         let outcome = plan(TaskPlanRequest(duration: twoHours),
-                           [snapshot(.codex, [("5h", 65, 5 * 3_600, false)])],
+                           [snapshot(.codex, [("5h", 65, 5 * 3_600.0, false)])],
                            advisor([.codex: ["5h": 10]]))
         XCTAssertEqual(result(outcome, .codex)?.expectedRemainingPercent, 15)
         XCTAssertEqual(result(outcome, .codex)?.verdict, .fits)
@@ -166,7 +166,7 @@ final class TaskPlannerEngineTests: XCTestCase {
 
     func testJustUnderFifteenPercentRemainingIsTight() {
         let outcome = plan(TaskPlanRequest(duration: twoHours),
-                           [snapshot(.codex, [("5h", 65.1, 5 * 3_600, false)])],
+                           [snapshot(.codex, [("5h", 65.1, 5 * 3_600.0, false)])],
                            advisor([.codex: ["5h": 10]]))
         XCTAssertEqual(result(outcome, .codex)?.verdict, .tight)
     }
@@ -175,7 +175,7 @@ final class TaskPlannerEngineTests: XCTestCase {
     /// working time at the pace being simulated.
     func testThirtyMinutesOfBufferIsTheBoundaryAndIsNotTight() {
         let outcome = plan(TaskPlanRequest(duration: 3_600),
-                           [snapshot(.codex, [("5h", 40, 5 * 3_600, false)])],
+                           [snapshot(.codex, [("5h", 40, 5 * 3_600.0, false)])],
                            advisor([.codex: ["5h": 40]]))
         let codex = result(outcome, .codex)
         XCTAssertEqual(codex?.expectedRemainingPercent, 20)
@@ -185,7 +185,7 @@ final class TaskPlannerEngineTests: XCTestCase {
 
     func testJustUnderThirtyMinutesOfBufferIsTight() {
         let outcome = plan(TaskPlanRequest(duration: 3_600),
-                           [snapshot(.codex, [("5h", 39, 5 * 3_600, false)])],
+                           [snapshot(.codex, [("5h", 39, 5 * 3_600.0, false)])],
                            advisor([.codex: ["5h": 41]]))
         let codex = result(outcome, .codex)
         XCTAssertEqual(codex?.expectedRemainingPercent, 20)
@@ -194,7 +194,7 @@ final class TaskPlannerEngineTests: XCTestCase {
 
     func testAProviderThatRunsDryBeforeFinishingDoesNotFit() {
         let outcome = plan(TaskPlanRequest(duration: twoHours),
-                           [snapshot(.claude, [("5h", 90, 5 * 3_600, false)])],
+                           [snapshot(.claude, [("5h", 90, 5 * 3_600.0, false)])],
                            advisor([.claude: ["5h": 10]]))
         let claude = result(outcome, .claude)
         XCTAssertEqual(claude?.verdict, .doesNotFit)
@@ -229,7 +229,7 @@ final class TaskPlannerEngineTests: XCTestCase {
 
     /// One refill may be assumed because its time is known. A second may not.
     func testNoSecondResetIsEverAssumed() {
-        let outcome = plan(TaskPlanRequest(duration: 3 * 3_600),
+        let outcome = plan(TaskPlanRequest(duration: 3 * 3_600.0),
                            [snapshot(.claude, [("5h", 0, 3_600, false)])],
                            advisor([.claude: ["5h": 60]]))
         XCTAssertEqual(result(outcome, .claude)?.verdict, .doesNotFit)
@@ -238,7 +238,7 @@ final class TaskPlannerEngineTests: XCTestCase {
     // MARK: - Parallel sessions
 
     func testParallelSessionsMultiplyTheSimulatedRate() {
-        let snapshots = [snapshot(.codex, [("5h", 10, 5 * 3_600, false)])]
+        let snapshots = [snapshot(.codex, [("5h", 10, 5 * 3_600.0, false)])]
         let rates = advisor([.codex: ["5h": 10]])
         let single = plan(TaskPlanRequest(duration: twoHours), snapshots, rates)
         let double = plan(TaskPlanRequest(duration: twoHours,
@@ -251,8 +251,8 @@ final class TaskPlannerEngineTests: XCTestCase {
 
     func testEveryWindowMustFit() {
         let outcome = plan(TaskPlanRequest(duration: twoHours),
-                           [snapshot(.claude, [("5h", 10, 5 * 3_600, false),
-                                               ("week", 95, 5 * 86_400, false)])],
+                           [snapshot(.claude, [("5h", 10, 5 * 3_600.0, false),
+                                               ("week", 95, 5 * 86_400.0, false)])],
                            advisor([.claude: ["5h": 2, "week": 10]]))
         XCTAssertEqual(result(outcome, .claude)?.verdict, .doesNotFit)
         XCTAssertEqual(result(outcome, .claude)?.limitingWindowLabel, "week")
@@ -262,8 +262,8 @@ final class TaskPlannerEngineTests: XCTestCase {
     /// A provider that has never moved is unknown, not limitless.
     func testAZeroRateIsUnknownRatherThanInfiniteCapacity() {
         let outcome = plan(TaskPlanRequest(duration: twoHours),
-                           [snapshot(.claude, [("5h", 10, 5 * 3_600, false),
-                                               ("week", 20, 5 * 86_400, false)])],
+                           [snapshot(.claude, [("5h", 10, 5 * 3_600.0, false),
+                                               ("week", 20, 5 * 86_400.0, false)])],
                            advisor([.claude: ["5h": 10, "week": 0]]))
         let claude = result(outcome, .claude)
         XCTAssertEqual(claude?.verdict, .unknown)
@@ -274,8 +274,8 @@ final class TaskPlannerEngineTests: XCTestCase {
     func testAnUnmeasuredProviderBorrowsTheGeneralPaceAndSaysSo() {
         let outcome = plan(
             TaskPlanRequest(duration: twoHours),
-            [snapshot(.codex, [("5h", 10, 5 * 3_600, false)]),
-             snapshot(.grok, [("week", 10, 5 * 86_400, false)])],
+            [snapshot(.codex, [("5h", 10, 5 * 3_600.0, false)]),
+             snapshot(.grok, [("week", 10, 5 * 86_400.0, false)])],
             advisor([.codex: ["5h": 4], .grok: ["week": nil]]))
         XCTAssertEqual(result(outcome, .codex)?.rateProvenance, .measured)
         XCTAssertEqual(result(outcome, .grok)?.rateProvenance, .estimated)
@@ -286,7 +286,7 @@ final class TaskPlannerEngineTests: XCTestCase {
 
     func testWithNoMeasuredRateAnywhereTheAnswerIsUnknown() {
         let outcome = plan(TaskPlanRequest(duration: twoHours),
-                           [snapshot(.grok, [("week", 10, 5 * 86_400, false)])],
+                           [snapshot(.grok, [("week", 10, 5 * 86_400.0, false)])],
                            advisor([.grok: ["week": nil]], taskSizes: nil))
         XCTAssertEqual(result(outcome, .grok)?.verdict, .unknown)
         XCTAssertTrue(outcome.isLearning)
@@ -295,7 +295,7 @@ final class TaskPlannerEngineTests: XCTestCase {
     /// An inferred quota may be listed, but may never be the definitive answer.
     func testAnApproximateProviderIsNeverTheRecommendation() {
         let outcome = plan(TaskPlanRequest(duration: twoHours),
-                           [snapshot(.gemini, [("~day", 5, 9 * 3_600, true)])],
+                           [snapshot(.gemini, [("~day", 5, 9 * 3_600.0, true)])],
                            advisor([.gemini: ["~day": 2]]))
         XCTAssertNil(outcome.recommended)
         let gemini = result(outcome, .gemini)
@@ -310,7 +310,7 @@ final class TaskPlannerEngineTests: XCTestCase {
     func testStaleDataIsDisclosed() {
         let outcome = plan(
             TaskPlanRequest(duration: twoHours),
-            [snapshot(.codex, [("5h", 10, 5 * 3_600, false)], status: .stale)],
+            [snapshot(.codex, [("5h", 10, 5 * 3_600.0, false)], status: .stale)],
             advisor([.codex: ["5h": 2]]))
         XCTAssertTrue(result(outcome, .codex)?.isStale == true)
     }
@@ -318,7 +318,7 @@ final class TaskPlannerEngineTests: XCTestCase {
     func testAProviderWithNoUsableUsageReportsNoPercentage() {
         let outcome = plan(
             TaskPlanRequest(duration: twoHours),
-            [snapshot(.codex, [("5h", 10, 5 * 3_600, false)]),
+            [snapshot(.codex, [("5h", 10, 5 * 3_600.0, false)]),
              snapshot(.claude, [], status: .error)],
             advisor([.codex: ["5h": 2]]))
         let claude = result(outcome, .claude)
@@ -329,7 +329,7 @@ final class TaskPlannerEngineTests: XCTestCase {
 
     func testAProviderAbsentFromTheSnapshotsIsNotPlannedFor() {
         let outcome = plan(TaskPlanRequest(duration: twoHours),
-                           [snapshot(.codex, [("5h", 10, 5 * 3_600, false)])],
+                           [snapshot(.codex, [("5h", 10, 5 * 3_600.0, false)])],
                            advisor([.codex: ["5h": 2]]))
         XCTAssertNil(result(outcome, .grok))
     }
@@ -340,7 +340,7 @@ final class TaskPlannerEngineTests: XCTestCase {
         let outcome = plan(
             TaskPlanRequest(duration: twoHours,
                             deadline: now.addingTimeInterval(3_600)),
-            [snapshot(.codex, [("5h", 1, 5 * 3_600, false)])],
+            [snapshot(.codex, [("5h", 1, 5 * 3_600.0, false)])],
             advisor([.codex: ["5h": 1]]))
         let codex = result(outcome, .codex)
         XCTAssertEqual(codex?.verdict, .doesNotFit)
@@ -353,19 +353,19 @@ final class TaskPlannerEngineTests: XCTestCase {
 
     func testWaitingForAResetIsSuggestedWhenItTurnsAMissIntoAFit() {
         let outcome = plan(TaskPlanRequest(duration: twoHours),
-                           [snapshot(.claude, [("5h", 95, 3 * 3_600, false)])],
+                           [snapshot(.claude, [("5h", 95, 3 * 3_600.0, false)])],
                            advisor([.claude: ["5h": 20]]))
         let claude = result(outcome, .claude)
         XCTAssertEqual(claude?.verdict, .doesNotFit)
-        XCTAssertEqual(claude?.suggestedStart, now.addingTimeInterval(3 * 3_600))
+        XCTAssertEqual(claude?.suggestedStart, now.addingTimeInterval(3 * 3_600.0))
         XCTAssertEqual(outcome.waitSuggestion?.provider, .claude)
     }
 
     func testWaitingIsNeverSuggestedWhenItWouldMissTheDeadline() {
         let outcome = plan(
             TaskPlanRequest(duration: twoHours,
-                            deadline: now.addingTimeInterval(4 * 3_600)),
-            [snapshot(.claude, [("5h", 95, 3 * 3_600, false)])],
+                            deadline: now.addingTimeInterval(4 * 3_600.0)),
+            [snapshot(.claude, [("5h", 95, 3 * 3_600.0, false)])],
             advisor([.claude: ["5h": 20]]))
         XCTAssertNil(result(outcome, .claude)?.suggestedStart)
         XCTAssertNil(outcome.waitSuggestion)
@@ -373,7 +373,7 @@ final class TaskPlannerEngineTests: XCTestCase {
 
     func testAResetBeyondTheHorizonIsNotOfferedAsAWait() {
         let outcome = plan(TaskPlanRequest(duration: twoHours),
-                           [snapshot(.claude, [("week", 95, 5 * 86_400, false)])],
+                           [snapshot(.claude, [("week", 95, 5 * 86_400.0, false)])],
                            advisor([.claude: ["week": 20]]))
         XCTAssertNil(result(outcome, .claude)?.suggestedStart)
     }
@@ -381,10 +381,10 @@ final class TaskPlannerEngineTests: XCTestCase {
     // MARK: - Ranking
 
     private var mixedField: ([UsageSnapshot], AdvisorSummary) {
-        ([snapshot(.claude, [("5h", 80, 5 * 3_600, false)]),   // tight
-         snapshot(.codex, [("5h", 10, 5 * 3_600, false)]),     // roomy fit
-         snapshot(.grok, [("week", 10, 5 * 86_400, false)]),   // estimated fit
-         snapshot(.gemini, [("~day", 5, 9 * 3_600, true)])],   // approximate
+        ([snapshot(.claude, [("5h", 80, 5 * 3_600.0, false)]),   // tight
+         snapshot(.codex, [("5h", 10, 5 * 3_600.0, false)]),     // roomy fit
+         snapshot(.grok, [("week", 10, 5 * 86_400.0, false)]),   // estimated fit
+         snapshot(.gemini, [("~day", 5, 9 * 3_600.0, true)])],   // approximate
         advisor([.claude: ["5h": 6], .codex: ["5h": 2],
                  .grok: ["week": nil], .gemini: ["~day": 1]]))
     }
@@ -407,8 +407,8 @@ final class TaskPlannerEngineTests: XCTestCase {
     func testWithinAClassMoreRemainingCapacityRanksHigher() {
         let outcome = plan(
             TaskPlanRequest(duration: twoHours),
-            [snapshot(.claude, [("5h", 40, 5 * 3_600, false)]),
-             snapshot(.codex, [("5h", 10, 5 * 3_600, false)])],
+            [snapshot(.claude, [("5h", 40, 5 * 3_600.0, false)]),
+             snapshot(.codex, [("5h", 10, 5 * 3_600.0, false)])],
             advisor([.claude: ["5h": 2], .codex: ["5h": 2]]))
         XCTAssertEqual(outcome.recommended?.provider, .codex)
     }
@@ -419,7 +419,7 @@ final class TaskPlannerEngineTests: XCTestCase {
         let outcome = plan(
             TaskPlanRequest(duration: 3_600),
             [snapshot(.claude, [("5h", 40, 1_800, false)]),
-             snapshot(.codex, [("5h", 30, 5 * 3_600, false)])],
+             snapshot(.codex, [("5h", 30, 5 * 3_600.0, false)])],
             advisor([.claude: ["5h": 100], .codex: ["5h": 20]]))
         XCTAssertEqual(result(outcome, .claude)?.expectedRemainingPercent, 50)
         XCTAssertEqual(result(outcome, .codex)?.expectedRemainingPercent, 50)
@@ -433,8 +433,8 @@ final class TaskPlannerEngineTests: XCTestCase {
     func testAMeasuredQuotaOutranksAnInferredOneWithinTheSameClass() {
         let outcome = plan(
             TaskPlanRequest(duration: twoHours),
-            [snapshot(.gemini, [("~day", 1, 9 * 3_600, true)]),
-             snapshot(.grok, [("week", 10, 5 * 86_400, false)])],
+            [snapshot(.gemini, [("~day", 1, 9 * 3_600.0, true)]),
+             snapshot(.grok, [("week", 10, 5 * 86_400.0, false)])],
             advisor([.gemini: ["~day": 1], .grok: ["week": nil]]))
         let order = ([outcome.recommended].compactMap { $0 }
                      + outcome.alternatives).map(\.provider)
@@ -443,8 +443,8 @@ final class TaskPlannerEngineTests: XCTestCase {
     }
 
     func testThePreferredProviderWinsAnOtherwiseExactTie() {
-        let snapshots = [snapshot(.claude, [("5h", 10, 5 * 3_600, false)]),
-                         snapshot(.codex, [("5h", 10, 5 * 3_600, false)])]
+        let snapshots = [snapshot(.claude, [("5h", 10, 5 * 3_600.0, false)]),
+                         snapshot(.codex, [("5h", 10, 5 * 3_600.0, false)])]
         let rates = advisor([.claude: ["5h": 2], .codex: ["5h": 2]])
         let neutral = plan(TaskPlanRequest(duration: twoHours), snapshots, rates)
         XCTAssertEqual(neutral.recommended?.provider, .claude,
@@ -459,8 +459,8 @@ final class TaskPlannerEngineTests: XCTestCase {
     func testAPreferredProviderIsNotHonouredWhenItCannotFinish() {
         let outcome = plan(
             TaskPlanRequest(duration: twoHours, preferredProvider: .claude),
-            [snapshot(.claude, [("5h", 95, 5 * 3_600, false)]),
-             snapshot(.codex, [("5h", 10, 5 * 3_600, false)])],
+            [snapshot(.claude, [("5h", 95, 5 * 3_600.0, false)]),
+             snapshot(.codex, [("5h", 10, 5 * 3_600.0, false)])],
             advisor([.claude: ["5h": 20], .codex: ["5h": 2]]))
         XCTAssertEqual(outcome.recommended?.provider, .codex)
     }
@@ -468,7 +468,7 @@ final class TaskPlannerEngineTests: XCTestCase {
     func testAnUnavailablePreferredProviderIsIgnoredRatherThanBlocking() {
         let outcome = plan(
             TaskPlanRequest(duration: twoHours, preferredProvider: .grok),
-            [snapshot(.codex, [("5h", 10, 5 * 3_600, false)])],
+            [snapshot(.codex, [("5h", 10, 5 * 3_600.0, false)])],
             advisor([.codex: ["5h": 2]]))
         XCTAssertTrue(outcome.errors.isEmpty)
         XCTAssertEqual(outcome.recommended?.provider, .codex)
@@ -478,8 +478,8 @@ final class TaskPlannerEngineTests: XCTestCase {
     func testWhenNothingFitsThereIsNoRecommendation() {
         let outcome = plan(
             TaskPlanRequest(duration: twoHours),
-            [snapshot(.claude, [("5h", 95, 5 * 3_600, false)]),
-             snapshot(.codex, [("5h", 99, 5 * 3_600, false)])],
+            [snapshot(.claude, [("5h", 95, 5 * 3_600.0, false)]),
+             snapshot(.codex, [("5h", 99, 5 * 3_600.0, false)])],
             advisor([.claude: ["5h": 20], .codex: ["5h": 20]]))
         XCTAssertNil(outcome.recommended)
         XCTAssertEqual(outcome.alternatives.count, 2)
@@ -490,23 +490,23 @@ final class TaskPlannerEngineTests: XCTestCase {
     func testAfterNextResetStartsAtTheEarliestKnownReset() {
         let outcome = plan(
             TaskPlanRequest(duration: twoHours, start: .afterNextReset),
-            [snapshot(.claude, [("5h", 95, 3 * 3_600, false)]),
-             snapshot(.codex, [("5h", 50, 5 * 3_600, false)])],
+            [snapshot(.claude, [("5h", 95, 3 * 3_600.0, false)]),
+             snapshot(.codex, [("5h", 50, 5 * 3_600.0, false)])],
             advisor([.claude: ["5h": 20], .codex: ["5h": 2]]))
-        XCTAssertEqual(outcome.resolvedStart, now.addingTimeInterval(3 * 3_600))
+        XCTAssertEqual(outcome.resolvedStart, now.addingTimeInterval(3 * 3_600.0))
         XCTAssertEqual(result(outcome, .claude)?.expectedFinish,
-                       now.addingTimeInterval(5 * 3_600))
+                       now.addingTimeInterval(5 * 3_600.0))
     }
 
     func testACustomStartShiftsTheWholeSimulation() {
         let outcome = plan(
             TaskPlanRequest(duration: twoHours,
                             start: .at(now.addingTimeInterval(3_600))),
-            [snapshot(.codex, [("5h", 10, 5 * 3_600, false)])],
+            [snapshot(.codex, [("5h", 10, 5 * 3_600.0, false)])],
             advisor([.codex: ["5h": 2]]))
         XCTAssertEqual(outcome.resolvedStart, now.addingTimeInterval(3_600))
         XCTAssertEqual(result(outcome, .codex)?.expectedFinish,
-                       now.addingTimeInterval(3 * 3_600))
+                       now.addingTimeInterval(3 * 3_600.0))
     }
 
     // MARK: - Determinism and purity

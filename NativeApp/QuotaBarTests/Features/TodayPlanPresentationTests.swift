@@ -42,8 +42,8 @@ final class TodayPlanPresentationTests: XCTestCase {
 
     /// codex has 8 confirmed hours, claude 2.
     private var field: ([UsageSnapshot], AdvisorSummary) {
-        ([snapshot(.codex, [("5h", 20, 5 * 3_600, false)]),
-          snapshot(.claude, [("5h", 50, 3 * 3_600, false)])],
+        ([snapshot(.codex, [("5h", 20, 5 * 3_600.0, false)]),
+          snapshot(.claude, [("5h", 50, 3 * 3_600.0, false)])],
          advisor([.codex: ["5h": 10], .claude: ["5h": 25]]))
     }
 
@@ -107,7 +107,7 @@ final class TodayPlanPresentationTests: XCTestCase {
     /// A default must never be presented as something QuotaBar measured.
     func testAFallbackGoalIsDisclosedAsADefault() {
         let presentation = present(
-            target: nil, [snapshot(.codex, [("5h", 20, 5 * 3_600, false)])],
+            target: nil, [snapshot(.codex, [("5h", 20, 5 * 3_600.0, false)])],
             advisor([.codex: ["5h": 10]], taskSizes: nil))
         XCTAssertEqual(presentation.goalSourceText, "Default goal, not yet learned")
         XCTAssertTrue(presentation.isLearning)
@@ -123,8 +123,8 @@ final class TodayPlanPresentationTests: XCTestCase {
     func testBorrowedPaceCapacityIsMentionedSeparately() {
         let presentation = present(
             target: 12,
-            [snapshot(.codex, [("5h", 20, 5 * 3_600, false)]),
-             snapshot(.grok, [("week", 10, 5 * 86_400, false)])],
+            [snapshot(.codex, [("5h", 20, 5 * 3_600.0, false)]),
+             snapshot(.grok, [("week", 10, 5 * 86_400.0, false)])],
             advisor([.codex: ["5h": 10], .grok: ["week": nil]]))
         XCTAssertNotNil(presentation.estimatedText)
         XCTAssertTrue(presentation.estimatedText?.contains("borrowed pace") == true)

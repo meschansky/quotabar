@@ -23,9 +23,9 @@ final class TaskPlannerViewTests: XCTestCase {
     }
 
     private var snapshots: [UsageSnapshot] {
-        [snapshot(.claude, [("5h", 95, 45 * 60, false)]),
-         snapshot(.codex, [("5h", 12, 5 * 3_600, false)]),
-         snapshot(.gemini, [("~day", 41, 9 * 3_600, true)])]
+        [snapshot(.claude, [("5h", 95, 45 * 60.0, false)]),
+         snapshot(.codex, [("5h", 12, 5 * 3_600.0, false)]),
+         snapshot(.gemini, [("~day", 41, 9 * 3_600.0, true)])]
     }
 
     private func advisor(

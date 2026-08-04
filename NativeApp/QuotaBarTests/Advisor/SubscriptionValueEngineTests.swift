@@ -15,7 +15,7 @@ final class SubscriptionValueEngineTests: XCTestCase {
                       done: peaks.enumerated().map { index, peak in
                           CompletedPeriod(
                               end: now.addingTimeInterval(
-                                  TimeInterval(index - peaks.count) * 604_800),
+                                  TimeInterval(index - peaks.count) * 604_800.0),
                               peak: peak)
                       })
     }
@@ -199,7 +199,7 @@ final class SubscriptionValueEngineTests: XCTestCase {
     func testAFutureRenewalIsCountedDown() {
         let summary = assess(
             peaks: [.claude: [70, 65, 80, 75]],
-            plans: [.claude: plan(renewal: now.addingTimeInterval(12 * 86_400))])
+            plans: [.claude: plan(renewal: now.addingTimeInterval(12 * 86_400.0))])
         XCTAssertEqual(only(summary, .claude)?.renewalText, "renews in 12d")
     }
 

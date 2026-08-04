@@ -34,11 +34,11 @@ final class ForecastEngineTests: XCTestCase {
     func testConstantsMatchTheReference() {
         XCTAssertEqual(ForecastEngine.resetDrop, 5.0)
         XCTAssertEqual(ForecastEngine.resetAdvance, 60)
-        XCTAssertEqual(ForecastEngine.minimumSpan, 15 * 60)
-        XCTAssertEqual(ForecastEngine.tightMargin, 30 * 60)
+        XCTAssertEqual(ForecastEngine.minimumSpan, 15 * 60.0)
+        XCTAssertEqual(ForecastEngine.tightMargin, 30 * 60.0)
         XCTAssertEqual(ForecastEngine.idleRate, 0.05)
         XCTAssertEqual(ForecastEngine.defaultLookback, 6 * 3600)
-        XCTAssertEqual(ForecastEngine.lookbackByLabel["5h"], 90 * 60)
+        XCTAssertEqual(ForecastEngine.lookbackByLabel["5h"], 90 * 60.0)
         XCTAssertEqual(ForecastEngine.lookbackByLabel["week"], 24 * 3600)
         XCTAssertEqual(ForecastEngine.lookbackByLabel["opus"], 24 * 3600)
         XCTAssertEqual(UsageThresholds.warningPercent, 90)
@@ -92,12 +92,12 @@ final class ForecastEngineTests: XCTestCase {
 
     // A slope measured over a couple of minutes is noise, not a rate.
     func testBurnRateNeedsAFifteenMinuteSpan() {
-        let short = [sample(0, 10), sample(14 * 60, 13)]
+        let short = [sample(0, 10), sample(14 * 60.0, 13)]
         XCTAssertNil(engine.burnRate(samples: short,
-                                     now: Date(timeIntervalSince1970: 14 * 60), label: "5h"))
-        let long = [sample(0, 10), sample(15 * 60, 13)]
+                                     now: Date(timeIntervalSince1970: 14 * 60.0), label: "5h"))
+        let long = [sample(0, 10), sample(15 * 60.0, 13)]
         XCTAssertEqual(try XCTUnwrap(engine.burnRate(
-            samples: long, now: Date(timeIntervalSince1970: 15 * 60), label: "5h")),
+            samples: long, now: Date(timeIntervalSince1970: 15 * 60.0), label: "5h")),
                        12, accuracy: 1e-9)
     }
 
@@ -111,7 +111,7 @@ final class ForecastEngineTests: XCTestCase {
     func testBurnRateFallsBackToTheLastTwoSamplesOutsideTheLookback() {
         // Both samples are far older than the 90-minute "5h" lookback.
         let old = [sample(0, 10), sample(3_600, 20)]
-        let now = Date(timeIntervalSince1970: 10 * 3_600)
+        let now = Date(timeIntervalSince1970: 10 * 3_600.0)
         XCTAssertEqual(try XCTUnwrap(engine.burnRate(samples: old, now: now, label: "5h")),
                        10, accuracy: 1e-9)
     }
@@ -120,17 +120,17 @@ final class ForecastEngineTests: XCTestCase {
 
     func testClassificationIsStickyAtTheBoundary() {
         let engine = ForecastEngine()
-        let margin: TimeInterval = 10 * 60      // inside the tight band either way
+        let margin: TimeInterval = 10 * 60.0      // inside the tight band either way
 
         XCTAssertEqual(engine.classify(margin: margin, previousState: nil), .tight)
         XCTAssertEqual(engine.classify(margin: margin, previousState: .unsafe), .unsafe)
         XCTAssertEqual(engine.classify(margin: margin, previousState: .safe), .safe)
 
         // Well beyond the band the previous state stops mattering.
-        XCTAssertEqual(engine.classify(margin: 2 * 3_600, previousState: .unsafe), .tight)
-        XCTAssertEqual(engine.classify(margin: -2 * 3_600, previousState: .safe), .tight)
-        XCTAssertEqual(engine.classify(margin: 2 * 3_600, previousState: nil), .safe)
-        XCTAssertEqual(engine.classify(margin: -2 * 3_600, previousState: nil), .unsafe)
+        XCTAssertEqual(engine.classify(margin: 2 * 3_600.0, previousState: .unsafe), .tight)
+        XCTAssertEqual(engine.classify(margin: -2 * 3_600.0, previousState: .safe), .tight)
+        XCTAssertEqual(engine.classify(margin: 2 * 3_600.0, previousState: nil), .safe)
+        XCTAssertEqual(engine.classify(margin: -2 * 3_600.0, previousState: nil), .unsafe)
     }
 
     func testAnUnknownMarginIsAlwaysGathering() {

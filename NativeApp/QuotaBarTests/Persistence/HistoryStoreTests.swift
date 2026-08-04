@@ -102,15 +102,15 @@ final class HistoryStoreTests: XCTestCase {
 
     func testPruningRemovesOnlyOldSamples() async throws {
         let store = try makeStore()
-        let now = Date(timeIntervalSince1970: 15 * 86_400)
+        let now = Date(timeIntervalSince1970: 15 * 86_400.0)
         try await store.append(samples: [
             sample(0),                       // 15 days old
-            sample(2 * 86_400),              // 13 days old
-            sample(14 * 86_400),             // 1 day old
+            sample(2 * 86_400.0),              // 13 days old
+            sample(14 * 86_400.0),             // 1 day old
         ])
-        try await store.pruneSamples(olderThan: now.addingTimeInterval(-14 * 86_400))
+        try await store.pruneSamples(olderThan: now.addingTimeInterval(-14 * 86_400.0))
         let samples = try await store.samples()
-        let expected: [TimeInterval] = [2 * 86_400, 14 * 86_400]
+        let expected: [TimeInterval] = [2 * 86_400.0, 14 * 86_400.0]
         XCTAssertEqual(samples.map(\.timestamp.timeIntervalSince1970), expected)
     }
 
@@ -137,7 +137,7 @@ final class HistoryStoreTests: XCTestCase {
             try await store.upsertCompletedPeriod(
                 provider: .claude, label: "week",
                 period: CompletedPeriod(end: Date(timeIntervalSince1970:
-                                                    Double(index) * 604_800),
+                                                    Double(index) * 604_800.0),
                                         peak: Double(index)))
         }
         // A different window must not be squeezed out by the first one's cap.

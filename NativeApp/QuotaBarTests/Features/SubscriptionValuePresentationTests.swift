@@ -113,7 +113,7 @@ final class SubscriptionValuePresentationTests: XCTestCase {
     func testARenewalCountdownAppearsOnlyWhenConfiguredAndAhead() {
         let ahead = present(
             peaks: [.claude: [70, 65, 80, 75]],
-            plans: [.claude: plan(renewal: now.addingTimeInterval(12 * 86_400))])
+            plans: [.claude: plan(renewal: now.addingTimeInterval(12 * 86_400.0))])
         XCTAssertEqual(row(ahead, .claude)?.renewalText, "renews in 12d")
 
         let none = present(peaks: [.claude: [70, 65, 80, 75]],

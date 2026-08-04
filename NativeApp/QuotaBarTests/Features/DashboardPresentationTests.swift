@@ -11,7 +11,7 @@ final class DashboardPresentationTests: XCTestCase {
             "\(provider):\(label)": PeriodTracker(
                 done: peaks.enumerated().map { index, peak in
                     CompletedPeriod(end: Date(timeIntervalSince1970:
-                                                Double(index + 1) * 604_800),
+                                                Double(index + 1) * 604_800.0),
                                     peak: peak)
                 })
         ]

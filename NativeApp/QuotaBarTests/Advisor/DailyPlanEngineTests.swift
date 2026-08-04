@@ -50,10 +50,10 @@ final class DailyPlanEngineTests: XCTestCase {
 
     /// codex 8h confirmed, claude 2h confirmed, grok estimated, gemini inferred.
     private var field: ([UsageSnapshot], AdvisorSummary) {
-        ([snapshot(.codex, [("5h", 20, 5 * 3_600, false)]),
-          snapshot(.claude, [("5h", 50, 3 * 3_600, false)]),
-          snapshot(.grok, [("week", 10, 5 * 86_400, false)]),
-          snapshot(.gemini, [("~day", 5, 9 * 3_600, true)])],
+        ([snapshot(.codex, [("5h", 20, 5 * 3_600.0, false)]),
+          snapshot(.claude, [("5h", 50, 3 * 3_600.0, false)]),
+          snapshot(.grok, [("week", 10, 5 * 86_400.0, false)]),
+          snapshot(.gemini, [("~day", 5, 9 * 3_600.0, true)])],
          advisor([.codex: ["5h": 10], .claude: ["5h": 25],
                   .grok: ["week": nil], .gemini: ["~day": 1]]))
     }
@@ -126,8 +126,8 @@ final class DailyPlanEngineTests: XCTestCase {
     func testTwoWindowsOnOneProviderAreNotCountedTwice() {
         let outcome = plan(
             target: 12,
-            [snapshot(.claude, [("5h", 50, 3 * 3_600, false),
-                                ("week", 60, 5 * 86_400, false)])],
+            [snapshot(.claude, [("5h", 50, 3 * 3_600.0, false),
+                                ("week", 60, 5 * 86_400.0, false)])],
             advisor([.claude: ["5h": 25, "week": 10]]))
         // 5h gives 2h, week gives 4h — the tightest, 2h, is the truth.
         XCTAssertEqual(outcome.coveredHours, 2)
@@ -147,7 +147,7 @@ final class DailyPlanEngineTests: XCTestCase {
     /// An inferred quota cannot back a plan, and is not offered as one.
     func testAnApproximateProviderContributesNothingAtAll() {
         let outcome = plan(target: 8,
-                           [snapshot(.gemini, [("~day", 5, 9 * 3_600, true)])],
+                           [snapshot(.gemini, [("~day", 5, 9 * 3_600.0, true)])],
                            advisor([.gemini: ["~day": 1]]))
         XCTAssertEqual(outcome.coveredHours, 0)
         XCTAssertEqual(outcome.estimatedOnlyHours, 0)
@@ -171,7 +171,7 @@ final class DailyPlanEngineTests: XCTestCase {
         XCTAssertEqual(outcome.upcomingResets.map(\.provider),
                        [.claude, .codex, .gemini])
         XCTAssertEqual(outcome.upcomingResets.first?.at,
-                       now.addingTimeInterval(3 * 3_600))
+                       now.addingTimeInterval(3 * 3_600.0))
     }
 
     func testAResetBeyondTodayIsNotTodaysBusiness() {
@@ -183,7 +183,7 @@ final class DailyPlanEngineTests: XCTestCase {
     func testAProviderForecastToRunDryIsFlagged() {
         let (snapshots, rates) = field
         let unsafe = UsageForecast(label: "5h", usedPercent: 50, rate: 25,
-                                   resetsAt: now.addingTimeInterval(3 * 3_600),
+                                   resetsAt: now.addingTimeInterval(3 * 3_600.0),
                                    state: .unsafe, emptyIn: 600, resetIn: 10_800,
                                    sparePercent: nil, leadTime: 600, safeRate: 5)
         let outcome = plan(target: 6, snapshots, rates,

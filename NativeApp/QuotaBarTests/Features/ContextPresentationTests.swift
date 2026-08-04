@@ -95,8 +95,8 @@ final class ContextPresentationTests: XCTestCase {
     /// populated from evidence rather than always nil.
     func testLastUsedTextCoversDaysHoursAndJustNow() {
         var evidence = SessionEvidence.Summary()
-        evidence.lastUsed["CLAUDE.md"] = now.addingTimeInterval(-2 * 86_400)       // 2d ago
-        evidence.lastUsed["mcp:drawio"] = now.addingTimeInterval(-3 * 3_600)       // 3h ago
+        evidence.lastUsed["CLAUDE.md"] = now.addingTimeInterval(-2 * 86_400.0)       // 2d ago
+        evidence.lastUsed["mcp:drawio"] = now.addingTimeInterval(-3 * 3_600.0)       // 3h ago
         evidence.lastUsed["mcp:stale"] = now.addingTimeInterval(-30)               // just now
 
         let p = ContextPresentation(ledger: ledger(measured: nil),
@@ -151,8 +151,8 @@ final class ContextPresentationTests: XCTestCase {
 
     func testFlagsServersUnusedInThirtyDays() async {
         var evidence = SessionEvidence.Summary()
-        evidence.lastUsed["mcp:drawio"] = now.addingTimeInterval(-3 * 86_400)
-        evidence.lastUsed["mcp:stale"] = now.addingTimeInterval(-40 * 86_400)
+        evidence.lastUsed["mcp:drawio"] = now.addingTimeInterval(-3 * 86_400.0)
+        evidence.lastUsed["mcp:stale"] = now.addingTimeInterval(-40 * 86_400.0)
 
         let p = ContextPresentation(ledger: ledger(measured: nil),
                                     evidence: evidence, now: now)
@@ -165,7 +165,7 @@ final class ContextPresentationTests: XCTestCase {
     /// that key is real signal, unlike the whole-scanner-off case below.
     func testServerNeverSeenInEvidenceIsFlaggedUnused() {
         var evidence = SessionEvidence.Summary()
-        evidence.lastUsed["mcp:drawio"] = now.addingTimeInterval(-3 * 86_400)
+        evidence.lastUsed["mcp:drawio"] = now.addingTimeInterval(-3 * 86_400.0)
         // "stale" has no entry at all.
 
         let p = ContextPresentation(ledger: ledger(measured: nil),
@@ -175,8 +175,8 @@ final class ContextPresentationTests: XCTestCase {
 
     func testMultipleUnusedServersPluralizeAdvisorLine() {
         var evidence = SessionEvidence.Summary()
-        evidence.lastUsed["mcp:drawio"] = now.addingTimeInterval(-40 * 86_400)
-        evidence.lastUsed["mcp:stale"] = now.addingTimeInterval(-40 * 86_400)
+        evidence.lastUsed["mcp:drawio"] = now.addingTimeInterval(-40 * 86_400.0)
+        evidence.lastUsed["mcp:stale"] = now.addingTimeInterval(-40 * 86_400.0)
 
         let p = ContextPresentation(ledger: ledger(measured: nil),
                                     evidence: evidence, now: now)

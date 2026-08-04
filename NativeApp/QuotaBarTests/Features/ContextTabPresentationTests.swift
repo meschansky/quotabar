@@ -167,7 +167,7 @@ final class ContextTabPresentationTests: XCTestCase {
     }
 
     func testTheUnusedServersCardCountsOnlyWithEvidence() {
-        let stale = now.addingTimeInterval(-40 * 86_400)
+        let stale = now.addingTimeInterval(-40 * 86_400.0)
         let evidence = SessionEvidence.Summary(
             lastUsed: ["mcp:github": stale, "mcp:postgres": stale])
         let presentation = presentation(evidence: evidence)
