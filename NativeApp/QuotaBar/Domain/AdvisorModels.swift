@@ -143,17 +143,25 @@ struct SubscriptionPlan: Codable, Equatable, Sendable {
     let monthlyCost: Decimal?
     /// ISO 4217, e.g. "USD".
     let currency: String?
+    /// When the user says this plan renews. Never inferred, and never assumed
+    /// to recur — a renewal QuotaBar guessed would be a date to act on that
+    /// nobody chose. Optional, so records written before this field existed
+    /// decode unchanged.
+    let renewalDate: Date?
 
     enum CodingKeys: String, CodingKey {
         case name = "plan"
         case monthlyCost = "monthly_cost"
         case currency
+        case renewalDate = "renewal_date"
     }
 
-    init(name: String?, monthlyCost: Decimal?, currency: String?) {
+    init(name: String?, monthlyCost: Decimal?, currency: String?,
+         renewalDate: Date? = nil) {
         self.name = name
         self.monthlyCost = monthlyCost
         self.currency = currency
+        self.renewalDate = renewalDate
     }
 }
 
