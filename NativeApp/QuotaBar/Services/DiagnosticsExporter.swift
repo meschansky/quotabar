@@ -28,6 +28,9 @@ struct DiagnosticsExporter: Sendable {
         let automaticUpdates: Bool
         /// A count, so we never export what the user pays or which plan.
         let configuredPlanCount: Int
+        /// Continuity consent only — never session counts, targets, or text.
+        let continuityEnabled: Bool
+        let continuityAlertsEnabled: Bool
     }
 
     struct Report: Codable, Equatable, Sendable {
@@ -127,7 +130,9 @@ struct DiagnosticsExporter: Sendable {
                 geminiDailyCap: settings.geminiDailyCap,
                 launchAtLogin: settings.launchAtLogin,
                 automaticUpdates: settings.automaticUpdates,
-                configuredPlanCount: settings.plans.count))
+                configuredPlanCount: settings.plans.count,
+                continuityEnabled: settings.continuityEnabled,
+                continuityAlertsEnabled: settings.continuityAlertsEnabled))
     }
 
     /// Pretty-printed so the user can read it before deciding to send it.

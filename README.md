@@ -70,6 +70,11 @@ from disk each time, never written anywhere. An opt-in scan of Claude Code
 transcripts adds measured (not estimated) figures and flags MCP servers
 you have not touched in 30 days.
 
+
+### Continuity Mode
+
+Optional, off by default. When enabled, QuotaBar can prepare a **local** handoff from a recent Claude Code or Codex session to another provider with spare capacity. Message excerpts stay in memory, are never sent, and are never written into your repository. See [docs/privacy.md](docs/privacy.md#continuity-mode).
+
 ## Privacy
 
 This app reads credentials that other tools own, so it should not get the

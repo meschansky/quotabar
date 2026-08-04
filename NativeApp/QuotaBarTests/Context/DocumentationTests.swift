@@ -54,4 +54,32 @@ final class DocumentationTests: XCTestCase {
         XCTAssertTrue(trust.contains("Context Ledger"),
                       "trust.md has no section for the ledger")
     }
+
+    func testPrivacyPageDocumentsContinuityModeContract() throws {
+        let privacy = try repoFile("docs/privacy.md")
+        XCTAssertTrue(privacy.contains("~/.claude/projects/**/*.jsonl"))
+        XCTAssertTrue(privacy.contains("~/.codex/sessions/**/rollout-*.jsonl")
+                      || privacy.contains("rollout-*.jsonl"))
+        let lower = privacy.lowercased()
+        XCTAssertTrue(lower.contains("off by default") || lower.contains("opt-in"))
+        XCTAssertTrue(privacy.contains("Continuity Mode"))
+        XCTAssertTrue(privacy.contains("held in memory")
+                      || privacy.contains("Held in memory"))
+        XCTAssertTrue(privacy.contains("never sent")
+                      || privacy.contains("never send"))
+        XCTAssertTrue(privacy.contains("Close the handoff preview")
+                      || privacy.contains("close the preview")
+                      || privacy.contains("dismiss the preview"))
+        // Blanket claim must not remain unqualified for Continuity-off only.
+        XCTAssertTrue(
+            privacy.contains("With Continuity Mode **off**")
+                || privacy.contains("With Continuity Mode off"),
+            "privacy must scope the never-read claim to Continuity being off")
+    }
+
+    func testTrustPageDocumentsContinuityAccessCheck() throws {
+        let trust = try repoFile("docs/trust.md")
+        XCTAssertTrue(trust.contains("Continuity Mode"))
+        XCTAssertTrue(trust.contains("access times") || trust.contains("access time"))
+    }
 }

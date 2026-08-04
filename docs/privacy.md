@@ -17,15 +17,17 @@ That is the complete list. Codex, Grok and Gemini figures are read from files
 already on your disk — those three involve no network request at all.
 
 There is **no** telemetry, no crash reporting service, no analytics SDK, and no
-"anonymous usage statistics". Your prompts, conversations, source code, file
-names and project names are never read, and there is nowhere for them to go.
+"anonymous usage statistics". With Continuity Mode **off** (the default), your
+prompts, conversations, source code, file names and project names are never
+read by QuotaBar, and there is nowhere for them to go. Continuity Mode is a
+separate, explicit opt-in described below.
 
 ## What it reads
 
 | Provider | Source | Notes |
 |---|---|---|
 | Claude | `~/.claude/.credentials.json` | Read-only. The token is sent to Anthropic and used nowhere else. |
-| Codex | `~/.codex/sessions/**/rollout-*.jsonl` | Only rate-limit records are parsed. Conversation content is skipped. |
+| Codex | `~/.codex/sessions/**/rollout-*.jsonl` | For quota: only rate-limit records are parsed. Conversation content is skipped unless Continuity Mode is enabled (see below). |
 | Grok | `~/.grok/logs/unified.jsonl` | Only the billing lines. The last 1 MB is read, not the whole file. |
 | Gemini | `~/.gemini/tmp/*/logs.json` | Only entry types and timestamps are counted, never message text. |
 
@@ -154,3 +156,40 @@ defaults delete app.quotabar.QuotaBar
 
 That removes everything the app has ever stored. Your Claude, Codex, Grok and
 Gemini files are untouched by this, because they were never ours.
+
+## Continuity Mode
+
+Continuity Mode is **off by default** and uses a consent flag separate from
+Context Ledger's "Detect unused MCP servers" evidence toggle. Turning one on
+does not enable the other.
+
+When Continuity Mode is **on**, QuotaBar may read recent Claude Code and Codex
+conversation text so you can preview and copy a local handoff:
+
+| Source | Path | What's extracted | Retention |
+|---|---|---|---|
+| Claude Code | `~/.claude/projects/**/*.jsonl` | Latest user and assistant **text** blocks only (at most 4,000 characters each), from at most the newest 20 candidate files, reading at most the last 524,288 bytes of each file | Held in memory only while Continuity is enabled; cleared when you dismiss the preview (draft + pack + Git evidence), disable Continuity (session cache too), or quit the app |
+| Codex | `~/.codex/sessions/**/rollout-*.jsonl` | Same bounds for user `input_text` and assistant `output_text` message content | Same as Claude |
+
+Tool inputs, tool outputs, command output, environment values, credentials,
+source-file contents, and full diffs are never extracted. Git evidence uses
+four bounded, read-only `/usr/bin/git` commands (no shell) for branch, short
+status, diff --stat, and last commit subject only.
+
+Nothing Continuity reads is stored in SQLite, UserDefaults, logs, analytics,
+crash reports, or diagnostics. Diagnostics may export only:
+
+- `continuityEnabled` (boolean)
+- `continuityAlertsEnabled` (boolean)
+
+The handoff Markdown is never written into your repository. V1 copies text to
+the clipboard only after you review and click Copy. QuotaBar never sends a
+prompt, never runs an AI CLI automatically, and never injects the launch
+command into Terminal — "Open Terminal" only opens Terminal.app.
+
+### Deleting Continuity state
+
+1. Close the handoff preview — clears the built pack, draft, and workspace evidence.
+2. Disable Continuity Mode in Settings — clears cached session excerpts.
+3. Quit QuotaBar — releases all remaining in-memory Continuity state.
+4. There is no handoff file to delete.

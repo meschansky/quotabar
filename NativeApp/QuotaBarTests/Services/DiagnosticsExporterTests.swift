@@ -109,6 +109,32 @@ final class DiagnosticsExporterTests: XCTestCase {
         assertClean(json)
     }
 
+    func testContinuityExportsOnlyConsentBooleansNeverHandoffContent() throws {
+        settings.continuityEnabled = true
+        settings.continuityAlertsEnabled = false
+        let markers = [
+            "USER-PROMPT-MARKER-xyz",
+            "ASSISTANT-TEXT-MARKER-xyz",
+            "/tmp/continuity-fixture-project",
+            "branch-continuity-mode",
+            "Parser.swift",
+            "feat: secret commit subject",
+            "sk-abcdefghijklmnopqrstuvwxyz123456",
+        ]
+        // Markers represent what a handoff pack might hold — none may appear.
+        let report = exporter.makeReport(snapshots: snapshots(), settings: settings,
+                                         historySampleCount: 10, now: now)
+        let json = String(decoding: try exporter.json(for: report), as: UTF8.self)
+        for marker in markers {
+            XCTAssertFalse(json.contains(marker), "leaked \(marker)")
+        }
+        XCTAssertTrue(report.settings.continuityEnabled)
+        XCTAssertFalse(report.settings.continuityAlertsEnabled)
+        XCTAssertFalse(json.contains("lastSuggestionID"))
+        XCTAssertFalse(json.contains("sessionCount"))
+        XCTAssertFalse(json.contains("targetProvider"))
+    }
+
     func testTheReportSaysWhatIsWrongWithoutSayingWhy() throws {
         settings.replaceProviderSelection(enabled: [.claude, .codex],
                                           primary: .claude)

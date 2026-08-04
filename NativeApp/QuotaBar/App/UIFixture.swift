@@ -15,6 +15,8 @@ enum UIFixture: String, CaseIterable {
     /// Subscription-coach states. The plan and period evidence these need is
     /// seeded into the fixture's own defaults suite, never real ones.
     case strongCancellation, subscriptionLearning, noPrices, mixedCurrencies
+    /// Continuity Mode states — synthetic only; never reads real transcripts.
+    case continuityReady, continuityAtRisk, continuityNoSession, continuityRiskWarning
 
     static func fromLaunchArguments(
         _ arguments: [String] = CommandLine.arguments
@@ -63,6 +65,10 @@ enum UIFixture: String, CaseIterable {
                 .grok: SubscriptionPlan(name: "SuperGrok", monthlyCost: 30,
                                         currency: "EUR"),
             ]
+        case .continuityReady, .continuityAtRisk, .continuityNoSession,
+             .continuityRiskWarning:
+            settings.continuityEnabled = true
+            settings.continuityAlertsEnabled = true
         default:
             break
         }
@@ -139,6 +145,11 @@ enum UIFixture: String, CaseIterable {
              FixtureProvider(id: .claude,
                              failure: .needsLogin("re-login: open Claude Code")),
              FixtureProvider(id: .codex, failure: .notInstalled("codex CLI not found"))]
+        case .continuityReady, .continuityAtRisk, .continuityNoSession,
+             .continuityRiskWarning:
+            // Claude nearly spent, Codex roomy — capacity-only story for Continuity.
+            [FixtureProvider(id: .claude, percentages: [("5h", 92), ("week", 70)]),
+             FixtureProvider(id: .codex, percentages: [("5h", 12), ("week", 20)])]
         }
     }
 
@@ -160,6 +171,9 @@ enum UIFixture: String, CaseIterable {
             [.claude]
         case .allError, .noProviders:
             []
+        case .continuityReady, .continuityAtRisk, .continuityNoSession,
+             .continuityRiskWarning:
+            [.claude, .codex]
         }
         return ProviderDiscoveryService { entry in
             ProviderDiscoveryEvidence(

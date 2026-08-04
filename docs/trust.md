@@ -164,3 +164,16 @@ xcodebuild -project QuotaBar.xcodeproj -scheme QuotaBar -configuration Release b
 
 The paid download exists so you do not have to do that, and so the project can
 keep being maintained. It is the same code.
+
+## Continuity Mode access check
+
+To verify Continuity stays inert while off:
+
+1. Confirm Continuity Mode is disabled in Settings.
+2. Note the access times on a Claude transcript under `~/.claude/projects`.
+3. Relaunch QuotaBar and wait for a usage refresh.
+4. Confirm those transcript access times did not move because of Continuity.
+
+Codex quota parsing still reads rate-limit records from rollout files regardless
+of Continuity, so access-time checks on Codex logs cannot prove the whole file
+was ignored — only that Continuity message extraction was not enabled.

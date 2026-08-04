@@ -62,3 +62,10 @@ QuotaBar is free and open source under Apache-2.0. There is nothing to buy and
 nothing to refund. If it has saved you a surprise rate limit, there is a support
 link at [quotabar.app](https://quotabar.app) — entirely optional, and it changes
 nothing about the app.
+
+## Continuity Mode
+
+If a handoff looks wrong, disable Continuity Mode, close the preview, and
+re-enable only when you want another scan. Handoffs are deterministic local
+summaries of selected evidence — not AI-generated rewrites. Pattern-based
+secret warnings cannot prove content is safe; always review before copy.
