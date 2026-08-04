@@ -87,10 +87,13 @@
         <div class="pct">95<span>%</span></div>
     </div>
 
-    <div class="bar" aria-hidden="true" style="--c:var(--red)">
+    <!-- The widths and the zone colour live in the stylesheet, not in a style
+         attribute: style-src does not allow 'unsafe-inline', so an inline
+         style attribute is dropped and the bar renders empty. -->
+    <div class="bar zone-red" aria-hidden="true">
         <i class="track"></i>
-        <i class="ghost" style="--w:100%"></i>
-        <i class="fill" style="--w:95%"></i>
+        <i class="ghost"></i>
+        <i class="fill"></i>
     </div>
     <div class="gauge-legend"><span>0%</span><span>85% alert threshold</span></div>
 
@@ -309,16 +312,16 @@ quick fix <span class="g">✓</span>  feature <span class="g">✓</span>  long r
         </div>
         <div class="pane">
             <h3>Direct download</h3>
-            <p style="margin-top:0">
+            <p class="tight">
                 A signed, notarised universal build. Drag it to Applications and open it —
                 no Gatekeeper warnings, no right-click-to-open ritual.
             </p>
-            <p><a class="button" style="margin-top:0.5rem"
+            <p><a class="button spaced"
                   href="https://github.com/bbastia/quotabar/releases/latest">Latest release</a></p>
         </div>
         <div class="pane">
             <h3>Build it yourself</h3>
-            <p style="margin-top:0">
+            <p class="tight">
                 If you would rather not trust anyone's binary, the source builds in three
                 commands. That is the point of it being open.
             </p>
@@ -327,7 +330,7 @@ quick fix <span class="g">✓</span>  feature <span class="g">✓</span>  long r
         </div>
     </div>
 
-    <p class="caveat" style="border-color: var(--accent)">
+    <p class="caveat accent">
         <b>QuotaBar is free.</b> No trial, no licence key, no upsell. If it saves you a
         surprise rate limit and you want it to keep being maintained,
         <a href="https://github.com/sponsors/bbastia">chip in</a> — entirely optional,

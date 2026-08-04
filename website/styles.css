@@ -288,6 +288,13 @@ h1 em {
     margin-bottom: 0.5rem;
 }
 
+/* The zone colour and the two widths. These were style attributes until
+   style-src 'self' — which does not allow inline style attributes — silently
+   dropped them, leaving the bar with no width and no colour. */
+.bar.zone-red { --c: var(--red); }
+.bar .ghost { --w: 100%; }
+.bar .fill  { --w: 95%; }
+
 .bar i {
     position: absolute;
     top: 4px;
@@ -526,6 +533,7 @@ h2 {
     max-width: 66ch;
 }
 .caveat b { color: var(--fg); font-weight: 700; }
+.caveat.accent { border-color: var(--accent); }
 
 /* ---------- install ---------- */
 
@@ -543,6 +551,10 @@ h2 {
 }
 .pane h3 { margin: 0 0 0.8rem; font-size: 14px; letter-spacing: 0.02em; }
 .pane p { color: var(--sub); font-size: 13px; margin: 0.8rem 0 0; }
+
+/* Formerly style attributes, which style-src 'self' drops. */
+.pane p.tight { margin-top: 0; }
+.button.spaced { margin-top: 0.5rem; }
 
 /* ---------- footer ---------- */
 
