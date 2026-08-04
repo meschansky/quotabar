@@ -192,4 +192,45 @@ final class ContextPresentationTests: XCTestCase {
         XCTAssertTrue(p.unusedServers.isEmpty)
         XCTAssertNil(p.advisorLine)
     }
+
+    // MARK: - Before the first scan
+
+    /// Opening the page before the scan finishes used to show "~0 tok" over
+    /// "Nothing of this kind is configured" — a confident answer the app had
+    /// not worked out yet, and indistinguishable from a genuinely bare setup.
+    func testAnUnscannedLedgerReportsNoTotalsRatherThanZero() {
+        let empty = ContextLedger(items: [], scope: .global, measured: nil)
+        let scanning = ContextPresentation(ledger: empty, evidence: nil,
+                                           now: now, isScanning: true)
+
+        XCTAssertEqual(scanning.alwaysTokensText, "—")
+        XCTAssertEqual(scanning.onInvokeTokensText, "—")
+        XCTAssertEqual(scanning.emptyText(cli: nil),
+                       "Reading your CLI configuration…")
+        XCTAssertEqual(scanning.captionText, "Reading your CLI configuration…")
+    }
+
+    /// A scan that finished and genuinely found nothing must still say so.
+    func testAScannedButEmptyLedgerStillReportsZero() {
+        let empty = ContextLedger(items: [], scope: .global, measured: nil)
+        let scanned = ContextPresentation(ledger: empty, evidence: nil, now: now)
+
+        XCTAssertFalse(scanned.isScanning)
+        XCTAssertEqual(scanned.alwaysTokensText, "~0 tok")
+        XCTAssertEqual(scanned.emptyText(cli: nil),
+                       "Nothing of this kind is configured.")
+        XCTAssertEqual(scanned.emptyText(cli: .claude),
+                       "Claude has nothing of this kind.")
+        XCTAssertEqual(scanned.captionText,
+                       "Estimated from file sizes · measured when the CLI reports it")
+    }
+
+    /// The per-CLI filter must not override the fact that nothing is known yet.
+    func testScanningOutranksThePerCLIEmptyMessage() {
+        let scanning = ContextPresentation(
+            ledger: ContextLedger(items: [], scope: .global, measured: nil),
+            evidence: nil, now: now, isScanning: true)
+        XCTAssertEqual(scanning.emptyText(cli: .claude),
+                       "Reading your CLI configuration…")
+    }
 }

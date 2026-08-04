@@ -46,8 +46,14 @@ struct ContextPresentation: Equatable {
     let isMeasured: Bool
     let alwaysTokens: Int
     let onInvokeTokens: Int
+    /// True while the first scan is still running. An empty ledger and an
+    /// unscanned one look identical otherwise, and "~0 tok" over an empty list
+    /// is a claim the app has not earned yet.
+    let isScanning: Bool
 
-    init(ledger: ContextLedger, evidence: SessionEvidence.Summary?, now: Date) {
+    init(ledger: ContextLedger, evidence: SessionEvidence.Summary?, now: Date,
+         isScanning: Bool = false) {
+        self.isScanning = isScanning
         isMeasured = ledger.measured != nil
         alwaysTokens = ledger.measured?.tokens ?? ledger.alwaysTokens
         onInvokeTokens = ledger.onInvokeTokens
@@ -146,13 +152,29 @@ struct ContextPresentation: Equatable {
     /// figure — the label has to change with the number it sits above.
     var firstCardLabel: String { isMeasured ? "Last session" : "Before you type" }
 
-    /// "~70.7k tok" when estimated, "12.3k tok" when the CLI measured it.
+    /// "~70.7k tok" when estimated, "12.3k tok" when the CLI measured it, and
+    /// "—" until the scan has actually looked — never a counted-looking zero.
     var alwaysTokensText: String {
-        (isMeasured ? "" : "~") + Self.compact(alwaysTokens) + " tok"
+        guard !isScanning else { return "—" }
+        return (isMeasured ? "" : "~") + Self.compact(alwaysTokens) + " tok"
     }
 
     var onInvokeTokensText: String {
-        "~" + Self.compact(onInvokeTokens) + " tok"
+        isScanning ? "—" : "~" + Self.compact(onInvokeTokens) + " tok"
+    }
+
+    /// The caption beside the page title.
+    var captionText: String {
+        isScanning
+            ? "Reading your CLI configuration…"
+            : "Estimated from file sizes · measured when the CLI reports it"
+    }
+
+    /// What an empty list says: still reading, versus genuinely nothing there.
+    func emptyText(cli: ProviderID?) -> String {
+        if isScanning { return "Reading your CLI configuration…" }
+        guard let cli else { return "Nothing of this kind is configured." }
+        return "\(cli.displayName) has nothing of this kind."
     }
 
     /// Nil with the scanner off: absence of a usage record is not evidence of

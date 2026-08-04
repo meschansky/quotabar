@@ -23,11 +23,13 @@ final class AppEnvironment: ObservableObject {
     @Published private(set) var connectionStates: [ProviderID: ConnectionState] = [:]
     @Published private(set) var discoveryStates: [ProviderID: ProviderDiscoveryState] = [:]
 
-    /// Everything the context pages show. Empty until the first
-    /// `refreshContext()` completes.
+    /// Everything the context pages show. Marked as still scanning until the
+    /// first `refreshContext()` completes, so opening the page before then
+    /// says so rather than showing an empty ledger as though it were the
+    /// answer.
     @Published private(set) var context = ContextPresentation(
         ledger: ContextLedger(items: [], scope: .global, measured: nil),
-        evidence: nil, now: Date())
+        evidence: nil, now: Date(), isScanning: true)
 
     /// Overridable only so tests can point scanning at a fixture instead of
     /// the real home directory; production always uses the real one.

@@ -37,6 +37,23 @@ final class ContextWiringTests: XCTestCase {
         XCTAssertFalse(store().sessionEvidenceEnabled)
     }
 
+    /// Opening the Context page before the first scan lands must say it is
+    /// still reading. The seed presentation is an empty ledger, which reads as
+    /// a finished answer of "you have nothing" unless it is marked.
+    func testContextIsMarkedScanningUntilTheFirstRefreshLands() async throws {
+        let home = try ContextHomeFixture.make()
+        defer { ContextHomeFixture.remove(home) }
+        let environment = try environment(settings: store(), home: home)
+
+        XCTAssertTrue(environment.context.isScanning)
+        XCTAssertEqual(environment.context.alwaysTokensText, "—")
+
+        await environment.refreshContext()
+
+        XCTAssertFalse(environment.context.isScanning)
+        XCTAssertNotEqual(environment.context.alwaysTokensText, "—")
+    }
+
     func testEvidenceTogglePersists() {
         let settings = store()
         settings.sessionEvidenceEnabled = true

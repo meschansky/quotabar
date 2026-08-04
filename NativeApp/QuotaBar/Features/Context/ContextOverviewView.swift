@@ -45,7 +45,7 @@ struct ContextOverviewView: View {
                 .font(.system(size: 21, weight: .bold))
                 .foregroundStyle(Palette.foreground.color)
             Spacer(minLength: 12)
-            Text("Estimated from file sizes · measured when the CLI reports it")
+            Text(presentation.captionText)
                 .font(.system(size: 11))
                 .foregroundStyle(Palette.faint.color)
         }
@@ -202,11 +202,16 @@ struct ContextOverviewView: View {
         return Group {
             if rows.isEmpty {
                 DashboardCard {
-                    Text(cli == nil
-                         ? "Nothing of this kind is configured."
-                         : "\(cli?.displayName ?? "") has nothing of this kind.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Palette.tertiary.color)
+                    HStack(spacing: 9) {
+                        if presentation.isScanning {
+                            ProgressView()
+                                .controlSize(.small)
+                                .accessibilityHidden(true)
+                        }
+                        Text(presentation.emptyText(cli: cli))
+                            .font(.system(size: 12))
+                            .foregroundStyle(Palette.tertiary.color)
+                    }
                 }
             } else {
                 ScrollView {

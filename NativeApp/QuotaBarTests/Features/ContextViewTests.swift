@@ -32,6 +32,18 @@ final class ContextViewTests: XCTestCase {
         XCTAssertNotNil(renderer.cgImage)
     }
 
+    /// The page is reachable the instant the window opens, before any scan has
+    /// finished, so its scanning state has to lay out too.
+    func testTheScanningStateRenders() {
+        let scanning = ContextPresentation(
+            ledger: ContextLedger(items: [], scope: .global, measured: nil),
+            evidence: nil, now: now, isScanning: true)
+        let renderer = ImageRenderer(content:
+            ContextOverviewView(presentation: scanning)
+                .environment(\.colorScheme, .dark).frame(width: 700))
+        XCTAssertNotNil(renderer.cgImage)
+    }
+
     /// The five separate rail destinations became five tabs on one page, so
     /// every one of them has to lay out.
     func testEveryTabRenders() {
