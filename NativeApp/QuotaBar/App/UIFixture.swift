@@ -12,6 +12,9 @@ enum UIFixture: String, CaseIterable {
     /// with nothing measured beside it.
     case plannerReady, plannerLearning, noProviderFits, resetMakesTaskFit
     case approximateOnly, goalPartiallyCovered
+    /// Subscription-coach states. The plan and period evidence these need is
+    /// seeded into the fixture's own defaults suite, never real ones.
+    case strongCancellation, subscriptionLearning, noPrices, mixedCurrencies
 
     static func fromLaunchArguments(
         _ arguments: [String] = CommandLine.arguments
@@ -19,6 +22,50 @@ enum UIFixture: String, CaseIterable {
         guard let flag = arguments.firstIndex(of: "-uiFixture"),
               arguments.indices.contains(flag + 1) else { return nil }
         return UIFixture(rawValue: arguments[flag + 1])
+    }
+
+    /// Plans and completed periods this fixture needs, written into its own
+    /// isolated defaults suite so no real subscription data is touched.
+    func seed(_ settings: SettingsStore) {
+        func periods(_ provider: ProviderID, _ peaks: [Double]) {
+            var trackers = settings.periodTrackers
+            trackers[SubscriptionEngine.key(provider: provider, label: "week")] =
+                PeriodTracker(currentEnd: nil, currentPeak: 0,
+                              done: peaks.map { CompletedPeriod(end: nil, peak: $0) })
+            settings.periodTrackers = trackers
+        }
+
+        switch self {
+        case .strongCancellation:
+            periods(.claude, [72, 68, 75, 80, 71, 69, 74, 77])
+            periods(.grok, [4, 3, 2, 5, 3, 2, 4, 3])
+            settings.plans = [
+                .claude: SubscriptionPlan(name: "Max 5×", monthlyCost: 100,
+                                          currency: "USD"),
+                .grok: SubscriptionPlan(name: "SuperGrok", monthlyCost: 30,
+                                        currency: "USD"),
+            ]
+        case .subscriptionLearning:
+            periods(.claude, [72])
+            settings.plans = [.claude: SubscriptionPlan(name: "Max 5×",
+                                                        monthlyCost: 100,
+                                                        currency: "USD")]
+        case .noPrices:
+            periods(.claude, [72, 68, 75, 80])
+            periods(.grok, [4, 3, 2, 5])
+            settings.plans = [:]
+        case .mixedCurrencies:
+            periods(.claude, [72, 68, 75, 80])
+            periods(.grok, [4, 3, 2, 5])
+            settings.plans = [
+                .claude: SubscriptionPlan(name: "Max 5×", monthlyCost: 100,
+                                          currency: "USD"),
+                .grok: SubscriptionPlan(name: "SuperGrok", monthlyCost: 30,
+                                        currency: "EUR"),
+            ]
+        default:
+            break
+        }
     }
 
     var providers: [any UsageProvider] {
@@ -61,6 +108,11 @@ enum UIFixture: String, CaseIterable {
             // Nearly spent, but the five-hour window turns over shortly.
             [FixtureProvider(id: .claude, percentages: [("5h", 97)]),
              FixtureProvider(id: .codex, percentages: [("5h", 88), ("week", 76)])]
+        case .strongCancellation, .subscriptionLearning, .noPrices,
+             .mixedCurrencies:
+            [FixtureProvider(id: .claude, percentages: [("5h", 34), ("week", 71)]),
+             FixtureProvider(id: .codex, percentages: [("5h", 12), ("week", 22)]),
+             FixtureProvider(id: .grok, percentages: [("week", 4)])]
         case .approximateOnly:
             [FixtureProvider(id: .gemini, percentages: [("~day", 24)],
                              approximate: true),

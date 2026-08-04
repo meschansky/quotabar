@@ -4,6 +4,7 @@ import SwiftUI
 struct DashboardView: View {
     let presentation: MenuBarPresentation
     let report: SubscriptionReportPresentation
+    var subscriptionValue: SubscriptionValuePresentation?
     let context: ContextPresentation
     let overview: OverviewPresentation
     let now: Date
@@ -24,6 +25,7 @@ struct DashboardView: View {
 
     init(presentation: MenuBarPresentation,
          report: SubscriptionReportPresentation,
+         subscriptionValue: SubscriptionValuePresentation? = nil,
          context: ContextPresentation,
          overview: OverviewPresentation,
          now: Date,
@@ -40,6 +42,7 @@ struct DashboardView: View {
          }) {
         self.presentation = presentation
         self.report = report
+        self.subscriptionValue = subscriptionValue
         self.context = context
         self.overview = overview
         self.now = now
@@ -268,7 +271,7 @@ struct DashboardView: View {
                 placeholder("No data for this provider yet")
             }
         case .report:
-            SubscriptionReportView(presentation: report)
+            SubscriptionReportView(presentation: report, value: subscriptionValue)
         case .context:
             ContextOverviewView(presentation: context)
         }

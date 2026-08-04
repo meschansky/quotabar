@@ -197,6 +197,7 @@ private struct DashboardRoot: View {
         DashboardView(presentation: presentation,
                       report: SubscriptionReportPresentation(
                         rows: environment.coordinator.advisor.subscriptions),
+                      subscriptionValue: subscriptionValue,
                       context: environment.context,
                       overview: overview,
                       now: now,
@@ -236,6 +237,19 @@ private struct DashboardRoot: View {
 
     private var todayPlan: TodayPlanPresentation {
         TodayPlanPresentation(plan: todayPlanModel, now: now)
+    }
+
+    /// Coaching from the same evidence the report already uses.
+    private var subscriptionValue: SubscriptionValuePresentation {
+        let approximate = Set(environment.coordinator.snapshots
+            .filter(\.isApproximate).map(\.provider))
+        let summary = SubscriptionValueEngine().assess(
+            rows: environment.coordinator.advisor.subscriptions,
+            periods: settings.periodTrackers,
+            plans: settings.plans,
+            approximateProviders: approximate,
+            now: now)
+        return SubscriptionValuePresentation(summary: summary)
     }
 
     private var overview: OverviewPresentation {
@@ -285,6 +299,7 @@ extension AppEnvironment {
         let settings = SettingsStore(
             defaults: UserDefaults(suiteName: "uifixture-\(fixture.rawValue)")
                 ?? .standard)
+        fixture.seed(settings)
         return AppEnvironment(settings: settings,
                               history: try? HistoryStore(path: ":memory:"),
                               providers: fixture.providers)
