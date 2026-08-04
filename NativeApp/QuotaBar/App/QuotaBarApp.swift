@@ -212,11 +212,15 @@ private struct DashboardRoot: View {
         DashboardView(presentation: presentation,
                       report: SubscriptionReportPresentation(
                         rows: environment.coordinator.advisor.subscriptions),
+                      subscriptionValue: subscriptionValue,
                       context: environment.context,
                       overview: overview,
                       now: now,
                       snapshots: environment.coordinator.snapshots,
                       advisor: environment.coordinator.advisor,
+                      todayPlan: todayPlan,
+                      currentGoalHours: goalHours,
+                      onAdjustGoal: { settings.setDailyWorkGoal($0, now: now) },
                       isRefreshing: environment.coordinator.isRefreshing,
                       lastRefresh: environment.coordinator.lastRefresh,
                       discoveryStates: environment.discoveryStates,
@@ -242,6 +246,38 @@ private struct DashboardRoot: View {
                             now: now)
     }
 
+    /// Today's goal, or whatever the plan resolved to when none is set.
+    private var goalHours: Double {
+        settings.dailyWorkGoal(now: now)?.targetHours
+            ?? todayPlanModel.targetHours
+    }
+
+    private var todayPlanModel: DailyPlan {
+        DailyPlanEngine().plan(
+            userTargetHours: settings.dailyWorkGoal(now: now)?.targetHours,
+            snapshots: environment.coordinator.snapshots,
+            forecasts: environment.coordinator.forecasts,
+            advisor: environment.coordinator.advisor,
+            now: now, calendar: .current)
+    }
+
+    private var todayPlan: TodayPlanPresentation {
+        TodayPlanPresentation(plan: todayPlanModel, now: now)
+    }
+
+    /// Coaching from the same evidence the report already uses.
+    private var subscriptionValue: SubscriptionValuePresentation {
+        let approximate = Set(environment.coordinator.snapshots
+            .filter(\.isApproximate).map(\.provider))
+        let summary = SubscriptionValueEngine().assess(
+            rows: environment.coordinator.advisor.subscriptions,
+            periods: settings.periodTrackers,
+            plans: settings.plans,
+            approximateProviders: approximate,
+            now: now)
+        return SubscriptionValuePresentation(summary: summary)
+    }
+
     private var overview: OverviewPresentation {
         OverviewPresentation(
             snapshots: environment.coordinator.snapshots,
@@ -260,7 +296,7 @@ private struct DashboardRoot: View {
             return
         }
         var built: [ProviderID: HistorySeries] = [:]
-        for provider in ProviderID.allCases {
+        for provider in ProviderCatalog.entries.map(\.id) {
             built[provider] = HistorySeries(
                 samples: samples.filter { $0.provider == provider })
         }
@@ -289,6 +325,7 @@ extension AppEnvironment {
         }
         let settings = SettingsStore(
             defaults: Self.cleanFixtureDefaults(named: fixture.rawValue))
+        fixture.seed(settings)
         return AppEnvironment(settings: settings,
                               history: try? HistoryStore(path: ":memory:"),
                               providers: fixture.providers,

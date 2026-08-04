@@ -4,6 +4,7 @@ import SwiftUI
 struct DashboardView: View {
     let presentation: MenuBarPresentation
     let report: SubscriptionReportPresentation
+    var subscriptionValue: SubscriptionValuePresentation?
     let context: ContextPresentation
     let overview: OverviewPresentation
     let now: Date
@@ -11,6 +12,9 @@ struct DashboardView: View {
     /// and learned rates rather than a pre-derived presentation.
     var snapshots: [UsageSnapshot] = []
     var advisor = AdvisorSummary()
+    var todayPlan: TodayPlanPresentation?
+    var currentGoalHours: Double = DailyGoalLimits.fallbackHours
+    var onAdjustGoal: (Double) -> Void = { _ in }
     var isRefreshing = false
     var lastRefresh: Date?
     var discoveryStates: [ProviderID: ProviderDiscoveryState] = [:]
@@ -28,11 +32,15 @@ struct DashboardView: View {
 
     init(presentation: MenuBarPresentation,
          report: SubscriptionReportPresentation,
+         subscriptionValue: SubscriptionValuePresentation? = nil,
          context: ContextPresentation,
          overview: OverviewPresentation,
          now: Date,
          snapshots: [UsageSnapshot] = [],
          advisor: AdvisorSummary = AdvisorSummary(),
+         todayPlan: TodayPlanPresentation? = nil,
+         currentGoalHours: Double = DailyGoalLimits.fallbackHours,
+         onAdjustGoal: @escaping (Double) -> Void = { _ in },
          isRefreshing: Bool = false,
          lastRefresh: Date? = nil,
          discoveryStates: [ProviderID: ProviderDiscoveryState] = [:],
@@ -47,11 +55,15 @@ struct DashboardView: View {
          }) {
         self.presentation = presentation
         self.report = report
+        self.subscriptionValue = subscriptionValue
         self.context = context
         self.overview = overview
         self.now = now
         self.snapshots = snapshots
         self.advisor = advisor
+        self.todayPlan = todayPlan
+        self.currentGoalHours = currentGoalHours
+        self.onAdjustGoal = onAdjustGoal
         self.isRefreshing = isRefreshing
         self.lastRefresh = lastRefresh
         self.discoveryStates = discoveryStates
@@ -304,8 +316,12 @@ struct DashboardView: View {
                 providerEmptyState
             } else {
                 OverviewView(presentation: overview,
+                             todayPlan: todayPlan,
+                             currentGoalHours: currentGoalHours,
                              onSelectProvider: { selection = .provider($0) },
-                             onOpenReport: { selection = .report })
+                             onOpenReport: { selection = .report },
+                             onPlanTask: { selection = .planner },
+                             onAdjustGoal: onAdjustGoal)
             }
         case .planner:
             TaskPlannerView(snapshots: snapshots, advisor: advisor,
@@ -321,7 +337,7 @@ struct DashboardView: View {
                 placeholder("No data for this provider yet")
             }
         case .report:
-            SubscriptionReportView(presentation: report)
+            SubscriptionReportView(presentation: report, value: subscriptionValue)
         case .context:
             ContextOverviewView(presentation: context)
         }

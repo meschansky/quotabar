@@ -85,6 +85,10 @@ enum ProviderCatalog {
         entries.compactMap { providers.contains($0.id) ? $0.id : nil }
     }
 
+    static func priority(for provider: ProviderID) -> Int {
+        entry(for: provider)?.orderingPriority ?? .max
+    }
+
     private static func entry(
         _ id: ProviderID, description: String, executables: [String],
         hints: [String], source: ProviderUsageSource, authoritative: Bool,

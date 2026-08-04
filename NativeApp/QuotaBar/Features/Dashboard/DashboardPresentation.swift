@@ -48,7 +48,7 @@ struct SubscriptionReportPresentation: Equatable, Sendable {
     let recoverableNote: String?
 
     init(rows sourceRows: [SubscriptionRow],
-         localCurrency: String = Locale.current.currency?.identifier ?? "USD") {
+         localCurrency: String = SubscriptionPlan.defaultCurrency) {
         let localCurrency = Self.normalizedCurrency(localCurrency)
         rows = sourceRows.map {
             Self.row(from: $0, localCurrency: localCurrency)
@@ -89,8 +89,8 @@ struct SubscriptionReportPresentation: Equatable, Sendable {
                     Self.effectiveCurrency(row.currency, local: localCurrency))
         }.sorted {
             if $0.1 != $1.1 { return $0.1 > $1.1 }
-            let lhs = ProviderID.allCases.firstIndex(of: $0.0) ?? .max
-            let rhs = ProviderID.allCases.firstIndex(of: $1.0) ?? .max
+            let lhs = ProviderCatalog.priority(for: $0.0)
+            let rhs = ProviderCatalog.priority(for: $1.0)
             return lhs < rhs
         }
 
@@ -221,7 +221,11 @@ struct SubscriptionReportPresentation: Equatable, Sendable {
     static func money(_ amount: Decimal, currency: String?) -> String {
         let formatter = NumberFormatter()
         formatter.numberStyle = .currency
-        formatter.currencyCode = currency ?? Locale.current.currency?.identifier ?? "USD"
+        // A nil *or blank* code would otherwise let NumberFormatter fall back
+        // to the Mac's region, printing a real figure with the wrong symbol.
+        let code = currency?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        formatter.currencyCode = code.isEmpty
+            ? SubscriptionPlan.defaultCurrency : code
         return formatter.string(from: amount as NSDecimalNumber)
             ?? "\(amount) \(currency ?? "")".trimmingCharacters(in: .whitespaces)
     }

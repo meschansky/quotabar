@@ -191,7 +191,7 @@ final class NotificationServiceTests: XCTestCase {
         let alerts = planner.plan(
             snapshots: [snapshot(.claude, percent: 85)],
             forecasts: [.claude: [forecast(percent: 85, state: .unsafe,
-                                           leadTime: 39 * 60)]],
+                                           leadTime: 39 * 60.0)]],
             advisor: advisor, memory: &memory, now: now)
 
         let alert = try XCTUnwrap(alerts.first { $0.kind == .runningOut })
@@ -207,7 +207,7 @@ final class NotificationServiceTests: XCTestCase {
         let alerts = planner.plan(
             snapshots: [snapshot(.claude, percent: 85)],
             forecasts: [.claude: [forecast(percent: 85, state: .unsafe,
-                                           leadTime: 65 * 60)]],
+                                           leadTime: 65 * 60.0)]],
             advisor: AdvisorSummary(), memory: &memory, now: now)
 
         let alert = try XCTUnwrap(alerts.first { $0.kind == .runningOut })

@@ -10,7 +10,7 @@ final class OnboardingUITests: XCTestCase {
 
     private func launchOnboarding() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-uiFixture", "healthy", "-showOnboarding"]
+        app.launchArguments = ["-uiFixture", "onboardingClaude", "-showOnboarding"]
         app.launch()
         return app
     }

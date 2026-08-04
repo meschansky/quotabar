@@ -24,6 +24,12 @@ struct ScenarioBar: View {
             let width = geometry.size.width
             let current = clamped(currentPercent ?? 0)
             let projected = projectedPercent.map(clamped)
+            // Two zones, not one: where the user stands now, and where this
+            // scenario would take them. Painting the current span in the
+            // projected colour would say they are already in the red when they
+            // are not — the whole point is to show the crossing.
+            let currentTint = Palette.zone(percent: current,
+                                           threshold: threshold).color
             let tint = Palette.zone(percent: projected ?? current,
                                     threshold: threshold).color
 
@@ -53,7 +59,7 @@ struct ScenarioBar: View {
 
                 if currentPercent != nil {
                     RoundedRectangle(cornerRadius: 3)
-                        .fill(tint.opacity(0.55))
+                        .fill(currentTint.opacity(0.55))
                         .frame(width: width * CGFloat(current / 100),
                                height: trackHeight)
                         .padding(.vertical, verticalInset)

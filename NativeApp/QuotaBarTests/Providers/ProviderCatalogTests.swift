@@ -28,6 +28,21 @@ final class ProviderCatalogTests: XCTestCase {
             XCTAssertNotNil(entry.documentationURL.scheme)
         }
     }
+
+    @MainActor
+    func testLiveAdapterRegistryExactlyMatchesUsageSupportedCatalog() throws {
+        let suite = "ProviderAdapterRegistryTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SettingsStore(defaults: defaults)
+
+        XCTAssertEqual(ProviderAdapterRegistry.makeProviders(settings: settings)
+            .map(\.id), ProviderCatalog.usageSupportedIDs)
+        for provider in [ProviderID.kimi, .kiro, .qwen, .copilot] {
+            XCTAssertNil(ProviderAdapterRegistry.makeProvider(
+                provider, settings: settings))
+        }
+    }
 }
 
 final class ProviderSelectionSettingsTests: XCTestCase {

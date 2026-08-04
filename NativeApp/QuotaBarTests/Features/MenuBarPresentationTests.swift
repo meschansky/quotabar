@@ -233,15 +233,15 @@ final class MenuBarPresentationTests: XCTestCase {
 
     func testUnsafeForecastNamesEmptyTimeAndLeadTimeInCriticalTint() throws {
         let window = try presentedWindow(forecast: forecast(
-            state: .unsafe, emptyIn: 40 * 60, resetIn: 79 * 60,
-            leadTime: 39 * 60))
+            state: .unsafe, emptyIn: 40 * 60.0, resetIn: 79 * 60.0,
+            leadTime: 39 * 60.0))
         XCTAssertEqual(window.noteText, "Empty in ~40m — 39m before reset")
         XCTAssertEqual(window.noteTint, Palette.over)
     }
 
     func testTightForecastNamesOnlyEmptyTimeInWatchTint() throws {
         let window = try presentedWindow(forecast: forecast(
-            state: .tight, emptyIn: 40 * 60))
+            state: .tight, emptyIn: 40 * 60.0))
         XCTAssertEqual(window.noteText, "Empty in ~40m")
         XCTAssertEqual(window.noteTint, Palette.watch)
     }
@@ -519,8 +519,8 @@ final class MenuBarPresentationTests: XCTestCase {
 
     func testWindowAccessibilityIncludesSpokenNameForecastAndPopoverCountdown() throws {
         let window = try presentedWindow(forecast: forecast(
-            state: .unsafe, emptyIn: 40 * 60, resetIn: 79 * 60,
-            leadTime: 39 * 60))
+            state: .unsafe, emptyIn: 40 * 60.0, resetIn: 79 * 60.0,
+            leadTime: 39 * 60.0))
         XCTAssertEqual(window.accessibilityLabel(provider: .claude, now: now),
                        "Claude, 5-hour window, 55% used, "
                        + "Empty in ~40m — 39m before reset, in 1h")

@@ -425,19 +425,15 @@ GEMINI_LOGS = [
 
 
 def _gauge_cases():
-    """The panel's own segment colours, so the native gauge cannot drift."""
+    """The panel's brand colours, so the native marks cannot drift from it.
+
+    The sixteen-segment gauge and its status dots were retired when the app
+    moved to a single zone-coloured capacity bar, so their cases are gone with
+    them. Brand colours stay: those are the vendors' own, shared by both
+    implementations, and a drift there would be a real defect.
+    """
     panel = _load("llm_panel", "llm_panel.py")
     return {
-        "segments": [
-            {"percent": pct, "expected": panel.gauge_segments(pct)}
-            for pct in [0.0, 0.1, 6.25, 12.5, 33.3, 50.0, 64.0, 85.0, 99.9, 100.0,
-                        150.0, -5.0]
-        ],
-        "dots": [
-            {"percent": pct, "expected": panel.dot_color(pct)}
-            for pct in [0.0, 59.9, 60.0, 84.9, 85.0, 100.0]
-        ],
-        "dot_unknown": panel.dot_color(None),
         "brand_colors": {p["name"]: p["color"] for p in panel.PROVIDERS},
     }
 

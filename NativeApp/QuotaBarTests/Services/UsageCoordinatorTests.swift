@@ -211,7 +211,7 @@ final class UsageCoordinatorTests: XCTestCase {
         XCTAssertEqual(coordinator.snapshot(for: .claude)?.status, .ok)
 
         await shouldFail.set(true)
-        clock.value = base.addingTimeInterval(12 * 60)
+        clock.value = base.addingTimeInterval(12 * 60.0)
         await coordinator.refresh()
 
         let stale = try XCTUnwrap(coordinator.snapshot(for: .claude))
@@ -355,7 +355,7 @@ final class UsageCoordinatorTests: XCTestCase {
         await coordinator.refresh()
 
         // The window rolls over to a new period.
-        await resets.set(base.addingTimeInterval(8 * 86_400))
+        await resets.set(base.addingTimeInterval(8 * 86_400.0))
         clock.value = base.addingTimeInterval(3_700)
         await coordinator.refresh()
 

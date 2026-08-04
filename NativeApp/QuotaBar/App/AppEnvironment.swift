@@ -80,10 +80,7 @@ final class AppEnvironment: ObservableObject {
     }
 
     static func liveProviders(settings: SettingsStore) -> [any UsageProvider] {
-        var gemini = GeminiProvider()
-        gemini.dailyCap = settings.geminiDailyCap
-        // Declaration order is display order.
-        return [ClaudeProvider(), CodexProvider(), GrokProvider(), gemini]
+        ProviderAdapterRegistry.makeProviders(settings: settings)
     }
 
     /// First-launch work, then the first refresh.

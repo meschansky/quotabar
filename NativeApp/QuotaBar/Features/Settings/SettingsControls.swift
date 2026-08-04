@@ -114,7 +114,15 @@ enum PlanEditing {
         let trimmed = planName.trimmingCharacters(in: .whitespacesAndNewlines)
         return SubscriptionPlan(name: trimmed.isEmpty ? nil : trimmed,
                                 monthlyCost: plan?.monthlyCost,
-                                currency: plan?.currency)
+                                currency: plan?.currency,
+                                renewalDate: plan?.renewalDate)
+    }
+
+    /// The renewal date is the user's to state or clear; it is never inferred.
+    static func updating(_ plan: SubscriptionPlan?,
+                         renewalDate: Date?) -> SubscriptionPlan? {
+        SubscriptionPlan(name: plan?.name, monthlyCost: plan?.monthlyCost,
+                         currency: plan?.currency, renewalDate: renewalDate)
     }
 
     /// An empty field clears the price deliberately; anything unparseable is
@@ -124,11 +132,16 @@ enum PlanEditing {
         let trimmed = priceText.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
             return SubscriptionPlan(name: plan?.name, monthlyCost: nil,
-                                    currency: plan?.currency)
+                                    currency: plan?.currency,
+                                    renewalDate: plan?.renewalDate)
         }
         guard let value = price(from: trimmed) else { return plan }
+        // Record the currency alongside the figure rather than leaving it to
+        // be guessed later. A currency the user already has is left alone.
         return SubscriptionPlan(name: plan?.name, monthlyCost: value,
-                                currency: plan?.currency)
+                                currency: plan?.currency
+                                    ?? SubscriptionPlan.defaultCurrency,
+                                renewalDate: plan?.renewalDate)
     }
 }
 

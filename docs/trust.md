@@ -86,6 +86,56 @@ survives — `QuotaBarTests/Services/DiagnosticsExporterTests.swift`.
 Every push runs the full suite on GitHub Actions. A red badge is a real signal,
 not decoration.
 
+## Context Ledger
+
+The Context page reads other tools' configuration — `CLAUDE.md`, skills,
+agents, plugin manifests, MCP server lists — and never writes any of it.
+Watch for yourself: open the Context page, then check nothing changed.
+
+```bash
+find ~/.claude ~/.codex ~/.gemini ~/.grok -newermt '-5 minutes' 2>/dev/null
+```
+
+Empty output means nothing under those directories was modified.
+
+The transcript scanner ("Detect unused MCP servers" in Settings) is
+off by default and, unlike everything else on this page, it opens actual
+conversation transcripts — `~/.claude/projects/**/*.jsonl` — rather than
+configuration. Verify it stays off until you turn it on:
+
+```bash
+# With the setting off, leave the app running for a minute, then check that
+# no transcript's access time moved — reading a file updates atime even
+# though it never writes anything, so this is the honest signal here.
+find ~/.claude/projects -name '*.jsonl' -newerat '-2 minutes' 2>/dev/null
+```
+
+Empty output means no transcript was opened. Turn the setting on in
+Settings and run the same command again — now the transcripts you have
+used recently should appear, because that is what the setting does.
+
+One path is read on every refresh regardless of that setting:
+`~/.codex/sessions/**/rollout-*.jsonl`. That is not the transcript scanner —
+it is how Codex's own quota numbers have always been read, unrelated to this
+feature and predating it. See [privacy.md](privacy.md#context-ledger) for
+exactly what is extracted from each path.
+
+### Opening a file, and what "rendered" means
+
+The Context and Instructions pages can open a listed file in whatever
+application Launch Services already associates with it — the same
+`NSWorkspace.shared.open` call Finder itself uses when you double-click a
+file. QuotaBar never changes that association, never writes to the file,
+and never opens anything you did not click; see
+`QuotaBar/Features/FileOpener.swift`.
+
+`CLAUDE.md`-style files are rendered as Markdown, not shown as raw text,
+which makes their links live: clicking an `http` link opens your default
+browser, and a relative link resolves to a `file://` URL and goes to
+Launch Services the same way the Open button does. A rendered document is
+not inert — a link in a file you did not write deserves the same caution
+you would give a link anywhere else.
+
 ## What the app cannot promise
 
 Honesty about the limits:

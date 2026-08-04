@@ -134,4 +134,22 @@ final class AppLaunchTests: XCTestCase {
         XCTAssertEqual(environment.connectionStates,
                        [.claude: .needsLogin("fixture needs login")])
     }
+
+    func testProductFixturesKeepEveryIntendedProviderEnabled() {
+        XCTAssertEqual(UIFixture.healthy.enabledProviderIDs,
+                       Set(ProviderCatalog.usageSupportedIDs))
+        XCTAssertEqual(UIFixture.plannerReady.enabledProviderIDs,
+                       Set(ProviderCatalog.usageSupportedIDs))
+        XCTAssertEqual(UIFixture.strongCancellation.enabledProviderIDs,
+                       [.claude, .codex, .grok])
+    }
+
+    func testOnboardingFixturesRemainPurposeSpecific() {
+        XCTAssertEqual(UIFixture.onboardingClaude.enabledProviderIDs, [.claude])
+        XCTAssertEqual(UIFixture.noProviders.enabledProviderIDs, [])
+        for fixture in UIFixture.allCases {
+            XCTAssertTrue(fixture.enabledProviderIDs.allSatisfy(
+                ProviderCatalog.isUsageSupported), fixture.rawValue)
+        }
+    }
 }

@@ -25,6 +25,8 @@ struct SettingsView: View {
     @State private var evidenceEnabled = false
     @State private var planNames: [ProviderID: String] = [:]
     @State private var planPrices: [ProviderID: String] = [:]
+    @State private var renewalDates: [ProviderID: Date] = [:]
+    @State private var hasRenewal: [ProviderID: Bool] = [:]
     @State private var updateStatus: UpdateStatusText = .idle
 
     var visibleProviders: [ProviderID] {
@@ -325,6 +327,23 @@ struct SettingsView: View {
                               isNumeric: true)
             }
 
+            HStack(spacing: 10) {
+                Toggle(isOn: renewalToggle(provider)) {
+                    Text("Renews on a date I know")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.tertiary.color)
+                }
+                .toggleStyle(QuotaToggleStyle())
+                .accessibilityLabel("\(provider.displayName) renewal date known")
+            }
+            if hasRenewal[provider] == true {
+                DatePicker("Renews on", selection: renewalBinding(provider),
+                           displayedComponents: .date)
+                    .datePickerStyle(.compact)
+                    .font(.system(size: 12))
+                    .accessibilityLabel("\(provider.displayName) renewal date")
+            }
+
             // Gemini's denominator has no home in the prototype, but dropping
             // it would leave every Gemini percentage without a divisor.
             if provider == .gemini {
@@ -354,6 +373,26 @@ struct SettingsView: View {
                 .strokeBorder(Color.white.opacity(Palette.cardStroke),
                               lineWidth: 1)
         }
+    }
+
+    private func renewalToggle(_ provider: ProviderID) -> Binding<Bool> {
+        Binding(get: { hasRenewal[provider] ?? false },
+                set: { isOn in
+                    hasRenewal[provider] = isOn
+                    let date = renewalDates[provider] ?? Date()
+                    settings.plans[provider] = PlanEditing.updating(
+                        settings.plans[provider],
+                        renewalDate: isOn ? date : nil)
+                })
+    }
+
+    private func renewalBinding(_ provider: ProviderID) -> Binding<Date> {
+        Binding(get: { renewalDates[provider] ?? Date() },
+                set: { date in
+                    renewalDates[provider] = date
+                    settings.plans[provider] = PlanEditing.updating(
+                        settings.plans[provider], renewalDate: date)
+                })
     }
 
     private func planNameBinding(_ provider: ProviderID) -> Binding<String> {
@@ -476,6 +515,10 @@ struct SettingsView: View {
             names[provider] = settings.plans[provider]?.name ?? ""
             prices[provider] = PlanEditing.priceText(
                 settings.plans[provider]?.monthlyCost)
+            if let renewal = settings.plans[provider]?.renewalDate {
+                renewalDates[provider] = renewal
+                hasRenewal[provider] = true
+            }
         }
         providerAlerts = alerts
         planNames = names

@@ -12,11 +12,15 @@ struct ContextOverviewView: View {
     var initialTab: ContextTab = .largest
 
     @State private var tab: ContextTab
+    /// Nil means every assistant.
+    @State private var cli: ProviderID?
 
-    init(presentation: ContextPresentation, initialTab: ContextTab = .largest) {
+    init(presentation: ContextPresentation, initialTab: ContextTab = .largest,
+         initialCLI: ProviderID? = nil) {
         self.presentation = presentation
         self.initialTab = initialTab
         _tab = State(initialValue: initialTab)
+        _cli = State(initialValue: initialCLI)
     }
 
     var body: some View {
@@ -24,6 +28,7 @@ struct ContextOverviewView: View {
             header
             statCards
             tabStrip
+            if tab != .instructions { cliStrip }
             content
             footnote
         }
@@ -104,7 +109,12 @@ struct ContextOverviewView: View {
         HStack(spacing: 4) {
             ForEach(ContextTab.allCases) { option in
                 let isSelected = tab == option
-                Button { tab = option } label: {
+                Button {
+                    tab = option
+                    if let cli, !presentation.availableCLIs(for: option).contains(cli) {
+                        self.cli = nil
+                    }
+                } label: {
                     Text(option.label)
                         .font(.system(size: 12,
                                       weight: isSelected ? .semibold : .regular))
@@ -128,6 +138,50 @@ struct ContextOverviewView: View {
                     in: RoundedRectangle(cornerRadius: 8))
     }
 
+    /// Offered only for the CLIs that actually have something in this tab, so
+    /// no chip can lead to an empty list.
+    @ViewBuilder
+    private var cliStrip: some View {
+        let available = presentation.availableCLIs(for: tab)
+        if available.count > 1 {
+            HStack(spacing: 8) {
+                cliChip(nil, label: "All")
+                ForEach(available, id: \.self) { provider in
+                    cliChip(provider, label: provider.displayName)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    private func cliChip(_ provider: ProviderID?, label: String) -> some View {
+        let isSelected = cli == provider
+        return Button { cli = provider } label: {
+            HStack(spacing: 5) {
+                if let provider {
+                    ProviderMark(provider: provider, size: 14, isSelected: true,
+                                 cornerRadius: 4)
+                }
+                Text(label)
+                    .font(.system(size: 11,
+                                  weight: isSelected ? .semibold : .regular))
+            }
+            .foregroundStyle(isSelected ? Palette.background.color
+                                        : Palette.tertiary.color)
+            .padding(.vertical, 4)
+            .padding(.horizontal, 10)
+            .background(isSelected ? Palette.accent.color
+                                   : Color.white.opacity(Palette.cardFill),
+                        in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(provider == nil
+                            ? "Show every assistant"
+                            : "Show \(label) only")
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+    }
+
     @ViewBuilder
     private var content: some View {
         if tab == .instructions {
@@ -144,11 +198,13 @@ struct ContextOverviewView: View {
     }
 
     private var rowList: some View {
-        let rows = presentation.tabRows(for: tab)
+        let rows = presentation.tabRows(for: tab, cli: cli)
         return Group {
             if rows.isEmpty {
                 DashboardCard {
-                    Text("Nothing of this kind is configured.")
+                    Text(cli == nil
+                         ? "Nothing of this kind is configured."
+                         : "\(cli?.displayName ?? "") has nothing of this kind.")
                         .font(.system(size: 12))
                         .foregroundStyle(Palette.tertiary.color)
                 }

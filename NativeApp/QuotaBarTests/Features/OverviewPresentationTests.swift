@@ -40,10 +40,10 @@ final class OverviewPresentationTests: XCTestCase {
 
     func testResetsIncludeEveryWindowAndSortByAscendingTime() {
         let presentation = OverviewPresentation(snapshots: [
-            snapshot(.grok, windows: [("week", 34, 3 * 86_400, false)]),
-            snapshot(.claude, windows: [("week", 64, 4 * 86_400, false),
-                                        ("5h", 95, 45 * 60, false)]),
-            snapshot(.codex, windows: [("5h", 12, 2 * 3_600, false)]),
+            snapshot(.grok, windows: [("week", 34, 3 * 86_400.0, false)]),
+            snapshot(.claude, windows: [("week", 64, 4 * 86_400.0, false),
+                                        ("5h", 95, 45 * 60.0, false)]),
+            snapshot(.codex, windows: [("5h", 12, 2 * 3_600.0, false)]),
         ], threshold: 85, now: now)
         XCTAssertEqual(presentation.resets.map(\.inText), ["45m", "2h", "3d", "4d"])
         XCTAssertEqual(presentation.resets.map(\.label), [
@@ -100,9 +100,9 @@ final class OverviewPresentationTests: XCTestCase {
 
     func testApproximateCardSuppressesAProvidedForecastProjection() {
         let snapshot = snapshot(.gemini,
-                                windows: [("~day", 41, 9 * 3_600, true)])
+                                windows: [("~day", 41, 9 * 3_600.0, true)])
         let value = forecast(label: "~day", used: 41, rate: 5,
-                             resetIn: 9 * 3_600)
+                             resetIn: 9 * 3_600.0)
         let presentation = OverviewPresentation(
             snapshots: [snapshot], forecasts: [.gemini: [value]], now: now)
         let card = presentation.cards[3]

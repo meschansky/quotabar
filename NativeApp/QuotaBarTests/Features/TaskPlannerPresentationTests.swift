@@ -81,7 +81,7 @@ final class TaskPlannerPresentationTests: XCTestCase {
 
     func testTheLearningStateSaysWhatIsMissing() {
         let plan = planned(TaskPlanRequest(duration: 7_200),
-                           [snapshot(.grok, [("week", 10, 5 * 86_400, false)])],
+                           [snapshot(.grok, [("week", 10, 5 * 86_400.0, false)])],
                            advisor([.grok: ["week": nil]], taskSizes: nil))
         let presentation = present(plan, advisor([:], taskSizes: nil))
         XCTAssertTrue(presentation.isLearning)
@@ -92,7 +92,7 @@ final class TaskPlannerPresentationTests: XCTestCase {
     func testWhenNothingFitsTheHeadlineSaysSoWithoutBlamingAProvider() {
         let plan = planned(
             TaskPlanRequest(duration: 7_200),
-            [snapshot(.claude, [("5h", 95, 5 * 3_600, false)])],
+            [snapshot(.claude, [("5h", 95, 5 * 3_600.0, false)])],
             advisor([.claude: ["5h": 20]]))
         let presentation = present(plan, advisor([.claude: ["5h": 20]]))
         XCTAssertEqual(presentation.headline,
@@ -119,7 +119,7 @@ final class TaskPlannerPresentationTests: XCTestCase {
     func testAnOverlongTaskIsItsOwnMessage() {
         let plan = planned(
             TaskPlanRequest(duration: TaskPlanLimits.maximumDuration + 60),
-            [snapshot(.codex, [("5h", 12, 5 * 3_600, false)])],
+            [snapshot(.codex, [("5h", 12, 5 * 3_600.0, false)])],
             advisor([.codex: ["5h": 2]]))
         let presentation = present(plan, advisor([.codex: ["5h": 2]]))
         XCTAssertEqual(presentation.errorMessages,
@@ -129,8 +129,8 @@ final class TaskPlannerPresentationTests: XCTestCase {
     // MARK: - Recommendation
 
     private var field: ([UsageSnapshot], AdvisorSummary) {
-        ([snapshot(.codex, [("5h", 12, 5 * 3_600, false)]),
-          snapshot(.gemini, [("~day", 5, 9 * 3_600, true)])],
+        ([snapshot(.codex, [("5h", 12, 5 * 3_600.0, false)]),
+          snapshot(.gemini, [("~day", 5, 9 * 3_600.0, true)])],
          advisor([.codex: ["5h": 2], .gemini: ["~day": 1]]))
     }
 
@@ -162,7 +162,7 @@ final class TaskPlannerPresentationTests: XCTestCase {
     func testAProviderWithoutAReadingShowsAnEmDashNotZero() {
         let plan = planned(
             TaskPlanRequest(duration: 7_200),
-            [snapshot(.codex, [("5h", 12, 5 * 3_600, false)]),
+            [snapshot(.codex, [("5h", 12, 5 * 3_600.0, false)]),
              snapshot(.claude, [], status: .error)],
             advisor([.codex: ["5h": 2]]))
         let presentation = present(plan, advisor([.codex: ["5h": 2]]))
@@ -175,8 +175,8 @@ final class TaskPlannerPresentationTests: XCTestCase {
     func testStaleAndEstimatedEvidenceAreBothDisclosed() {
         let plan = planned(
             TaskPlanRequest(duration: 7_200),
-            [snapshot(.codex, [("5h", 12, 5 * 3_600, false)]),
-             snapshot(.grok, [("week", 10, 5 * 86_400, false)], status: .stale)],
+            [snapshot(.codex, [("5h", 12, 5 * 3_600.0, false)]),
+             snapshot(.grok, [("week", 10, 5 * 86_400.0, false)], status: .stale)],
             advisor([.codex: ["5h": 2], .grok: ["week": nil]]))
         let presentation = present(plan, advisor([.codex: ["5h": 2]]))
         let grok = presentation.rows.first { $0.provider == .grok }
@@ -188,7 +188,7 @@ final class TaskPlannerPresentationTests: XCTestCase {
     func testAResetOpportunityIsOfferedAsATimeNotAsAJudgement() {
         let plan = planned(
             TaskPlanRequest(duration: 7_200),
-            [snapshot(.claude, [("5h", 95, 3 * 3_600, false)])],
+            [snapshot(.claude, [("5h", 95, 3 * 3_600.0, false)])],
             advisor([.claude: ["5h": 20]]))
         let presentation = present(plan, advisor([.claude: ["5h": 20]]))
         XCTAssertEqual(presentation.waitText, "Best after 3:00")
@@ -210,7 +210,7 @@ final class TaskPlannerPresentationTests: XCTestCase {
     func testAnUnknownRowSaysThereIsNoProjection() {
         let plan = planned(
             TaskPlanRequest(duration: 7_200),
-            [snapshot(.codex, [("5h", 12, 5 * 3_600, false)]),
+            [snapshot(.codex, [("5h", 12, 5 * 3_600.0, false)]),
              snapshot(.claude, [], status: .error)],
             advisor([.codex: ["5h": 2]]))
         let presentation = present(plan, advisor([.codex: ["5h": 2]]))

@@ -242,7 +242,7 @@ final class ProviderParserTests: XCTestCase {
         XCTAssertEqual(components.hour, 0)
         XCTAssertEqual(components.minute, 0)
         XCTAssertEqual(components.second, 0)
-        XCTAssertLessThanOrEqual(midnight.timeIntervalSince(now), 24 * 3_600)
+        XCTAssertLessThanOrEqual(midnight.timeIntervalSince(now), 24 * 3_600.0)
     }
 
     func testGeminiLocalDayMatchesTheLogTimestampFormat() throws {

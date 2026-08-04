@@ -95,17 +95,24 @@ struct ContextPresentation: Equatable {
     /// "Largest" is the page's overview: the biggest always-loaded items of any
     /// kind. Items whose cost cannot be measured are excluded from it entirely
     /// rather than ranked at zero.
-    func tabRows(for tab: ContextTab) -> [TabRow] {
+    ///
+    /// `cli` narrows to one assistant. Four CLIs' worth of skills in a single
+    /// list is not a list anyone can read — the mark on each row says which is
+    /// which, but it cannot answer "what does Claude alone cost me?".
+    func tabRows(for tab: ContextTab, cli: ProviderID? = nil) -> [TabRow] {
+        let matching = cli.map { wanted in rows.filter { $0.item.cli == wanted } }
+            ?? rows
+
         let selected: [Row]
         if let kind = tab.kind {
-            selected = rows.filter { $0.item.kind == kind }
+            selected = matching.filter { $0.item.kind == kind }
                 .sorted { lhs, rhs in
                     lhs.item.alwaysTokens == rhs.item.alwaysTokens
                         ? lhs.name < rhs.name
                         : lhs.item.alwaysTokens > rhs.item.alwaysTokens
                 }
         } else {
-            selected = rows.filter { !$0.item.costUnmeasurable }
+            selected = matching.filter { !$0.item.costUnmeasurable }
                 .sorted { $0.item.alwaysTokens > $1.item.alwaysTokens }
                 .prefix(5)
                 .map { $0 }
@@ -119,6 +126,20 @@ struct ContextPresentation: Equatable {
                 : Double(row.item.alwaysTokens) / Double(largest)
             return TabRow(row: row, barFraction: fraction)
         }
+    }
+
+    /// Which assistants actually have something in this tab, in display order.
+    ///
+    /// Only these are offered as filters, so no chip can lead to an empty list.
+    func availableCLIs(for tab: ContextTab) -> [ProviderID] {
+        // Deliberately not derived from `tabRows`: that caps "Largest" at five,
+        // which would hide a CLI whose items exist but fall outside the global
+        // top five — and filtering to it would then show rows after all.
+        let candidates = tab.kind.map { kind in
+            rows.filter { $0.item.kind == kind }
+        } ?? rows.filter { !$0.item.costUnmeasurable }
+        let present = Set(candidates.map(\.item.cli))
+        return ProviderCatalog.ordered(present)
     }
 
     /// "Before you type", or "Last session" once a CLI has reported a real
