@@ -33,6 +33,7 @@ struct DashboardView: View {
     var continuityPreview: HandoffPack?
     var continuityEvidence: WorkspaceEvidence?
     var continuitySelectedSessionID: String?
+    var continuityIsPreparing = false
     var onContinuityEnable: () -> Void = {}
     var onContinuityRefresh: () -> Void = {}
     var onContinuitySelectSession: (String) -> Void = { _ in }
@@ -90,6 +91,7 @@ struct DashboardView: View {
          continuityPreview: HandoffPack? = nil,
          continuityEvidence: WorkspaceEvidence? = nil,
          continuitySelectedSessionID: String? = nil,
+         continuityIsPreparing: Bool = false,
          onContinuityEnable: @escaping () -> Void = {},
          onContinuityRefresh: @escaping () -> Void = {},
          onContinuitySelectSession: @escaping (String) -> Void = { _ in },
@@ -125,6 +127,7 @@ struct DashboardView: View {
         self.continuityPreview = continuityPreview
         self.continuityEvidence = continuityEvidence
         self.continuitySelectedSessionID = continuitySelectedSessionID
+        self.continuityIsPreparing = continuityIsPreparing
         self.onContinuityEnable = onContinuityEnable
         self.onContinuityRefresh = onContinuityRefresh
         self.onContinuitySelectSession = onContinuitySelectSession
@@ -419,6 +422,7 @@ struct DashboardView: View {
                 workspaceEvidence: continuityEvidence,
                 selectedSessionID: continuitySelectedSessionID,
                 availableTargets: presentation.rows.map(\.provider),
+                isPreparing: continuityIsPreparing,
                 onEnable: onContinuityEnable,
                 onRefresh: onContinuityRefresh,
                 onSelectSession: onContinuitySelectSession,

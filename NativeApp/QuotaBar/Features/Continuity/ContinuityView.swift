@@ -9,6 +9,7 @@ struct ContinuityView: View {
     var selectedSessionID: String?
     var selectedTarget: ProviderID?
     var availableTargets: [ProviderID] = []
+    var isPreparing = false
 
     var onEnable: () -> Void = {}
     var onRefresh: () -> Void = {}
@@ -88,14 +89,32 @@ struct ContinuityView: View {
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Palette.watch.color)
                 }
-                HStack(spacing: 10) {
-                    primaryButton
-                    if presentation.secondaryButtonTitle != nil {
-                        secondaryButton
+                if isPreparing {
+                    preparingRow
+                } else {
+                    HStack(spacing: 10) {
+                        primaryButton
+                        if presentation.secondaryButtonTitle != nil {
+                            secondaryButton
+                        }
                     }
                 }
             }
         }
+    }
+
+    private var preparingRow: some View {
+        HStack(spacing: 8) {
+            ProgressView()
+                .controlSize(.small)
+                .progressViewStyle(.circular)
+            Text("Preparing handoff — reading the workspace…")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Palette.secondary.color)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Preparing handoff")
+        .accessibilityIdentifier("continuity-preparing")
     }
 
     private var primaryButton: some View {
@@ -162,7 +181,7 @@ struct ContinuityView: View {
                             }
                             Spacer()
                             if selectedSessionID == line.id {
-                                Text("Selected")
+                                Text(isPreparing ? "Preparing…" : "Selected")
                                     .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(Palette.accent.color)
                             }
@@ -171,6 +190,7 @@ struct ContinuityView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .disabled(isPreparing)
                     .accessibilityLabel("\(line.title), \(line.subtitle)")
                 }
             }

@@ -184,6 +184,34 @@ final class ContinuityCoordinatorTests: XCTestCase {
     }
 
     @MainActor
+    func testPreparingIsFlaggedWhileGitEvidenceLoads() async throws {
+        let project = try makeProject()
+        let session = makeSession(id: "s1", provider: .claude, project: project,
+                                  modified: now.addingTimeInterval(-60))
+        let git = SlowGitWorkspaceProbe()
+        let coordinator = ContinuityCoordinator(
+            sources: [RecordingHandoffSource(provider: .claude, sessions: [session])],
+            git: git)
+        await coordinator.refresh(
+            enabled: true, home: fixtureHome, snapshots: [], forecasts: [:],
+            advisor: AdvisorSummary(), enabledProviders: [.claude],
+            connectionStates: [.claude: .connected], now: now)
+        XCTAssertFalse(coordinator.isPreparing)
+
+        let prepared = Task {
+            await coordinator.prepare(sessionID: "s1", target: .codex, now: now)
+        }
+        await git.started()
+        XCTAssertTrue(coordinator.isPreparing)
+        XCTAssertEqual(coordinator.selectedSessionID, "s1")
+        await git.finish()
+        await prepared.value
+
+        XCTAssertFalse(coordinator.isPreparing)
+        XCTAssertNotNil(coordinator.preview)
+    }
+
+    @MainActor
     func testLateDraftEditAfterDismissCannotReopenPreview() async throws {
         let project = try makeProject()
         let session = makeSession(id: "s1", provider: .claude, project: project,
@@ -435,6 +463,33 @@ struct DelayedHandoffSource: HandoffSessionSource {
 }
 
 /// Synchronous counter so NSLock is never called from an async function body.
+/// Holds `evidence(for:)` open so a test can observe the preparing state.
+actor SlowGitWorkspaceProbe: GitWorkspaceProbing {
+    private var startedContinuations: [CheckedContinuation<Void, Never>] = []
+    private var didStart = false
+    private var release: CheckedContinuation<Void, Never>?
+
+    func evidence(for projectURL: URL) async -> WorkspaceEvidence {
+        didStart = true
+        startedContinuations.forEach { $0.resume() }
+        startedContinuations = []
+        await withCheckedContinuation { release = $0 }
+        return WorkspaceEvidence(
+            branch: "main", statusLines: [], diffStat: nil,
+            lastCommitSubject: "feat: test", unavailableReason: nil)
+    }
+
+    func started() async {
+        guard !didStart else { return }
+        await withCheckedContinuation { startedContinuations.append($0) }
+    }
+
+    func finish() {
+        release?.resume()
+        release = nil
+    }
+}
+
 private final class CallCounter: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0

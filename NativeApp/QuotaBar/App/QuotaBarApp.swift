@@ -176,12 +176,17 @@ struct MenuBarLabel: View {
 private struct MenuBarRoot: View {
     @ObservedObject var environment: AppEnvironment
     @ObservedObject private var settings: SettingsStore
+    // Nested ObservableObjects do not forward change notifications through
+    // AppEnvironment, so Continuity is observed directly or its updates only
+    // land on the next unrelated redraw.
+    @ObservedObject private var continuity: ContinuityCoordinator
     @Environment(\.openWindow) private var openWindow
     @State private var now = Date()
 
     init(environment: AppEnvironment) {
         self.environment = environment
         _settings = ObservedObject(wrappedValue: environment.settings)
+        _continuity = ObservedObject(wrappedValue: environment.continuity)
     }
 
     var body: some View {
@@ -237,12 +242,16 @@ private struct MenuBarRoot: View {
 private struct DashboardRoot: View {
     @ObservedObject var environment: AppEnvironment
     @ObservedObject private var settings: SettingsStore
+    /// See MenuBarRoot: without this, preparing and closing a handoff only
+    /// showed up when some other publisher happened to redraw the page.
+    @ObservedObject private var continuity: ContinuityCoordinator
     @State private var now = Date()
     @State private var series: [ProviderID: HistorySeries] = [:]
 
     init(environment: AppEnvironment) {
         self.environment = environment
         _settings = ObservedObject(wrappedValue: environment.settings)
+        _continuity = ObservedObject(wrappedValue: environment.continuity)
     }
 
     var body: some View {
@@ -283,6 +292,7 @@ private struct DashboardRoot: View {
                       continuityPreview: environment.continuity.preview,
                       continuityEvidence: environment.continuity.workspaceEvidence,
                       continuitySelectedSessionID: environment.continuity.selectedSessionID,
+                      continuityIsPreparing: environment.continuity.isPreparing,
                       onContinuityEnable: {
                           Task { await environment.setContinuityEnabled(true) }
                       },

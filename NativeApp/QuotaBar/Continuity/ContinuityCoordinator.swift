@@ -14,6 +14,9 @@ final class ContinuityCoordinator: ObservableObject {
     @Published private(set) var workspaceEvidence: WorkspaceEvidence?
     @Published private(set) var selectedSessionID: String?
     @Published private(set) var selectedTarget: ProviderID?
+    /// True while `prepare` is probing Git, which can take up to the command
+    /// timeout. The page says so instead of looking stuck.
+    @Published private(set) var isPreparing = false
 
     private let sources: [any HandoffSessionSource]
     private let git: any GitWorkspaceProbing
@@ -120,6 +123,8 @@ final class ContinuityCoordinator: ObservableObject {
         guard let session = sessionCache[sessionID] else { return }
         selectedSessionID = sessionID
         selectedTarget = target
+        isPreparing = true
+        defer { isPreparing = false }
 
         let evidence = await git.evidence(for: session.projectURL)
         workspaceEvidence = evidence

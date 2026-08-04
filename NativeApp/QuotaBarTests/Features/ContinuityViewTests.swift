@@ -87,6 +87,21 @@ final class ContinuityViewTests: XCTestCase {
         XCTAssertTrue(dismissed)
     }
 
+    func testPreparingStateRenders() {
+        let session = HandoffSessionSummary(
+            id: "s1", provider: .claude, projectName: "demo",
+            modifiedAt: now.addingTimeInterval(-30),
+            hasUserText: true, hasAssistantText: true)
+        let view = ContinuityView(
+            presentation: ContinuityPresentation.make(
+                state: .ready(sessions: [session], suggestion: nil),
+                draft: nil, preview: nil, now: now),
+            draft: nil, preview: nil, workspaceEvidence: nil,
+            selectedSessionID: "s1",
+            isPreparing: true)
+        XCTAssertNotNil(render(view))
+    }
+
     func testPreviewRendersTargetPickerAndReportsSelection() {
         var chosen: ProviderID?
         let pack = HandoffPack(
