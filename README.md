@@ -34,8 +34,6 @@ brew install --cask bbastia/tap/quotabar
 Or download the notarised build from [quotabar.app](https://quotabar.app).
 Requires macOS 13 or later. Universal — Apple Silicon and Intel.
 
-QuotaBar is free and open source. If it saves you from one surprise rate limit,
-[buy me a coffee](https://quotabar.app) — that is what keeps it maintained.
 
 ## What it does
 
