@@ -313,6 +313,19 @@ private struct DashboardRoot: View {
                       },
                       onContinuityDismissPreview: {
                           environment.continuity.dismissPreview()
+                      },
+                      onContinuityCopyHandoff: {
+                          if let pack = environment.continuity.preview {
+                              _ = environment.handoffActions.copyHandoff(pack)
+                          }
+                      },
+                      onContinuityCopyCommand: {
+                          if let pack = environment.continuity.preview {
+                              _ = environment.handoffActions.copyLaunchCommand(pack)
+                          }
+                      },
+                      onContinuityOpenTerminal: {
+                          _ = environment.handoffActions.openTerminal()
                       })
             .task(id: environment.coordinator.lastRefresh) { await loadSeries() }
     }

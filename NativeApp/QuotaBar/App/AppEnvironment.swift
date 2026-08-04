@@ -16,6 +16,7 @@ final class AppEnvironment: ObservableObject {
     let contextEngine = ContextEngine()
     let evidence = SessionEvidence()
     let continuity: ContinuityCoordinator
+    let handoffActions: HandoffActionService
 
     /// Set when the database could not be opened at all, so the UI can say so
     /// instead of showing an empty dashboard that never fills.
@@ -80,6 +81,7 @@ final class AppEnvironment: ObservableObject {
             settings: settings,
             notifications: notifications)
         self.continuity = ContinuityCoordinator()
+        self.handoffActions = HandoffActionService()
         self.coordinator.observeRefreshes { [weak self] states in
             guard let self else { return }
             self.connectionStates = states
@@ -164,6 +166,7 @@ final class AppEnvironment: ObservableObject {
             return
         }
         let enabled = Set(settings.enabledProviderIDs)
+        let now = Date()
         await continuity.refresh(
             enabled: true,
             home: homeDirectory,
@@ -172,7 +175,30 @@ final class AppEnvironment: ObservableObject {
             advisor: coordinator.advisor,
             enabledProviders: enabled,
             connectionStates: connectionStates,
-            now: Date())
+            now: now)
+        deliverContinuityAlertIfNeeded(now: now)
+    }
+
+    /// Delivers at most one Continuity alert per distinct suggestion fingerprint.
+    private func deliverContinuityAlertIfNeeded(now: Date) {
+        guard settings.alertsEnabled else { return }
+        let suggestion: ContinuitySuggestion?
+        if case .ready(_, let value) = continuity.state {
+            suggestion = value
+        } else {
+            suggestion = nil
+        }
+        let result = ContinuityNotificationPlanning.plan(
+            suggestion: suggestion,
+            continuityEnabled: settings.continuityEnabled,
+            continuityAlertsEnabled: settings.continuityAlertsEnabled,
+            globalAlertsEnabled: settings.alertsEnabled,
+            memory: settings.continuityAlertMemory,
+            now: now)
+        settings.continuityAlertMemory = result.memory
+        if let alert = result.alert {
+            notifications.deliver([alert])
+        }
     }
 
     /// Performs only cached, local installation discovery. Provider adapters
