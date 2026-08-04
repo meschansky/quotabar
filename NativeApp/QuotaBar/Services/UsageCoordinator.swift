@@ -252,6 +252,22 @@ final class UsageCoordinator: ObservableObject {
         return "\(total)s"
     }
 
+    /// "42 minutes", "1 hour 5 minutes", "3 hours" — spelled out for prose.
+    ///
+    /// `shortDuration` is for chips and countdowns where space is tight; this
+    /// is for sentences, where "39m" reads as a typo. Shared so a notification
+    /// body and a planner explanation phrase the same span identically.
+    nonisolated static func proseDuration(_ seconds: TimeInterval) -> String {
+        let totalMinutes = max(1, Int(max(0, seconds) / 60))
+        guard totalMinutes >= 60 else {
+            return "\(totalMinutes) minute\(totalMinutes == 1 ? "" : "s")"
+        }
+        let (hours, minutes) = totalMinutes.quotientAndRemainder(dividingBy: 60)
+        let hourText = "\(hours) hour\(hours == 1 ? "" : "s")"
+        guard minutes > 0 else { return hourText }
+        return hourText + " \(minutes) minute\(minutes == 1 ? "" : "s")"
+    }
+
     /// "Updated 1m ago", "Refreshing…", or "Not checked yet".
     ///
     /// Shared by the popover footer and the dashboard rail so the two can never
