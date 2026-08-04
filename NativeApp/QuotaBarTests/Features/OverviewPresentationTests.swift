@@ -30,6 +30,122 @@ final class OverviewPresentationTests: XCTestCase {
                       safeRate: nil)
     }
 
+    /// A window is "at risk" when the forecast says it ends the period past
+    /// the user's own alert threshold — the same line the app promised to warn
+    /// on, so moving the threshold moves the count.
+    func testWindowsAtRiskCountsForecastsPastTheUsersThreshold() {
+        let snapshots = [
+            snapshot(.claude, windows: [("5h", 78, 2_700, false),
+                                        ("week", 55, 3 * 86_400.0, false)]),
+            snapshot(.codex, windows: [("5h", 14, 3 * 3_600.0, false)]),
+        ]
+        let forecasts: [ProviderID: [UsageForecast]] = [
+            .claude: [forecast(label: "5h", used: 78, rate: 18.7,
+                               resetIn: 2_700, state: .unsafe, spare: nil),
+                      forecast(label: "week", used: 55, rate: 0.1,
+                               resetIn: 3 * 86_400.0)],
+            .codex: [forecast(label: "5h", used: 14, rate: 2,
+                              resetIn: 3 * 3_600.0)],
+        ]
+        let presentation = OverviewPresentation(
+            snapshots: snapshots, forecasts: forecasts, threshold: 85, now: now)
+        let risk = presentation.kpis.first { $0.id == "risk" }
+        XCTAssertEqual(risk?.value, "1")
+        XCTAssertEqual(risk?.unit, "of 3")
+        XCTAssertEqual(risk?.tint, Palette.watch)
+        XCTAssertEqual(risk?.sub, "Claude 5h — dry 35m before reset")
+    }
+
+    func testWindowsAtRiskStaysSilentAndGreenWhenNothingIsForecastToRunDry() {
+        let presentation = OverviewPresentation(
+            snapshots: [snapshot(.claude, windows: [("5h", 20, 3_600, false)])],
+            forecasts: [.claude: [forecast(label: "5h", used: 20, rate: 2,
+                                           resetIn: 3_600)]],
+            threshold: 85, now: now)
+        let risk = presentation.kpis.first { $0.id == "risk" }
+        XCTAssertEqual(risk?.value, "0")
+        XCTAssertEqual(risk?.tint, Palette.ok)
+        XCTAssertEqual(risk?.sub, "nothing forecast to run dry")
+    }
+
+    /// An inferred number is not evidence of risk, so Gemini can never push
+    /// the count up — but it is still counted in the denominator.
+    func testAnApproximateWindowIsCountedButNeverCalledAtRisk() {
+        let presentation = OverviewPresentation(
+            snapshots: [snapshot(.gemini,
+                                 windows: [("~day", 97, 9 * 3_600.0, true)])],
+            forecasts: [.gemini: [forecast(label: "~day", used: 97, rate: 9,
+                                           resetIn: 9 * 3_600.0,
+                                           state: .unsafe, spare: nil)]],
+            threshold: 85, now: now)
+        let risk = presentation.kpis.first { $0.id == "risk" }
+        XCTAssertEqual(risk?.value, "0")
+        XCTAssertEqual(risk?.unit, "of 1")
+    }
+
+    func testCapacityKPISumsRankedProvidersAndNamesTheRoomiest() {
+        var advisor = AdvisorSummary()
+        advisor.taskSizes = [.feature: 2]
+        advisor.ranked = [
+            RankedProvider(provider: .codex, capacityHours: 9,
+                           approximate: false, estimated: false),
+            RankedProvider(provider: .grok, capacityHours: 6,
+                           approximate: false, estimated: false),
+        ]
+        let presentation = OverviewPresentation(
+            snapshots: [snapshot(.codex, windows: [("5h", 14, 3_600, false)])],
+            advisor: advisor, threshold: 85, now: now)
+        let capacity = presentation.kpis.first { $0.id == "capacity" }
+        XCTAssertEqual(capacity?.value, "≈15h")
+        XCTAssertEqual(capacity?.sub, "Codex holds the most headroom")
+        XCTAssertEqual(capacity?.tint, Palette.ok)
+    }
+
+    func testCapacityKPISaysNothingRatherThanZeroWhileStillLearning() {
+        let presentation = OverviewPresentation(
+            snapshots: [snapshot(.claude, windows: [("5h", 20, 3_600, false)])],
+            threshold: 85, now: now)
+        let capacity = presentation.kpis.first { $0.id == "capacity" }
+        XCTAssertEqual(capacity?.value, "—")
+        XCTAssertEqual(capacity?.sub, "Learning your pace…")
+    }
+
+    func testSpendKPIAndSegmentsStaySilentWithoutAConfiguredPrice() {
+        let row = SubscriptionRow(provider: .claude, label: "week", periods: 3,
+                                  peak: 70, average: 60, verdict: .keep,
+                                  plan: "Max", monthlyCost: nil,
+                                  currency: "USD", saving: nil)
+        let presentation = OverviewPresentation(
+            snapshots: [], subscriptionRows: [row], now: now)
+        let spend = presentation.kpis.first { $0.id == "spend" }
+        XCTAssertEqual(spend?.value, "—")
+        XCTAssertEqual(presentation.spend?.segments, [])
+    }
+
+    func testSpendSegmentsRankByCostAndSumToTheWholeBar() {
+        let rows = [
+            SubscriptionRow(provider: .codex, label: "week", periods: 3,
+                            peak: 40, average: 30, verdict: .keep, plan: "Plus",
+                            monthlyCost: 20, currency: "USD", saving: nil),
+            SubscriptionRow(provider: .claude, label: "week", periods: 3,
+                            peak: 80, average: 70, verdict: .keep, plan: "Max",
+                            monthlyCost: 60, currency: "USD", saving: nil),
+        ]
+        let presentation = OverviewPresentation(
+            snapshots: [], subscriptionRows: rows, now: now)
+        let segments = presentation.spend?.segments ?? []
+        XCTAssertEqual(segments.map(\.provider), [.claude, .codex])
+        XCTAssertEqual(segments.map(\.fraction).reduce(0, +), 1, accuracy: 0.0001)
+        XCTAssertEqual(segments.first?.label, "Claude $60.00")
+    }
+
+    func testThresholdTextRestatesTheSettingThatColoursTheScreen() {
+        XCTAssertEqual(
+            OverviewPresentation(snapshots: [], threshold: 60, now: now)
+                .thresholdText,
+            "Alert threshold 60%")
+    }
+
     func testDateTextUsesTheSuppliedUserLocaleAndTimeZone() {
         let presentation = OverviewPresentation(
             snapshots: [], now: Date(timeIntervalSince1970: 1_785_715_260),
@@ -63,27 +179,28 @@ final class OverviewPresentationTests: XCTestCase {
         XCTAssertEqual(presentation.learningText, "Learning your pace…")
     }
 
-    func testCardsAlwaysFollowProviderOrderAndKeepUnavailableProvidersHonest() {
+    func testRowsAlwaysFollowProviderOrderAndKeepUnavailableProvidersHonest() {
         let presentation = OverviewPresentation(snapshots: [
             snapshot(.grok, windows: [("week", 34, 3_600, false)]),
             snapshot(.claude, windows: [("5h", 95, 2_700, false)]),
         ], now: now)
-        XCTAssertEqual(presentation.cards.map(\.provider),
+        XCTAssertEqual(presentation.providerRows.map(\.provider),
                        ProviderCatalog.usageSupportedIDs)
-        XCTAssertEqual(presentation.cards.map(\.percentText), ["95%", "—", "34%", "—"])
-        XCTAssertNil(presentation.cards[1].usedPercent)
-        XCTAssertNotNil(presentation.cards[1].recoveryText)
-        XCTAssertNil(presentation.cards[3].usedPercent)
-        XCTAssertNotNil(presentation.cards[3].recoveryText)
+        XCTAssertEqual(presentation.providerRows.map(\.percentText),
+                       ["95%", "—", "34%", "—"])
+        XCTAssertTrue(presentation.providerRows[1].isUnavailable)
+        XCTAssertEqual(presentation.providerRows[1].burnText, "—")
+        XCTAssertFalse(presentation.providerRows[1].shortNote.isEmpty)
+        XCTAssertTrue(presentation.providerRows[3].isUnavailable)
     }
 
-    func testDisabledProvidersDoNotBecomeFakeUnavailableCards() {
+    func testDisabledProvidersDoNotBecomeFakeUnavailableRows() {
         let presentation = OverviewPresentation(
             snapshots: [snapshot(.claude,
                                  windows: [("5h", 20, 3_600, false)])],
             providers: [.claude], now: now)
 
-        XCTAssertEqual(presentation.cards.map(\.provider), [.claude])
+        XCTAssertEqual(presentation.providerRows.map(\.provider), [.claude])
     }
 
     func testNoConfiguredPriceKeepsTheHonestSpendFallback() {
@@ -105,10 +222,9 @@ final class OverviewPresentationTests: XCTestCase {
                              resetIn: 9 * 3_600.0)
         let presentation = OverviewPresentation(
             snapshots: [snapshot], forecasts: [.gemini: [value]], now: now)
-        let card = presentation.cards[3]
-        XCTAssertEqual(card.percentText, "~41%")
-        XCTAssertNil(card.projectedPercent)
-        XCTAssertEqual(card.noteText,
-                       "Estimated — no forecast on inferred numbers")
+        let row = presentation.providerRows[3]
+        XCTAssertEqual(row.percentText, "~41%")
+        XCTAssertNil(row.windows[0].projectedPercent)
+        XCTAssertEqual(row.shortNote, "estimated")
     }
 }

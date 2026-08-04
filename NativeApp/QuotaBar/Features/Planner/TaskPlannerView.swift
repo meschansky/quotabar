@@ -19,9 +19,9 @@ struct TaskPlannerView: View {
     @State private var preferred: ProviderID?
     @State private var startMode = StartMode.now
     @State private var customStart = Date()
-    @State private var plan: TaskPlan?
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Seeded once so a learned session length does not overwrite an input the
+    /// user has already changed.
+    @State private var hasSeeded = false
 
     private enum StartMode: String, CaseIterable, Identifiable {
         case now, afterReset, custom
@@ -35,6 +35,22 @@ struct TaskPlannerView: View {
         }
     }
 
+    /// The scenario recomputes as inputs change: the engine is pure and
+    /// synchronous, so there is nothing to await and no reason to make the
+    /// user press a button to see the consequence of a slider they just moved.
+    private var plan: TaskPlan {
+        TaskPlannerEngine().plan(
+            TaskPlanRequest(
+                duration: duration,
+                deadline: usesDeadline ? deadline : nil,
+                preferredProvider: preferred,
+                parallelSessions: parallelSessions,
+                start: startMode == .now ? .now
+                    : (startMode == .afterReset ? .afterNextReset
+                                                : .at(customStart))),
+            snapshots: snapshots, advisor: advisor, now: now)
+    }
+
     private var presentation: TaskPlannerPresentation {
         TaskPlannerPresentation(plan: plan, advisor: advisor,
                                 threshold: threshold, now: now)
@@ -42,15 +58,28 @@ struct TaskPlannerView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 18) {
                 header
-                inputCard
-                if !presentation.errorMessages.isEmpty { errorCard }
-                if let card = presentation.recommended { recommendationCard(card) }
-                if !presentation.rows.isEmpty { comparison }
-                disclosureFooter
+                HStack(alignment: .top, spacing: 14) {
+                    inputCard.frame(width: 320)
+                    VStack(alignment: .leading, spacing: 14) {
+                        if !presentation.errorMessages.isEmpty { errorCard }
+                        if let card = presentation.recommended {
+                            recommendationCard(card)
+                        } else {
+                            noFitCard
+                        }
+                        if !presentation.rows.isEmpty { comparison }
+                        disclosureFooter
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
-            .padding(24)
+            .frame(maxWidth: 1120)
+            .padding(.horizontal, 28)
+            .padding(.top, 24)
+            .padding(.bottom, 32)
+            .frame(maxWidth: .infinity)
         }
         .frame(maxWidth: .infinity)
         .background(Palette.background.color)
@@ -60,24 +89,22 @@ struct TaskPlannerView: View {
     // MARK: - Header
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(presentation.headline)
-                    .font(.system(size: 21, weight: .bold))
-                    .foregroundStyle(Palette.foreground.color)
-                    .accessibilityAddTraits(.isHeader)
-                if let subhead = presentation.subhead {
-                    Text(subhead)
-                        .font(.system(size: 12))
-                        .foregroundStyle(Palette.tertiary.color)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text("Planner")
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(Palette.foreground.color)
+                .accessibilityAddTraits(.isHeader)
+            Text("Scenarios are simulated locally against live readings — "
+                 + "nothing is stored.")
+                .font(.system(size: 11))
+                .foregroundStyle(Palette.faint.color)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 12)
             Button("Reset scenario", action: reset)
                 .buttonStyle(.plain)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Palette.accent.color)
+                .fixedSize()
         }
     }
 
@@ -85,26 +112,34 @@ struct TaskPlannerView: View {
 
     private var inputCard: some View {
         DashboardCard {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("SCENARIO")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(0.8)
+                    .foregroundStyle(Palette.faint.color)
+
+                HStack(spacing: 6) {
                     ForEach(presentation.presets) { preset in
                         presetButton(preset)
                     }
-                    Spacer(minLength: 0)
                 }
                 if let disclosure = presentation.presetDisclosure {
                     Text(disclosure)
                         .font(.system(size: 11))
                         .foregroundStyle(Palette.faint.color)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Stepper(value: $duration, in: 900...TaskPlanLimits.maximumDuration,
-                        step: 900) {
-                    row("Task length",
-                        UsageCoordinator.proseDuration(duration))
+                VStack(alignment: .leading, spacing: 6) {
+                    row("Task length", UsageCoordinator.shortDuration(duration))
+                    Slider(value: $duration,
+                           in: 900...TaskPlanLimits.maximumDuration,
+                           step: 900)
+                        .tint(Palette.accent.color)
+                        .accessibilityLabel("Task length")
+                        .accessibilityValue(
+                            UsageCoordinator.proseDuration(duration))
                 }
-                .accessibilityLabel("Task length")
-                .accessibilityValue(UsageCoordinator.proseDuration(duration))
 
                 Stepper(value: $parallelSessions,
                         in: TaskPlanLimits.parallelSessions) {
@@ -156,17 +191,17 @@ struct TaskPlannerView: View {
                     .fixedSize()
                 }
 
-                Button(action: check) {
-                    Text("Check this task")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.vertical, 6)
-                        .padding(.horizontal, 18)
-                        .background(Palette.systemBlue.color,
-                                    in: RoundedRectangle(cornerRadius: 6))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Check this task")
+                Text("Results update as you change inputs. Pace is measured "
+                     + "from your own session logs.")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Palette.faint.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 10)
+                    .overlay(alignment: .top) {
+                        Rectangle()
+                            .fill(Color.white.opacity(Palette.hairline))
+                            .frame(height: 1)
+                    }
             }
         }
     }
@@ -176,20 +211,30 @@ struct TaskPlannerView: View {
         return Button { duration = preset.duration } label: {
             VStack(spacing: 1) {
                 Text(preset.label)
-                    .font(.system(size: 12,
+                    .font(.system(size: 11,
                                   weight: isSelected ? .semibold : .regular))
+                    .lineLimit(1)
                 Text(preset.detail)
                     .font(.system(size: 10))
                     .monospacedDigit()
                     .foregroundStyle(Palette.faint.color)
             }
-            .foregroundStyle(isSelected ? Palette.foreground.color
+            .foregroundStyle(isSelected ? Palette.accent.color
                                         : Palette.tertiary.color)
-            .padding(.vertical, 5)
-            .padding(.horizontal, 13)
-            .background(isSelected ? Color.white.opacity(0.12) : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 6))
-            .contentShape(RoundedRectangle(cornerRadius: 6))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 7)
+            .padding(.horizontal, 4)
+            .background(isSelected ? Palette.accent.color.opacity(0.12)
+                                   : Color.white.opacity(0.03),
+                        in: RoundedRectangle(cornerRadius: 7))
+            .overlay {
+                RoundedRectangle(cornerRadius: 7)
+                    .strokeBorder(isSelected
+                                  ? Palette.accent.color.opacity(0.35)
+                                  : Color.white.opacity(Palette.cardStroke),
+                                  lineWidth: 1)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 7))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(preset.label), \(preset.detail)")
@@ -283,12 +328,50 @@ struct TaskPlannerView: View {
         .accessibilityLabel(card.accessibilityLabel)
     }
 
+    /// Shown instead of a recommendation, so the answer is stated rather than
+    /// left as an empty space the user has to interpret. The wording comes
+    /// from the presentation, which distinguishes "nothing fits" from "still
+    /// learning" — only the former is an alarming result.
+    private var noFitCard: some View {
+        let isRefusal = !presentation.rows.isEmpty
+        let tint = isRefusal ? Palette.over : Palette.tertiary
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(presentation.headline)
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(Palette.foreground.color)
+                .fixedSize(horizontal: false, vertical: true)
+            if let subhead = presentation.subhead {
+                Text(subhead)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Palette.tertiary.color)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(tint.color.opacity(isRefusal ? 0.08 : 0.05),
+                    in: RoundedRectangle(cornerRadius: 12))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(tint.color.opacity(isRefusal ? 0.22 : 0.14),
+                              lineWidth: 1)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
     private var comparison: some View {
         DashboardCard {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Every provider")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Palette.foreground.color)
+                HStack(spacing: 8) {
+                    Text("Every provider")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(Palette.foreground.color)
+                    Spacer(minLength: 8)
+                    Text("DASHED = SCENARIO")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(0.7)
+                        .foregroundStyle(Palette.faint.color)
+                }
                 ForEach(presentation.rows) { row in
                     comparisonRow(row)
                 }
@@ -368,6 +451,8 @@ struct TaskPlannerView: View {
     // MARK: - Actions
 
     private func seedDefaults() {
+        guard !hasSeeded else { return }
+        hasSeeded = true
         if let feature = advisor.taskSizes?[.feature] {
             duration = feature * 3_600
         }
@@ -375,30 +460,12 @@ struct TaskPlannerView: View {
         customStart = now.addingTimeInterval(3_600)
     }
 
-    private func check() {
-        let request = TaskPlanRequest(
-            duration: duration,
-            deadline: usesDeadline ? deadline : nil,
-            preferredProvider: preferred,
-            parallelSessions: parallelSessions,
-            start: startMode == .now ? .now
-                : (startMode == .afterReset ? .afterNextReset : .at(customStart)))
-        let computed = TaskPlannerEngine().plan(request, snapshots: snapshots,
-                                                advisor: advisor, now: now)
-        // A scenario appearing is information, not motion: honour the setting.
-        if reduceMotion {
-            plan = computed
-        } else {
-            withAnimation(.easeOut(duration: 0.15)) { plan = computed }
-        }
-    }
-
     private func reset() {
-        plan = nil
         parallelSessions = 1
         usesDeadline = false
         preferred = nil
         startMode = .now
+        hasSeeded = false
         seedDefaults()
     }
 }

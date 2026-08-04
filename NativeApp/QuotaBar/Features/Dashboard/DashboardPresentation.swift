@@ -33,6 +33,10 @@ struct SubscriptionReportPresentation: Equatable, Sendable {
         let verdictTint: RGB
         /// The one-line reason under the chip.
         let verdictNote: String
+        /// Peak of each completed billing period, oldest first — the history
+        /// column's bars. Empty until a period completes; never padded with
+        /// zeroes, which would read as measured quiet periods.
+        let periodPeaks: [Double]
 
         var id: ProviderID { provider }
         var needsMoreData: Bool { verdict == .unknown }
@@ -43,15 +47,28 @@ struct SubscriptionReportPresentation: Equatable, Sendable {
     let priceHint: String?
     let totalMonthlyText: String?
     let planCountText: String?
+    /// "$1,800.00/yr · 3 plans" — the same total, at the scale a cancellation
+    /// decision is actually made on.
+    let annualText: String?
     let averageUtilisationText: String?
+    /// Names what the average was taken over, so it is never read as covering
+    /// plans it excluded.
+    let averageUtilisationBasis: String
+    /// Monthly spend per point of utilisation actually used — nil unless both
+    /// a total and a measured average exist to divide.
+    let effectiveCostText: String?
     let recoverableText: String?
+    let recoverableAnnualText: String?
     let recoverableNote: String?
+    let spendSegments: [OverviewPresentation.SpendSegment]
 
     init(rows sourceRows: [SubscriptionRow],
+         periodPeaks: [ProviderID: [Double]] = [:],
          localCurrency: String = SubscriptionPlan.defaultCurrency) {
         let localCurrency = Self.normalizedCurrency(localCurrency)
         rows = sourceRows.map {
-            Self.row(from: $0, localCurrency: localCurrency)
+            Self.row(from: $0, localCurrency: localCurrency,
+                     periodPeaks: periodPeaks[$0.provider] ?? [])
         }
         let priced = sourceRows.compactMap { row -> (Decimal, String)? in
             row.monthlyCost.map {
@@ -63,22 +80,48 @@ struct SubscriptionReportPresentation: Equatable, Sendable {
             : nil
 
         let currencies = Set(priced.map(\.1))
+        var monthlyTotal: Decimal?
         if !priced.isEmpty, currencies.count <= 1 {
             let total = priced.reduce(Decimal.zero) { $0 + $1.0 }
+            monthlyTotal = total
             totalMonthlyText = Self.money(total, currency: priced.first?.1)
             planCountText = priced.count == 1
                 ? "/mo across 1 plan"
                 : "/mo across \(priced.count) plans"
+            annualText = Self.money(total * 12, currency: priced.first?.1)
+                + "/yr · \(priced.count) plan\(priced.count == 1 ? "" : "s")"
+            spendSegments = Self.segments(rows: sourceRows, total: total,
+                                          localCurrency: localCurrency)
         } else {
             // Adding unlike currencies would invent a conversion rate.
             totalMonthlyText = nil
             planCountText = nil
+            annualText = nil
+            spendSegments = []
         }
 
-        let measured = sourceRows.compactMap(\.average)
-        averageUtilisationText = measured.isEmpty
-            ? "—"
-            : Self.percent(measured.reduce(0, +) / Double(measured.count))
+        // The average is taken over the same plans the total is, so dividing
+        // one by the other gives a figure the user can reproduce on screen.
+        let pricedMeasured = sourceRows.compactMap { row -> Double? in
+            row.monthlyCost == nil ? nil : row.average
+        }
+        let measured = pricedMeasured.isEmpty
+            ? sourceRows.compactMap(\.average)
+            : pricedMeasured
+        averageUtilisationBasis = pricedMeasured.isEmpty
+            ? "across measured plans" : "across priced plans"
+        let average = measured.isEmpty
+            ? nil : measured.reduce(0, +) / Double(measured.count)
+        averageUtilisationText = average.map(Self.percent) ?? "—"
+
+        if let monthlyTotal, let average, average > 0, !pricedMeasured.isEmpty {
+            let perPoint = monthlyTotal
+                / Decimal(Statistics.roundHalfToEven(average))
+            effectiveCostText = Self.money(perPoint,
+                                           currency: priced.first?.1)
+        } else {
+            effectiveCostText = nil
+        }
 
         let recoverable = sourceRows.compactMap { row
             -> (ProviderID, Decimal, String)? in
@@ -98,16 +141,43 @@ struct SubscriptionReportPresentation: Equatable, Sendable {
         if !recoverable.isEmpty, recoverableCurrencies.count <= 1 {
             let total = recoverable.reduce(Decimal.zero) { $0 + $1.1 }
             recoverableText = "≈" + Self.money(total, currency: recoverable.first?.2)
+            recoverableAnnualText = Self.money(total * 12,
+                                               currency: recoverable.first?.2) + "/yr"
             recoverableNote = Self.recoverableNote(
                 providers: recoverable.map(\.0))
         } else {
             recoverableText = nil
+            recoverableAnnualText = nil
             recoverableNote = nil
         }
     }
 
+    /// One slice per priced plan, largest first, so the stacked bar reads as a
+    /// ranking rather than an arbitrary order.
+    private static func segments(
+        rows: [SubscriptionRow],
+        total: Decimal,
+        localCurrency: String
+    ) -> [OverviewPresentation.SpendSegment] {
+        guard total > 0 else { return [] }
+        let divisor = NSDecimalNumber(decimal: total).doubleValue
+        return rows.compactMap { row -> (SubscriptionRow, Decimal)? in
+            row.monthlyCost.map { (row, $0) }
+        }
+        .sorted { $0.1 > $1.1 }
+        .map { row, cost in
+            OverviewPresentation.SpendSegment(
+                provider: row.provider,
+                fraction: NSDecimalNumber(decimal: cost).doubleValue / divisor,
+                label: "\(row.provider.displayName) "
+                    + money(cost, currency: effectiveCurrency(row.currency,
+                                                              local: localCurrency)))
+        }
+    }
+
     private static func row(from source: SubscriptionRow,
-                            localCurrency: String) -> Row {
+                            localCurrency: String,
+                            periodPeaks: [Double]) -> Row {
         let verdictText: String
         switch source.verdict {
         case .unknown:
@@ -173,7 +243,8 @@ struct SubscriptionReportPresentation: Equatable, Sendable {
                    verdictChip: chip,
                    verdictTint: tint,
                    verdictNote: verdictNote(for: source,
-                                            localCurrency: localCurrency))
+                                            localCurrency: localCurrency),
+                   periodPeaks: periodPeaks)
     }
 
     private static func chipAndTint(

@@ -26,6 +26,63 @@ final class SubscriptionTablePresentationTests: XCTestCase {
             .rows[0]
     }
 
+    // MARK: - Totals
+
+    /// The average is taken over the same plans the total is, so the effective
+    /// figure is one the user can reproduce by dividing what is on screen.
+    func testEffectiveCostDividesTheTotalByThePricedAverage() {
+        let presentation = SubscriptionReportPresentation(rows: [
+            source(.claude, verdict: .keep, average: 73, cost: 100),
+            source(.codex, verdict: .keep, average: 41, cost: 20),
+            source(.grok, verdict: .cancel, average: 3, cost: 30, saving: 30),
+        ], localCurrency: "USD")
+        XCTAssertEqual(presentation.totalMonthlyText, "$150.00")
+        XCTAssertEqual(presentation.averageUtilisationText, "39%")
+        XCTAssertEqual(presentation.averageUtilisationBasis, "across priced plans")
+        XCTAssertEqual(presentation.effectiveCostText, "$3.85")
+        XCTAssertEqual(presentation.annualText, "$1,800.00/yr · 3 plans")
+    }
+
+    /// No price, no derived figure — never a "$0.00" that would read as free.
+    func testUnpricedPlansProduceNoTotalAndNoEffectiveCost() {
+        let presentation = SubscriptionReportPresentation(
+            rows: [source(.claude, verdict: .keep, cost: nil)],
+            localCurrency: "USD")
+        XCTAssertNil(presentation.totalMonthlyText)
+        XCTAssertNil(presentation.annualText)
+        XCTAssertNil(presentation.effectiveCostText)
+        XCTAssertEqual(presentation.averageUtilisationBasis,
+                       "across measured plans")
+    }
+
+    func testRecoverableStatesTheAnnualFigureOnlyForCancellations() {
+        let presentation = SubscriptionReportPresentation(rows: [
+            source(.claude, verdict: .keep, cost: 100),
+            source(.grok, verdict: .cancel, peak: 5, average: 3, cost: 30,
+                   saving: 30),
+            // A downgrade names no saving: what a smaller plan costs is not
+            // something this app knows.
+            source(.codex, verdict: .downgrade, peak: 30, average: 20,
+                   cost: 20),
+        ], localCurrency: "USD")
+        XCTAssertEqual(presentation.recoverableText, "≈$30.00")
+        XCTAssertEqual(presentation.recoverableAnnualText, "$360.00/yr")
+        XCTAssertEqual(presentation.recoverableNote, "Grok is barely used")
+    }
+
+    /// The history column draws measured periods only — an unmeasured provider
+    /// gets no bars rather than a row of flat ones implying quiet periods.
+    func testPeriodPeaksReachTheRowAndDefaultToEmpty() {
+        let presentation = SubscriptionReportPresentation(
+            rows: [source(.claude, verdict: .keep),
+                   source(.gemini, verdict: .unknown, periods: 1, peak: nil,
+                          average: nil, plan: nil, cost: nil)],
+            periodPeaks: [.claude: [72, 68, 75, 80]],
+            localCurrency: "USD")
+        XCTAssertEqual(presentation.rows[0].periodPeaks, [72, 68, 75, 80])
+        XCTAssertEqual(presentation.rows[1].periodPeaks, [])
+    }
+
     // MARK: - Columns
 
     /// The table gives plan and price their own columns, so neither can be

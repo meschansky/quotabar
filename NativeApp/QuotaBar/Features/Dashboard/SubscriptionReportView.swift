@@ -10,19 +10,15 @@ struct SubscriptionReportView: View {
     /// Coaching built on the same evidence; nil before any period completes.
     var value: SubscriptionValuePresentation?
 
-    /// PROVIDER · PLAN · PRICE · UTILISATION · PERIODS · VERDICT
-    private let widths: [CGFloat] = [1.3, 1.1, 0.7, 1.6, 0.7, 1.6]
+    /// PROVIDER · PLAN · PRICE · UTILISATION · HISTORY · VERDICT
+    private let widths: [CGFloat] = [1.3, 0.85, 0.7, 1.6, 1.0, 1.3]
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Subscriptions")
-                    .font(.system(size: 21, weight: .bold))
-                    .foregroundStyle(Palette.foreground.color)
+            VStack(alignment: .leading, spacing: 18) {
+                header
 
                 statCards
-
-                if let value { coach(value) }
 
                 if presentation.rows.isEmpty {
                     DashboardCard {
@@ -34,54 +30,110 @@ struct SubscriptionReportView: View {
                     table
                 }
 
+                if let value { coach(value) }
+
                 Text("Prices come only from what you enter in Settings — "
-                     + "nothing is fetched or guessed. Verdicts use completed "
-                     + "billing periods only.")
+                     + "nothing is fetched or guessed. QuotaBar never cancels "
+                     + "anything for you.")
                     .font(.system(size: 11))
                     .foregroundStyle(Palette.faint.color)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(24)
+            .frame(maxWidth: 1120)
+            .padding(.horizontal, 28)
+            .padding(.top, 24)
+            .padding(.bottom, 32)
+            .frame(maxWidth: .infinity)
         }
         .frame(maxWidth: .infinity)
         .background(Palette.background.color)
     }
 
+    private var header: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text("Subscriptions")
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(Palette.foreground.color)
+                .accessibilityAddTraits(.isHeader)
+            Text("Verdicts use completed billing periods only.")
+                .font(.system(size: 11))
+                .foregroundStyle(Palette.faint.color)
+            Spacer(minLength: 8)
+            SettingsOpener {
+                Text("Edit plans and prices")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Palette.accent.color)
+                    .fixedSize()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Edit plans and prices in Settings")
+        }
+    }
+
     // MARK: - Stat cards
 
     private var statCards: some View {
-        HStack(alignment: .top, spacing: 14) {
-            statCard(label: "Total spend",
+        HStack(alignment: .top, spacing: 12) {
+            statCard(label: "TOTAL SPEND",
                      value: presentation.totalMonthlyText ?? "—",
-                     unit: presentation.totalMonthlyText == nil ? nil : "/mo")
-            statCard(label: "Average utilisation",
+                     unit: presentation.totalMonthlyText == nil ? nil : "/mo",
+                     sub: presentation.annualText)
+            statCard(label: "AVG UTILISATION",
                      value: presentation.averageUtilisationText ?? "—",
-                     unit: nil)
-            statCard(label: "Recoverable",
+                     unit: nil,
+                     sub: presentation.averageUtilisationBasis)
+            statCard(label: "EFFECTIVE $/USED %",
+                     value: presentation.effectiveCostText ?? "—",
+                     unit: nil,
+                     sub: presentation.effectiveCostText == nil
+                         ? "needs a price and a measured period"
+                         : "per utilised point /mo")
+            statCard(label: "RECOVERABLE",
                      value: presentation.recoverableText ?? "—",
                      unit: presentation.recoverableText == nil ? nil : "/mo",
+                     sub: recoverableSub,
                      tint: Palette.watch)
         }
     }
 
+    private var recoverableSub: String? {
+        guard let annual = presentation.recoverableAnnualText else {
+            return presentation.recoverableText == nil
+                ? "nothing to recover" : nil
+        }
+        return annual + (presentation.recoverableNote.map { " — \($0)" } ?? "")
+    }
+
     private func statCard(label: String, value: String, unit: String?,
-                          tint: RGB? = nil) -> some View {
+                          sub: String?, tint: RGB? = nil) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
-                .font(.system(size: 11))
+                .font(.system(size: 10, weight: .bold))
+                .tracking(0.8)
                 .foregroundStyle((tint ?? Palette.faint).color)
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                .lineLimit(1)
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(value)
-                    .font(.system(size: 24, weight: .bold))
+                    .font(.system(size: 22, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle((tint ?? Palette.foreground).color)
+                    .lineLimit(1)
                 if let unit {
                     Text(unit)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: 11))
                         .foregroundStyle(tint == nil
                                          ? Palette.tertiary.color
                                          : tint!.color.opacity(0.7))
                 }
+            }
+            if let sub {
+                Text(sub)
+                    .font(.system(size: 11))
+                    .monospacedDigit()
+                    .foregroundStyle(tint == nil
+                                     ? Palette.tertiary.color
+                                     : tint!.color.opacity(0.8))
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -89,15 +141,16 @@ struct SubscriptionReportView: View {
         .padding(.horizontal, 16)
         .background((tint.map { $0.color.opacity(0.08) }
                      ?? Color.white.opacity(Palette.cardFill)),
-                    in: RoundedRectangle(cornerRadius: 12))
+                    in: RoundedRectangle(cornerRadius: 10))
         .overlay {
-            RoundedRectangle(cornerRadius: 12)
+            RoundedRectangle(cornerRadius: 10)
                 .strokeBorder(tint.map { $0.color.opacity(0.25) }
                               ?? Color.white.opacity(Palette.cardStroke),
                               lineWidth: 1)
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(label): \(value)\(unit ?? "")")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([label.lowercased(), value + (unit ?? ""), sub]
+            .compactMap { $0 }.joined(separator: ", "))
     }
 
     // MARK: - Coaching
@@ -215,6 +268,7 @@ struct SubscriptionReportView: View {
         GeometryReader { geometry in
             let columns = columnWidths(in: geometry.size.width)
             VStack(spacing: 0) {
+                tableTitle
                 headerRow(columns)
                 ForEach(Array(presentation.rows.enumerated()), id: \.element.id) {
                     index, row in
@@ -238,8 +292,10 @@ struct SubscriptionReportView: View {
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
+    /// The column grid needs a `GeometryReader`, which needs a height stated
+    /// up front: title bar, header row, then one row per plan.
     private var tableHeight: CGFloat {
-        36 + CGFloat(presentation.rows.count) * 53
+        40 + 34 + CGFloat(presentation.rows.count) * 58
     }
 
     /// Fractional columns, laid out by hand: `Spacer()`s would let one long
@@ -250,9 +306,30 @@ struct SubscriptionReportView: View {
         return widths.map { available * $0 / sum }
     }
 
+    private var tableTitle: some View {
+        HStack(spacing: 8) {
+            Text("Plans")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(Palette.foreground.color)
+            Spacer(minLength: 8)
+            Text("HISTORY = PEAK PER PERIOD")
+                .font(.system(size: 10, weight: .bold))
+                .tracking(0.7)
+                .foregroundStyle(Palette.faint.color)
+        }
+        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(Color.white.opacity(Palette.cardStroke))
+                .frame(height: 1)
+        }
+        .accessibilityAddTraits(.isHeader)
+    }
+
     private func headerRow(_ columns: [CGFloat]) -> some View {
         let titles = ["PROVIDER", "PLAN", "PRICE", "UTILISATION · AVG / PEAK",
-                      "PERIODS", "VERDICT"]
+                      "HISTORY", "VERDICT"]
         return HStack(spacing: 12) {
             ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
                 Text(title)
@@ -299,11 +376,7 @@ struct SubscriptionReportView: View {
 
             utilisation(row).frame(width: columns[3], alignment: .leading)
 
-            Text("\(row.periodCount)")
-                .font(.system(size: 12))
-                .monospacedDigit()
-                .foregroundStyle(Palette.tertiary.color)
-                .frame(width: columns[4], alignment: .leading)
+            periodHistory(row).frame(width: columns[4], alignment: .leading)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.verdictChip)
@@ -333,6 +406,34 @@ struct SubscriptionReportView: View {
         row.verdict == .unknown
             ? Color.white.opacity(0.07)
             : row.verdictTint.color.opacity(0.13)
+    }
+
+    /// One bar per completed billing period, oldest first, in the provider's
+    /// brand colour. An unmeasured provider draws nothing rather than a row of
+    /// flat bars that would read as measured quiet periods.
+    @ViewBuilder
+    private func periodHistory(
+        _ row: SubscriptionReportPresentation.Row
+    ) -> some View {
+        if row.periodPeaks.isEmpty {
+            Text("—")
+                .font(.system(size: 12))
+                .monospacedDigit()
+                .foregroundStyle(Palette.tertiary.color)
+        } else {
+            let peaks = row.periodPeaks.suffix(8)
+            HStack(alignment: .bottom, spacing: 2) {
+                ForEach(Array(peaks.enumerated()), id: \.offset) { _, peak in
+                    RoundedRectangle(cornerRadius: 1.5)
+                        .fill(ProviderStyle.brand(row.provider).color
+                            .opacity(0.75))
+                        .frame(width: 9,
+                               height: max(2, 22 * min(max(peak, 0), 100) / 100))
+                }
+            }
+            .frame(height: 22, alignment: .bottom)
+            .accessibilityHidden(true)
+        }
     }
 
     /// Average as a filled bar, peak as a single marker above it: one glyph

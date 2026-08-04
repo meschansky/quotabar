@@ -163,10 +163,10 @@ final class DashboardViewTests: XCTestCase {
             snapshots: [snapshot(.codex, windows: [], status: .notConnected,
                                  detail: "codex CLI not found")],
             threshold: 85, now: now)
-        let card = presentation.cards.first { $0.provider == .codex }
-        XCTAssertEqual(card?.percentText, "—")
-        XCTAssertNil(card?.usedPercent)
-        XCTAssertNotNil(card?.recoveryText)
+        let row = presentation.providerRows.first { $0.provider == .codex }
+        XCTAssertEqual(row?.percentText, "—")
+        XCTAssertEqual(row?.isUnavailable, true)
+        XCTAssertEqual(row?.shortNote.isEmpty, false)
         XCTAssertNotNil(rendered(
             OverviewView(presentation: presentation)
                 .environment(\.colorScheme, .dark)

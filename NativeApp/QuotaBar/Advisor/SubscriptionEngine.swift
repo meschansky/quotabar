@@ -76,9 +76,11 @@ struct SubscriptionEngine: Sendable {
         return .keep
     }
 
-    /// One row per provider, judged on its billing-relevant window.
-    func rows(periods: [String: PeriodTracker],
-              plans: [ProviderID: SubscriptionPlan]) -> [SubscriptionRow] {
+    /// The one window per provider that every subscription judgement is made
+    /// on, so a verdict and its history can never be read off different data.
+    func billingEntries(
+        periods: [String: PeriodTracker]
+    ) -> [ProviderID: (label: String, entry: PeriodTracker)] {
         var byProvider: [ProviderID: [String: PeriodTracker]] = [:]
         for (key, entry) in periods {
             let parts = key.split(separator: ":", maxSplits: 1)
@@ -88,14 +90,30 @@ struct SubscriptionEngine: Sendable {
             byProvider[provider, default: [:]][String(parts[1])] = entry
         }
 
-        return byProvider.keys
+        var result: [ProviderID: (label: String, entry: PeriodTracker)] = [:]
+        for (provider, labels) in byProvider {
+            guard let label = Self.billingLabels.first(where: { labels[$0] != nil })
+                    ?? labels.keys.sorted().first,
+                  let entry = labels[label] else { continue }
+            result[provider] = (label, entry)
+        }
+        return result
+    }
+
+    /// Completed-period peaks per provider, oldest first.
+    func peaks(periods: [String: PeriodTracker]) -> [ProviderID: [Double]] {
+        billingEntries(periods: periods).mapValues { $0.entry.done.map(\.peak) }
+    }
+
+    /// One row per provider, judged on its billing-relevant window.
+    func rows(periods: [String: PeriodTracker],
+              plans: [ProviderID: SubscriptionPlan]) -> [SubscriptionRow] {
+        let entries = billingEntries(periods: periods)
+
+        return entries.keys
             .sorted { $0.displayName < $1.displayName }
             .compactMap { provider -> SubscriptionRow? in
-                guard let labels = byProvider[provider],
-                      let label = Self.billingLabels.first(where: { labels[$0] != nil })
-                        ?? labels.keys.sorted().first,
-                      let entry = labels[label]
-                else { return nil }
+                guard let (label, entry) = entries[provider] else { return nil }
 
                 let peaks = entry.done.map(\.peak)
                 let plan = plans[provider]
