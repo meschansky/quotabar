@@ -15,6 +15,13 @@ final class OnboardingUITests: XCTestCase {
         return app
     }
 
+    private func launchOnboarding(fixture: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiFixture", fixture, "-showOnboarding"]
+        app.launch()
+        return app
+    }
+
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
@@ -74,6 +81,31 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(addCodex.waitForExistence(timeout: 5))
         addCodex.click()
         XCTAssertTrue(app.buttons["Remove Codex"].waitForExistence(timeout: 5))
+    }
+
+    func testNoDetectedProvidersStillOffersManualAdd() {
+        let app = launchOnboarding(fixture: "noProviders")
+        XCTAssertTrue(app.staticTexts["Private by design"].waitForExistence(timeout: 10))
+        app.buttons["Continue"].click()
+
+        XCTAssertTrue(app.staticTexts["OTHER PROVIDERS"].waitForExistence(timeout: 5))
+        let addClaude = app.buttons["Add Claude"]
+        XCTAssertTrue(addClaude.exists)
+        addClaude.click()
+        XCTAssertTrue(app.buttons["Remove Claude"].waitForExistence(timeout: 5))
+    }
+
+    func testDashboardCanOpenProviderManager() {
+        let app = launchOnboarding()
+        XCTAssertTrue(app.staticTexts["Private by design"].waitForExistence(timeout: 10))
+        app.buttons["Continue"].click()
+        app.buttons["Continue"].click()
+        app.buttons["Open Dashboard"].click()
+
+        let manage = app.buttons["Manage providers"]
+        XCTAssertTrue(manage.waitForExistence(timeout: 5))
+        manage.click()
+        XCTAssertTrue(app.staticTexts["Manage AI providers"].waitForExistence(timeout: 5))
     }
 
     func testFinishingLeavesTheMenuBarItemInPlace() {

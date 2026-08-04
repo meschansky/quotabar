@@ -219,6 +219,16 @@ private struct DashboardRoot: View {
                       advisor: environment.coordinator.advisor,
                       isRefreshing: environment.coordinator.isRefreshing,
                       lastRefresh: environment.coordinator.lastRefresh,
+                      discoveryStates: environment.discoveryStates,
+                      enabledProviders: settings.enabledProviderIDs,
+                      primaryProvider: settings.primaryProviderID,
+                      onSetProviderEnabled: { provider, enabled in
+                          Task { await environment.setProviderEnabled(provider, enabled: enabled) }
+                      },
+                      onSetPrimaryProvider: environment.setPrimaryProvider,
+                      onCheckProvidersAgain: {
+                          Task { await environment.discoverProviders(force: true) }
+                      },
                       seriesProvider: { series[$0] ?? HistorySeries(samples: []) })
             .task(id: environment.coordinator.lastRefresh) { await loadSeries() }
     }
@@ -278,11 +288,17 @@ extension AppEnvironment {
             return AppEnvironment()
         }
         let settings = SettingsStore(
-            defaults: UserDefaults(suiteName: "uifixture-\(fixture.rawValue)")
-                ?? .standard)
+            defaults: Self.cleanFixtureDefaults(named: fixture.rawValue))
         return AppEnvironment(settings: settings,
                               history: try? HistoryStore(path: ":memory:"),
                               providers: fixture.providers,
                               discoveryService: fixture.discoveryService)
+    }
+
+    private static func cleanFixtureDefaults(named fixture: String) -> UserDefaults {
+        let suite = "uifixture-\(fixture)"
+        let defaults = UserDefaults(suiteName: suite) ?? .standard
+        defaults.removePersistentDomain(forName: suite)
+        return defaults
     }
 }

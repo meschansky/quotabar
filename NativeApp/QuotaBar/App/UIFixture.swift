@@ -6,7 +6,7 @@ import Foundation
 /// user's real credentials, logs or history. Ignored unless the argument is
 /// present, so a normal launch is unaffected.
 enum UIFixture: String, CaseIterable {
-    case healthy, warning, allError, learning
+    case healthy, warning, allError, learning, noProviders
 
     static func fromLaunchArguments(
         _ arguments: [String] = CommandLine.arguments
@@ -42,11 +42,17 @@ enum UIFixture: String, CaseIterable {
             // One reading each: enough to show percentages, not enough to advise.
             [FixtureProvider(id: .claude, percentages: [("5h", 12)]),
              FixtureProvider(id: .codex, percentages: [("5h", 5)])]
+        case .noProviders:
+            []
         }
     }
 
     var discoveryService: ProviderDiscoveryService {
-        let detected = Set(providers.map(\.id))
+        let detected: Set<ProviderID> = switch self {
+        case .healthy, .warning: Set(ProviderCatalog.usageSupportedIDs)
+        case .learning: [.claude, .codex]
+        case .allError, .noProviders: []
+        }
         return ProviderDiscoveryService { entry in
             ProviderDiscoveryEvidence(
                 executableFound: detected.contains(entry.id),
