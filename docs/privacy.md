@@ -174,26 +174,115 @@ conversation text so you can preview and copy a local handoff:
 
 Tool inputs, tool outputs, command output, environment values, credentials,
 source-file contents, and full diffs are never extracted. Git evidence uses
-four bounded, read-only `/usr/bin/git` commands (no shell) for branch, short
-status, diff --stat, and last commit subject only.
+five bounded, read-only `/usr/bin/git` commands (no shell) for branch, short
+status, diff --stat, last commit subject, and the current commit SHA only. A
+return handoff may run one more: `diff --stat <sha>..HEAD`, and only when the
+stored baseline is a full 40-character object name.
 
-Nothing Continuity reads is stored in SQLite, UserDefaults, logs, analytics,
-crash reports, or diagnostics. Diagnostics may export only:
+Nothing Continuity **reads** is stored in SQLite, UserDefaults, logs,
+analytics, crash reports, or diagnostics. Diagnostics may export only:
 
 - `continuityEnabled` (boolean)
 - `continuityAlertsEnabled` (boolean)
 
-The handoff Markdown is never written into your repository. V1 copies text to
-the clipboard only after you review and click Copy. QuotaBar never sends a
+The handoff Markdown is never written into your repository. Text reaches the
+clipboard only after you review and click Copy. QuotaBar never sends a
 prompt, never runs an AI CLI automatically, and never injects the launch
 command into Terminal — "Open Terminal" only opens Terminal.app.
+
+### Tracked handoffs
+
+Copying a handoff starts tracking it, so QuotaBar can tell you when a matching
+session appears in the same project and offer a return handoff later. Nothing
+is added to the copied prompt — no relay token, no identifier — so detection is
+inference from local session files, never a report from the other provider.
+
+This is the one piece of Continuity state that survives a relaunch. Each
+tracked handoff stores, in UserDefaults:
+
+| Stored | Never stored |
+|---|---|
+| The two provider IDs | The repository path or name |
+| Opaque session fingerprints | Prompts or assistant responses |
+| A SHA-256 fingerprint of the project path | The handoff Markdown |
+| Timestamps (copied, picked up, last activity) | File names or diff contents |
+| Git branch, commit SHA, changed-file count, and a hashed digest of the short status | The status lines themselves |
+| The tracking status | Anything from your environment or credentials |
+
+At most 10 are kept, and unfinished ones are deleted after seven days. Turning
+Continuity Mode off deletes every one of them immediately, and none of them can
+be written while it is off. Diagnostics exports exclude them entirely.
+
+QuotaBar reports only what it can observe locally. "Picked up" means a matching
+session file appeared and changed — never that the other assistant is working,
+succeeding, or finished, and never a completion percentage.
 
 ### Deleting Continuity state
 
 1. Close the handoff preview — clears the built pack, draft, and workspace evidence.
-2. Disable Continuity Mode in Settings — clears cached session excerpts.
+2. Disable Continuity Mode in Settings — clears cached session excerpts and
+   deletes every tracked handoff.
 3. Quit QuotaBar — releases all remaining in-memory Continuity state.
 4. There is no handoff file to delete.
+
+## Activity Breakdown
+
+Activity Breakdown estimates what a provider's quota was used *for*. It is
+**off by default** and has a **separate opt-in** from both Context Ledger
+evidence and Continuity Mode: enabling any one of the three never enables
+another.
+
+### What it reads, once you turn it on
+
+| Path | Read |
+|---|---|
+| `~/.claude/projects/**/*.jsonl` | Your own message text, message timestamps, tool **names**, and assistant token totals |
+| `~/.codex/sessions/**/rollout-*.jsonl` | Your own `input_text` message text, message timestamps, tool-call **names**, and per-turn token totals |
+
+It does not extract assistant replies, reasoning, tool inputs or outputs, shell
+commands, command output, file contents, file names, repository paths, project
+names, Git diffs, environment values, or vendor session IDs. Injected system
+reminders, hook payloads, and system/developer instructions are skipped rather
+than classified.
+
+Each refresh reads at most 2 MB per file, from at most 40 files modified in the
+last 14 days, and never re-reads what it has already seen. A file seen for the
+first time is picked up from the last 2 MB of complete records, so an existing
+transcript's backlog is skipped rather than trawled — usage from before you
+opted in is not attributable anyway, and stays Unclassified.
+
+Your message text exists only inside the classification call, which runs on
+this Mac and is plain deterministic code — no AI API, no remote model, no
+downloaded classifier, and no new outbound host. The text is released before
+the scanner returns. What comes back is a category, a confidence, two
+timestamps, and an optional token count.
+
+### What it stores
+
+Only aggregate rows in the same SQLite file as your usage history: provider,
+quota-window label, reset time, an interval, a category, a quota percentage,
+and a confidence. Conversation text is **never stored or sent**. Those rows
+follow the same **14 days** retention as raw usage samples.
+
+Categories are QuotaBar's local estimate, never a vendor-reported fact. The
+provider's own total stays authoritative, and the rows always add up to it —
+anything QuotaBar cannot attribute stays visibly **Unclassified**, including
+usage that happened before you turned the feature on. Grok and Gemini have no
+local evidence QuotaBar trusts, so their breakdown is entirely Unclassified;
+QuotaBar will not guess from billing data alone.
+
+### Deleting your activity data
+
+1. **Settings → Activity → Delete activity history** — deletes every stored
+   aggregate row and clears the scanner's in-memory position.
+2. Turning Activity Breakdown **off** does both of those *and* stops all
+   transcript scanning.
+3. Your usage history, forecasts, Context Ledger and Continuity data are
+   untouched by either action.
+
+Diagnostics exports say only whether the feature is enabled and whether its
+last scan succeeded — never a category, percentage, coverage figure, segment
+count, or file path.
 
 ## The website
 

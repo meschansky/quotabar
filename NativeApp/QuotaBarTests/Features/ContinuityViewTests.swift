@@ -133,6 +133,57 @@ final class ContinuityViewTests: XCTestCase {
         XCTAssertNotNil(render(card))
     }
 
+    func testRelayCardsRenderForEveryTrackedState() {
+        let session = HandoffSessionSummary(
+            id: "x1", provider: .codex, projectName: "demo",
+            modifiedAt: now.addingTimeInterval(-60),
+            hasUserText: true, hasAssistantText: true,
+            projectFingerprint: "fp")
+        var ambiguous = relay(status: .needsConfirmation)
+        ambiguous.candidateSessionIDs = ["x1"]
+        var active = relay(status: .active)
+        active.targetSessionID = "x1"
+        active.pickedUpAt = now.addingTimeInterval(-480)
+        var ready = relay(status: .returnAvailable)
+        ready.targetSessionID = "x1"
+
+        for receipt in [relay(status: .awaitingPickup), ambiguous, active, ready] {
+            let view = ContinuityView(
+                presentation: ContinuityPresentation.make(
+                    state: .ready(sessions: [session], suggestion: nil),
+                    draft: nil, preview: nil, now: now, relays: [receipt]),
+                draft: nil, preview: nil, workspaceEvidence: nil)
+            XCTAssertNotNil(render(view), "\(receipt.status) failed to render")
+        }
+    }
+
+    /// Every relay action must be reachable and labelled, not just tappable.
+    func testRelayActionsCarryAccessibilityLabels() {
+        var receipt = relay(status: .needsConfirmation)
+        receipt.candidateSessionIDs = ["x1"]
+        let cards = ContinuityPresentation.relayCards(
+            [receipt],
+            sessions: [HandoffSessionSummary(
+                id: "x1", provider: .codex, projectName: "demo",
+                modifiedAt: now.addingTimeInterval(-60),
+                hasUserText: true, hasAssistantText: true,
+                projectFingerprint: "fp")],
+            now: now)
+        let card = cards.first
+        XCTAssertEqual(card?.accessibilityLabel,
+                       "\(card?.headline ?? ""). \(card?.detail ?? "")")
+        XCTAssertEqual(card?.candidates.first?.title, "Codex · demo")
+        XCTAssertFalse(card?.candidates.first?.subtitle.isEmpty ?? true)
+    }
+
+    private func relay(status: ContinuityRelayStatus) -> ContinuityRelayReceipt {
+        ContinuityRelayReceipt(
+            id: "relay-1", sourceProvider: .claude, targetProvider: .codex,
+            sourceSessionID: "c1", projectFingerprint: "fp",
+            createdAt: now.addingTimeInterval(-600), gitBaseline: nil,
+            status: status)
+    }
+
     private func render(_ view: some View) -> CGImage? {
         ImageRenderer(content: view
             .environment(\.colorScheme, .dark)

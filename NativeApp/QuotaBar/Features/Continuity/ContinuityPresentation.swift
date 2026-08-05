@@ -23,6 +23,7 @@ struct ContinuityPresentation: Equatable, Sendable {
     let relativeTime: String?
     let sessionLines: [SessionLine]
     let suggestionLine: String?
+    var relayCards: [RelayCard] = []
 
     struct SessionLine: Equatable, Identifiable, Sendable {
         let id: String
@@ -30,9 +31,108 @@ struct ContinuityPresentation: Equatable, Sendable {
         let subtitle: String
     }
 
+    /// One tracked handoff, as copy. Says only what local session files show:
+    /// a matching session appeared, and when it last changed. Never that the
+    /// other assistant is working, succeeding, or finished.
+    struct RelayCard: Equatable, Identifiable, Sendable {
+        let id: String
+        let status: ContinuityRelayStatus
+        let headline: String
+        let detail: String
+        let accessibilityLabel: String
+        let canPrepareReturn: Bool
+        let candidates: [SessionLine]
+    }
+
     // MARK: - Factory
 
     static func make(
+        state: ContinuityState,
+        draft: HandoffDraft?,
+        preview: HandoffPack?,
+        now: Date,
+        relays: [ContinuityRelayReceipt] = []
+    ) -> ContinuityPresentation {
+        var presentation = base(
+            state: state, draft: draft, preview: preview, now: now)
+        presentation.relayCards = relayCards(
+            relays, sessions: sessions(in: state), now: now)
+        return presentation
+    }
+
+    private static func sessions(in state: ContinuityState) -> [HandoffSessionSummary] {
+        if case .ready(let sessions, _) = state { return sessions }
+        return []
+    }
+
+    // MARK: - Relay cards
+
+    static func relayCards(
+        _ relays: [ContinuityRelayReceipt],
+        sessions: [HandoffSessionSummary],
+        now: Date
+    ) -> [RelayCard] {
+        relays.compactMap { receipt -> RelayCard? in
+            guard receipt.status != .completed else { return nil }
+            let target = receipt.targetProvider.displayName
+            let source = receipt.sourceProvider.displayName
+            let headline: String
+            let detail: String
+            var candidates: [SessionLine] = []
+
+            switch receipt.status {
+            case .awaitingPickup:
+                headline = "Handoff copied to \(target) · waiting for a matching session"
+                detail =
+                    "Copied \(relativeTime(from: receipt.createdAt, now: now)). QuotaBar will say so when a \(target) session appears in this project."
+            case .needsConfirmation:
+                headline = "We found multiple \(target) sessions in this project"
+                detail = "Pick the one that picked up this handoff, or dismiss the others."
+                candidates = receipt.candidateSessionIDs.compactMap { id in
+                    guard let match = sessions.first(where: { $0.id == id }) else {
+                        return nil
+                    }
+                    return SessionLine(
+                        id: id,
+                        title: "\(match.provider.displayName) · \(match.projectName)",
+                        subtitle: relativeTime(from: match.modifiedAt, now: now))
+                }
+            case .active:
+                let when = receipt.pickedUpAt ?? receipt.createdAt
+                headline = "\(target) picked up this project \(relativeTime(from: when, now: now))"
+                detail = activityDetail(receipt, now: now)
+            case .returnAvailable:
+                headline = "Prepare a return handoff to \(source)"
+                detail =
+                    "\(source) has capacity again, and \(target) has activity in this project. "
+                    + activityDetail(receipt, now: now)
+            case .completed:
+                return nil
+            }
+
+            return RelayCard(
+                id: receipt.id,
+                status: receipt.status,
+                headline: headline,
+                detail: detail,
+                accessibilityLabel: "\(headline). \(detail)",
+                canPrepareReturn: receipt.targetSessionID != nil
+                    && (receipt.status == .active || receipt.status == .returnAvailable),
+                candidates: candidates)
+        }
+    }
+
+    /// Session-file evidence only: a transcript changed. Not a progress claim.
+    private static func activityDetail(
+        _ receipt: ContinuityRelayReceipt, now: Date
+    ) -> String {
+        guard let last = receipt.lastActivityAt else {
+            return "No session activity seen yet."
+        }
+        return "Last session activity \(relativeTime(from: last, now: now)). QuotaBar cannot tell whether the work is finished."
+    }
+
+    private static func base(
         state: ContinuityState,
         draft: HandoffDraft?,
         preview: HandoffPack?,

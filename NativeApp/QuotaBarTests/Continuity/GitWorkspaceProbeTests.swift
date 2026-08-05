@@ -15,6 +15,7 @@ final class GitWorkspaceProbeTests: XCTestCase {
             ["status", "--short", "--untracked-files=normal"],
             ["diff", "--stat", "--", "."],
             ["log", "-1", "--pretty=%s"],
+            ["rev-parse", "HEAD"],
         ])
         XCTAssertTrue(runner.calls.allSatisfy { $0.directory == project })
         XCTAssertTrue(runner.calls.allSatisfy {
@@ -111,6 +112,29 @@ final class GitWorkspaceProbeTests: XCTestCase {
         XCTAssertEqual(evidence.branch, "main")
         XCTAssertNil(evidence.lastCommitSubject)
         XCTAssertNotNil(evidence.unavailableReason)
+    }
+
+    func testBaselineDiffStatUsesARangeAgainstTheGivenCommit() async {
+        let sha = String(repeating: "a", count: 40)
+        let runner = RecordingGitRunner()
+        let stat = await GitWorkspaceProbe(runner: runner)
+            .diffStat(for: project, since: sha)
+
+        XCTAssertEqual(runner.calls.map(\.arguments),
+                       [["diff", "--stat", "\(sha)..HEAD"]])
+        XCTAssertNil(stat)  // the recording runner returns empty output
+    }
+
+    func testBaselineDiffStatRefusesAnythingThatIsNotAFullObjectName() async {
+        for candidate in ["HEAD", "--output=/tmp/x", "main..HEAD", "abc123",
+                          String(repeating: "z", count: 40)] {
+            let runner = RecordingGitRunner()
+            let stat = await GitWorkspaceProbe(runner: runner)
+                .diffStat(for: project, since: candidate)
+            XCTAssertNil(stat)
+            XCTAssertTrue(runner.calls.isEmpty,
+                          "git ran for a rejected baseline: \(candidate)")
+        }
     }
 
     // MARK: - Fakes

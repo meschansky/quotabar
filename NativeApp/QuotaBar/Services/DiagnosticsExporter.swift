@@ -31,6 +31,12 @@ struct DiagnosticsExporter: Sendable {
         /// Continuity consent only — never session counts, targets, or text.
         let continuityEnabled: Bool
         let continuityAlertsEnabled: Bool
+        /// Activity Breakdown consent and scan health only. Deliberately no
+        /// category, coverage, percentage, segment count, or source path.
+        let activityBreakdownEnabled: Bool
+        /// Nil while the feature is off, so an absent value is not read as a
+        /// failure.
+        let activityLastScanSucceeded: Bool?
     }
 
     struct Report: Codable, Equatable, Sendable {
@@ -89,7 +95,8 @@ struct DiagnosticsExporter: Sendable {
                     bundle: Bundle = .main,
                     systemVersion: String = ProcessInfo.processInfo
                         .operatingSystemVersionString,
-                    discoveryStates: [ProviderID: ProviderDiscoveryState] = [:])
+                    discoveryStates: [ProviderID: ProviderDiscoveryState] = [:],
+                    activityLastScanSucceeded: Bool? = nil)
         -> Report {
         Report(
             appVersion: bundle.infoDictionary?["CFBundleShortVersionString"]
@@ -132,7 +139,10 @@ struct DiagnosticsExporter: Sendable {
                 automaticUpdates: settings.automaticUpdates,
                 configuredPlanCount: settings.plans.count,
                 continuityEnabled: settings.continuityEnabled,
-                continuityAlertsEnabled: settings.continuityAlertsEnabled))
+                continuityAlertsEnabled: settings.continuityAlertsEnabled,
+                activityBreakdownEnabled: settings.activityBreakdownEnabled,
+                activityLastScanSucceeded: settings.activityBreakdownEnabled
+                    ? activityLastScanSucceeded : nil))
     }
 
     /// Pretty-printed so the user can read it before deciding to send it.

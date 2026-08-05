@@ -101,7 +101,7 @@ final class MenuBarPresentationTests: XCTestCase {
 
     func testEveryProviderFailingShowsAnEmDashRatherThanZero() {
         let presentation = MenuBarPresentation(snapshots: [
-            snapshot(.claude, 0, status: .error, detail: "re-login: open Claude Code"),
+            snapshot(.claude, 0, status: .error, detail: "not signed in to Claude Code"),
             snapshot(.codex, 0, status: .notConnected, detail: "codex CLI not found"),
         ], now: now)
         XCTAssertEqual(presentation.title, "—")
@@ -403,9 +403,12 @@ final class MenuBarPresentationTests: XCTestCase {
                        [Palette.watch, Palette.tertiary, Palette.watch])
         XCTAssertEqual(rows.map(\.statusFillOpacity), [0.13, 0.07, 0.13])
         XCTAssertEqual(rows.map(\.hint), [
-            "Open Claude Code and log in. QuotaBar never signs in for you.",
-            "Run Codex once. Its usage comes from the session log it writes.",
-            "Run Grok once. Its usage comes from the billing log it writes.",
+            "In Terminal, run: claude — then type /login. "
+                + "QuotaBar never signs in for you.",
+            "In Terminal, run: codex — and sign in there. Its usage comes "
+                + "from the session log it writes.",
+            "In Terminal, run: grok — and sign in there. Its usage comes "
+                + "from the billing log it writes.",
         ])
     }
 
@@ -440,7 +443,8 @@ final class MenuBarPresentationTests: XCTestCase {
         XCTAssertEqual(rows.map(\.statusText), ["Unavailable", "Unavailable"])
         XCTAssertEqual(rows.first?.hint, "usage endpoint returned 503")
         XCTAssertEqual(rows.last?.hint,
-                       "Run Grok once. Its usage comes from the billing log it writes.")
+                       "In Terminal, run: grok — and sign in there. Its usage "
+                           + "comes from the billing log it writes.")
     }
 
     // MARK: - Menu-bar item

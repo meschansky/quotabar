@@ -6,6 +6,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
     case alerts
     case providers
     case context
+    case activity
     case continuity
     case updates
 
@@ -19,6 +20,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
         case .alerts: "Alerts"
         case .providers: "Providers"
         case .context: "Context"
+        case .activity: "Activity"
         case .continuity: "Continuity"
         case .updates: "Updates"
         }
@@ -30,6 +32,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
         case .alerts: "!"
         case .providers: "◇"
         case .context: "{}"
+        case .activity: "≋"
         case .continuity: "⇄"
         case .updates: "↻"
         }
@@ -43,6 +46,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
         case .alerts: Palette.over
         case .providers: Palette.systemBlue
         case .context: RGB(0x8A63D2)
+        case .activity: RGB(0xD86FA6)
         case .continuity: RGB(0x2F9E8F)
         case .updates: Palette.ok
         }

@@ -380,7 +380,184 @@ final class ContinuityCoordinatorTests: XCTestCase {
         XCTAssertFalse(mirror.contains(secret))
     }
 
+    // MARK: - Relay
+
+    @MainActor
+    func testOpeningAPreviewTracksNothingUntilTheHandoffIsCopied() async throws {
+        let store = InMemoryRelayStore()
+        let project = try makeProject()
+        let coordinator = makeRelayCoordinator(
+            store: store,
+            sessions: [makeSession(id: "c1", provider: .claude, project: project,
+                                   modified: now.addingTimeInterval(-60))])
+        await refresh(coordinator, now: now)
+        await coordinator.prepare(sessionID: "c1", target: .codex, now: now)
+
+        XCTAssertTrue(coordinator.relays.isEmpty)
+        XCTAssertTrue(store.continuityRelayReceipts.isEmpty)
+
+        let pack = try XCTUnwrap(coordinator.preview)
+        coordinator.beginRelay(afterCopying: pack, now: now)
+
+        XCTAssertEqual(coordinator.relays.count, 1)
+        XCTAssertEqual(store.continuityRelayReceipts.count, 1)
+        let receipt = try XCTUnwrap(coordinator.relays.first)
+        XCTAssertEqual(receipt.sourceProvider, .claude)
+        XCTAssertEqual(receipt.targetProvider, .codex)
+        XCTAssertEqual(receipt.status, .awaitingPickup)
+        XCTAssertEqual(receipt.projectFingerprint,
+                       ContinuityFingerprint.project(project))
+        XCTAssertEqual(receipt.gitBaseline?.headSHA, StubGitWorkspaceProbe.headSHA)
+    }
+
+    @MainActor
+    func testARefreshMatchesTheTargetSessionAndActivatesTheRelay() async throws {
+        let store = InMemoryRelayStore()
+        let project = try makeProject()
+        let claude = makeSession(id: "c1", provider: .claude, project: project,
+                                 modified: now.addingTimeInterval(-60))
+        let coordinator = makeRelayCoordinator(store: store, sessions: [claude])
+        await refresh(coordinator, now: now)
+        await coordinator.prepare(sessionID: "c1", target: .codex, now: now)
+        coordinator.beginRelay(afterCopying: try XCTUnwrap(coordinator.preview),
+                               now: now)
+        coordinator.dismissPreview()
+
+        // The Codex session appears after the handoff was copied.
+        let later = now.addingTimeInterval(300)
+        let codex = makeSession(id: "x1", provider: .codex, project: project,
+                                modified: later)
+        let updated = ContinuityCoordinator(
+            sources: [RecordingHandoffSource(provider: .claude, sessions: [claude]),
+                      RecordingHandoffSource(provider: .codex, sessions: [codex])],
+            git: StubGitWorkspaceProbe(), relayStore: store)
+        await refresh(updated, now: later)
+
+        XCTAssertEqual(updated.relays.first?.status, .active)
+        XCTAssertEqual(updated.relays.first?.targetSessionID, "x1")
+        XCTAssertEqual(store.continuityRelayReceipts.first?.status, .active)
+    }
+
+    @MainActor
+    func testReceiptsAreRestoredFromTheStoreOnRelaunch() async throws {
+        let store = InMemoryRelayStore()
+        store.continuityRelayReceipts = [
+            ContinuityRelayReceipt(
+                id: "relay-1", sourceProvider: .claude, targetProvider: .codex,
+                sourceSessionID: "c1",
+                projectFingerprint: "fingerprint", createdAt: now,
+                gitBaseline: nil, status: .awaitingPickup),
+        ]
+        let coordinator = ContinuityCoordinator(
+            sources: [], git: StubGitWorkspaceProbe(), relayStore: store)
+        XCTAssertEqual(coordinator.relays.map(\.id), ["relay-1"])
+    }
+
+    @MainActor
+    func testReturnHandoffReversesDirectionAndUsesCurrentGitEvidence() async throws {
+        let store = InMemoryRelayStore()
+        let project = try makeProject()
+        let claude = makeSession(id: "c1", provider: .claude, project: project,
+                                 modified: now.addingTimeInterval(-60))
+        let git = StubGitWorkspaceProbe()
+        let coordinator = ContinuityCoordinator(
+            sources: [RecordingHandoffSource(provider: .claude, sessions: [claude])],
+            git: git, relayStore: store)
+        await refresh(coordinator, now: now)
+        await coordinator.prepare(sessionID: "c1", target: .codex, now: now)
+        coordinator.beginRelay(afterCopying: try XCTUnwrap(coordinator.preview),
+                               now: now)
+        coordinator.dismissPreview()
+
+        let later = now.addingTimeInterval(600)
+        let codex = makeSession(id: "x1", provider: .codex, project: project,
+                                modified: later, user: "keep going",
+                                assistant: "added the parser")
+        let returning = ContinuityCoordinator(
+            sources: [RecordingHandoffSource(provider: .claude, sessions: [claude]),
+                      RecordingHandoffSource(provider: .codex, sessions: [codex])],
+            git: git, relayStore: store)
+        await refresh(returning, now: later)
+        let relayID = try XCTUnwrap(returning.relays.first?.id)
+
+        await returning.prepareReturnHandoff(relayID: relayID, now: later)
+
+        let pack = try XCTUnwrap(returning.preview)
+        XCTAssertEqual(pack.source, .codex)
+        XCTAssertEqual(pack.target, .claude)
+        XCTAssertEqual(returning.draft?.objective, "keep going")
+        XCTAssertTrue(pack.markdown.contains("## Workspace since handoff"))
+        XCTAssertTrue(pack.markdown.contains("Other people and tools may have changed"))
+        XCTAssertFalse(pack.markdown.localizedCaseInsensitiveContains("finished the"))
+
+        // Copying the return closes the original relay and tracks the reverse.
+        returning.beginRelay(afterCopying: pack, now: later)
+        XCTAssertEqual(returning.relays.first(where: { $0.id == relayID })?.status,
+                       .completed)
+        XCTAssertEqual(
+            returning.relays.filter { $0.status == .awaitingPickup }
+                .map(\.targetProvider),
+            [.claude])
+    }
+
+    @MainActor
+    func testTurningFeatureOffDropsEveryTrackedHandoff() async throws {
+        let store = InMemoryRelayStore()
+        let project = try makeProject()
+        let coordinator = makeRelayCoordinator(
+            store: store,
+            sessions: [makeSession(id: "c1", provider: .claude, project: project,
+                                   modified: now.addingTimeInterval(-60))])
+        await refresh(coordinator, now: now)
+        await coordinator.prepare(sessionID: "c1", target: .codex, now: now)
+        coordinator.beginRelay(afterCopying: try XCTUnwrap(coordinator.preview),
+                               now: now)
+        XCTAssertFalse(coordinator.relays.isEmpty)
+
+        coordinator.clearSensitiveState()
+
+        XCTAssertTrue(coordinator.relays.isEmpty)
+    }
+
+    @MainActor
+    func testStopTrackingRemovesTheReceiptFromStorage() async throws {
+        let store = InMemoryRelayStore()
+        let project = try makeProject()
+        let coordinator = makeRelayCoordinator(
+            store: store,
+            sessions: [makeSession(id: "c1", provider: .claude, project: project,
+                                   modified: now.addingTimeInterval(-60))])
+        await refresh(coordinator, now: now)
+        await coordinator.prepare(sessionID: "c1", target: .codex, now: now)
+        coordinator.beginRelay(afterCopying: try XCTUnwrap(coordinator.preview),
+                               now: now)
+        let relayID = try XCTUnwrap(coordinator.relays.first?.id)
+
+        coordinator.stopTrackingRelay(relayID: relayID, now: now)
+
+        XCTAssertTrue(coordinator.relays.isEmpty)
+        XCTAssertTrue(store.continuityRelayReceipts.isEmpty)
+    }
+
     // MARK: - Helpers
+
+    @MainActor
+    private func makeRelayCoordinator(
+        store: InMemoryRelayStore, sessions: [HandoffSession]
+    ) -> ContinuityCoordinator {
+        ContinuityCoordinator(
+            sources: [RecordingHandoffSource(provider: .claude, sessions: sessions)],
+            git: StubGitWorkspaceProbe(),
+            relayStore: store)
+    }
+
+    @MainActor
+    private func refresh(_ coordinator: ContinuityCoordinator, now: Date) async {
+        await coordinator.refresh(
+            enabled: true, home: fixtureHome, snapshots: [], forecasts: [:],
+            advisor: AdvisorSummary(), enabledProviders: [.claude, .codex],
+            connectionStates: [.claude: .connected, .codex: .connected], now: now)
+    }
 
     private func makeProject() throws -> URL {
         let url = fixtureHome.appendingPathComponent("project-\(UUID().uuidString)",
@@ -433,6 +610,8 @@ final class RecordingHandoffSource: HandoffSessionSource, @unchecked Sendable {
 }
 
 final class StubGitWorkspaceProbe: GitWorkspaceProbing, @unchecked Sendable {
+    static let headSHA = String(repeating: "a", count: 40)
+
     private let counter = CallCounter()
     private let projectBox = ProjectBox()
 
@@ -447,7 +626,18 @@ final class StubGitWorkspaceProbe: GitWorkspaceProbing, @unchecked Sendable {
             statusLines: ["M file.swift"],
             diffStat: "1 file changed",
             lastCommitSubject: "feat: test",
-            unavailableReason: nil)
+            unavailableReason: nil,
+            headSHA: Self.headSHA)
+    }
+}
+
+final class InMemoryRelayStore: ContinuityRelayStoring, @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [ContinuityRelayReceipt] = []
+
+    var continuityRelayReceipts: [ContinuityRelayReceipt] {
+        get { lock.lock(); defer { lock.unlock() }; return stored }
+        set { lock.lock(); stored = newValue; lock.unlock() }
     }
 }
 

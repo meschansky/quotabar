@@ -1,0 +1,9 @@
+{"type":"user","timestamp":"2026-08-05T10:00:00Z","cwd":"/Users/fixture/private-project","sessionId":"SENTINEL_SESSION","message":{"content":"Implement the activity adapter SENTINEL_USER_PROMPT"}}
+{"type":"assistant","timestamp":"2026-08-05T10:01:00Z","message":{"usage":{"input_tokens":10,"output_tokens":20,"cache_creation_input_tokens":30,"cache_read_input_tokens":40},"content":[{"type":"text","text":"SENTINEL_ASSISTANT_RESPONSE"},{"type":"tool_use","name":"Edit","input":{"command":"SENTINEL_COMMAND","payload":"SENTINEL_TOOL_ARGUMENT"}}]}}
+{"type":"user","timestamp":"2026-08-05T10:02:00Z","isMeta":true,"message":{"content":"Debug SENTINEL_META"}}
+{"type":"user","timestamp":"2026-08-05T10:03:00Z","isSidechain":true,"message":{"content":[{"type":"text","text":"Research SENTINEL_SIDECHAIN"}]}}
+{"type":"user","timestamp":"2026-08-05T10:04:00Z","message":{"content":[{"type":"tool_result","content":"SENTINEL_TOOL_RESULT"}]}}
+{"type":"user","timestamp":"2026-08-05T10:04:30Z","message":{"content":"<local-command-stdout>SENTINEL_INJECTED_COMMAND_OUTPUT</local-command-stdout>"}}
+malformed SENTINEL_MALFORMED
+{"type":"user","timestamp":"2026-08-05T10:05:00Z","message":{"content":[{"type":"text","text":"Review the privacy boundary"},{"type":"tool_result","content":"SENTINEL_TOOL_RESULT"}]}}
+{"type":"assistant","timestamp":"2026-08-05T10:06:00Z","message":{"usage":{"input_tokens":2,"output_tokens":3,"cache_creation_input_tokens":-8,"cache_read_input_tokens":"unsupported"},"content":[{"type":"text","text":"SENTINEL_ASSISTANT_RESPONSE_TWO"},{"type":"tool_use","name":"Grep","input":{"path":"/Users/fixture/private-project","payload":"SENTINEL_TOOL_ARGUMENT_TWO"}}]}}

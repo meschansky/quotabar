@@ -225,4 +225,12 @@ final class DashboardViewTests: XCTestCase {
         XCTAssertEqual(spend.recoverableText, "≈$30.00")
         XCTAssertNil(spend.fallbackText)
     }
+
+    /// The rail, onboarding and the notification preview all draw `AppMark`;
+    /// a renamed or missing icon asset would silently blank every one of them.
+    func testAppMarkResolvesTheRealAppIcon() throws {
+        let image = try XCTUnwrap(AppMark.image)
+        XCTAssertGreaterThan(image.size.width, 0)
+        XCTAssertGreaterThan(image.size.height, 0)
+    }
 }

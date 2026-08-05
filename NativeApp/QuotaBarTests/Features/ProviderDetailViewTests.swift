@@ -86,6 +86,110 @@ final class ProviderDetailViewTests: XCTestCase {
         }
     }
 
+    // MARK: - Activity breakdown
+
+    private func activityPresentation(
+        provider: ProviderID = .claude,
+        providerState: ActivityAttributionCoordinator.ProviderState = .ready
+    ) -> ActivityBreakdownPresentation {
+        let resetsAt = now.addingTimeInterval(45 * 60.0)
+        return ActivityBreakdownPresentation.make(
+            provider: provider, selectedLabel: "5h", enabled: true,
+            providerState: providerState,
+            snapshot: UsageSnapshot(
+                provider: provider,
+                windows: [UsageWindow(label: "5h", usedPercent: 10,
+                                      resetsAt: resetsAt, approximate: false),
+                          UsageWindow(label: "week", usedPercent: 40,
+                                      resetsAt: resetsAt, approximate: false)],
+                status: .ok, fetchedAt: now),
+            breakdown: ActivityBreakdown(
+                window: ActivityWindowKey(provider: provider, label: "5h",
+                                          resetsAt: resetsAt),
+                totalPercent: 10, approximateTotal: false,
+                rows: ActivityCategory.displayOrder.map { category in
+                    let percent: Double = switch category {
+                    case .buildEdit: 4.2
+                    case .debugTest: 2.3
+                    case .planDesign: 1.5
+                    case .reviewExplain: 0.9
+                    case .researchExplore: 0.6
+                    case .unclassified: 0.5
+                    }
+                    return ActivityBreakdownRow(category: category, percent: percent,
+                                                shareOfUsage: percent / 10,
+                                                confidence: .medium)
+                },
+                classifiedCoverage: 0.95, liveSegmentCount: 12,
+                reconciledDown: false))
+    }
+
+    /// Order is part of the contract: History answers *when* usage changed, and
+    /// the breakdown answers *why QuotaBar thinks it changed*.
+    func testActivityBreakdownIsPlacedAfterHistory() {
+        let order = ProviderDetailView(
+            row: row(.claude, windows: [window(label: "5h", used: 10)]),
+            now: now, activityPresentation: activityPresentation()).sectionOrder
+
+        XCTAssertEqual(order, [.header, .windows, .history, .activity])
+    }
+
+    /// With two windows the chart has to say which one it draws; with one there
+    /// is nothing to disambiguate.
+    func testTheHistoryCardNamesItsWindowOnlyWhenThereIsAChoice() {
+        let twoWindows = ProviderDetailView(
+            row: row(.claude, windows: [window(label: "5h", used: 22),
+                                        window(label: "week", used: 20)]),
+            now: now)
+        let oneWindow = ProviderDetailView(
+            row: row(.codex, windows: [window(label: "week", used: 65)]), now: now)
+
+        XCTAssertEqual(twoWindows.plottedWindowLabel, "5h")
+        XCTAssertNil(oneWindow.plottedWindowLabel)
+        XCTAssertNotNil(rendered(twoWindows))
+    }
+
+    func testSelectingAQuotaWindowReportsThatExactLabel() {
+        var selected: [String] = []
+        let view = ProviderDetailView(
+            row: row(.claude, windows: [window(label: "5h", used: 10),
+                                        window(label: "week", used: 40)]),
+            now: now, activityPresentation: activityPresentation(),
+            onSelectActivityWindow: { selected.append($0) })
+
+        view.onSelectActivityWindow("week")
+
+        XCTAssertEqual(selected, ["week"])
+    }
+
+    func testTheDisabledCardOffersTheOptInAction() {
+        var enabled = 0
+        let view = ProviderDetailView(
+            row: row(.claude, windows: [window(label: "5h", used: 10)]),
+            now: now,
+            activityPresentation: .disabled(provider: .claude),
+            onEnableActivity: { enabled += 1 })
+
+        view.onEnableActivity()
+
+        XCTAssertEqual(enabled, 1)
+        XCTAssertNotNil(rendered(view))
+    }
+
+    /// A page with no activity presentation still renders the card, in its
+    /// disabled state, so the layout never jumps when the feature is off.
+    func testProviderPageWithoutAnActivityPresentationStillRenders() {
+        XCTAssertNotNil(rendered(ProviderDetailView(
+            row: row(.claude, windows: [window(label: "5h", used: 10)]), now: now)))
+    }
+
+    func testProviderPageRendersWithTheActivityCard() {
+        XCTAssertNotNil(rendered(ProviderDetailView(
+            row: row(.claude, windows: [window(label: "5h", used: 10),
+                                        window(label: "week", used: 40)]),
+            now: now, activityPresentation: activityPresentation())))
+    }
+
     /// An empty chart says why it is empty rather than drawing a flat zero line.
     func testTheEmptyHistoryStateRenders() {
         XCTAssertNotNil(

@@ -17,6 +17,7 @@ final class AppEnvironment: ObservableObject {
     let evidence = SessionEvidence()
     let continuity: ContinuityCoordinator
     let handoffActions: HandoffActionService
+    let activity: ActivityAttributionCoordinator
 
     /// Set when the database could not be opened at all, so the UI can say so
     /// instead of showing an empty dashboard that never fills.
@@ -40,12 +41,18 @@ final class AppEnvironment: ObservableObject {
     private let homeDirectory: URL
     private let providers: [any UsageProvider]
     private let discoveryService: ProviderDiscoveryService
+    /// Fixture-only: seeds canned history before the first refresh so a UI
+    /// fixture can show a full breakdown without reading anything real.
+    private let launchSeed: (@Sendable (HistoryStore) async -> Void)?
 
     init(settings: SettingsStore = SettingsStore(),
          history: HistoryStore? = nil,
          providers: [any UsageProvider]? = nil,
          discoveryService: ProviderDiscoveryService? = nil,
-         homeDirectory: URL = URL(fileURLWithPath: NSHomeDirectory())) {
+         homeDirectory: URL = URL(fileURLWithPath: NSHomeDirectory()),
+         activitySources: [any ActivityEvidenceSource]? = nil,
+         launchSeed: (@Sendable (HistoryStore) async -> Void)? = nil) {
+        self.launchSeed = launchSeed
         self.settings = settings
         self.homeDirectory = homeDirectory
         let configuredProviders = providers ?? Self.liveProviders(settings: settings)
@@ -80,12 +87,18 @@ final class AppEnvironment: ObservableObject {
             history: store,
             settings: settings,
             notifications: notifications)
-        self.continuity = ContinuityCoordinator()
+        self.continuity = ContinuityCoordinator(relayStore: settings)
         self.handoffActions = HandoffActionService()
+        self.activity = activitySources.map {
+            ActivityAttributionCoordinator(sources: $0, history: store,
+                                           settings: settings, home: homeDirectory)
+        } ?? ActivityAttributionCoordinator(history: store, settings: settings,
+                                            home: homeDirectory)
         self.coordinator.observeRefreshes { [weak self] states in
             guard let self else { return }
             self.connectionStates = states
             await self.refreshContinuity()
+            await self.refreshActivity()
         }
     }
 
@@ -97,6 +110,7 @@ final class AppEnvironment: ObservableObject {
     func start() async {
         guard !hasStarted else { return }
         hasStarted = true
+        await launchSeed?(history)
         await prepareProviderSelectionIfNeeded()
         importPlansIfNeeded()
         await importLegacyDataIfNeeded()
@@ -143,6 +157,28 @@ final class AppEnvironment: ObservableObject {
     func setSessionEvidenceEnabled(_ enabled: Bool) async {
         settings.sessionEvidenceEnabled = enabled
         await refreshContext()
+    }
+
+    /// Recomputes activity attribution from the coordinator's current
+    /// snapshots. Off by default and gated inside the activity coordinator, so
+    /// this is a no-op — never a scan — until the user opts in.
+    ///
+    /// Isolated on purpose: this runs after usage, discovery and Continuity
+    /// work have already completed, and it cannot fail them.
+    func refreshActivity() async {
+        await activity.refresh(snapshots: coordinator.snapshots, now: Date())
+    }
+
+    /// Activity Breakdown's own opt-in. Enabling scans immediately; disabling
+    /// resets every scanner and deletes the stored aggregates.
+    func setActivityBreakdownEnabled(_ enabled: Bool) async {
+        await activity.setEnabled(enabled, snapshots: coordinator.snapshots,
+                                  now: Date())
+    }
+
+    /// Deletes stored activity aggregates without changing the consent.
+    func deleteActivityHistory() async {
+        await activity.deleteStoredAttribution(snapshots: coordinator.snapshots)
     }
 
     /// Continuity Mode has its own explicit opt-in, independent of Context
@@ -197,6 +233,18 @@ final class AppEnvironment: ObservableObject {
             now: now)
         settings.continuityAlertMemory = result.memory
         if let alert = result.alert {
+            notifications.deliver([alert])
+        }
+
+        let relayResult = ContinuityNotificationPlanning.planRelay(
+            relays: continuity.relays,
+            continuityEnabled: settings.continuityEnabled,
+            continuityAlertsEnabled: settings.continuityAlertsEnabled,
+            globalAlertsEnabled: settings.alertsEnabled,
+            memory: settings.continuityAlertMemory,
+            now: now)
+        settings.continuityAlertMemory = relayResult.memory
+        if let alert = relayResult.alert {
             notifications.deliver([alert])
         }
     }

@@ -143,6 +143,12 @@ struct OverviewPresentation: Equatable, Sendable {
     let resets: [Reset]
     let spend: Spend?
 
+    /// Providers that cannot report until the user signs in or installs
+    /// something, each already carrying the command that fixes it in
+    /// `shortNote`. Empty once every enabled provider reports usage, so the
+    /// dashboard shows setup guidance exactly while it is still needed.
+    var setupRows: [ProviderRow] { providerRows.filter(\.isUnavailable) }
+
     init(snapshots: [UsageSnapshot],
          forecasts: [ProviderID: [UsageForecast]] = [:],
          advisor: AdvisorSummary = AdvisorSummary(),

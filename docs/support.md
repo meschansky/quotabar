@@ -69,3 +69,32 @@ If a handoff looks wrong, disable Continuity Mode, close the preview, and
 re-enable only when you want another scan. Handoffs are deterministic local
 summaries of selected evidence — not AI-generated rewrites. Pattern-based
 secret warnings cannot prove content is safe; always review before copy.
+
+## Activity Breakdown
+
+Activity Breakdown sits below History on each provider page and estimates what
+that provider's quota was used for: **Build & edit**, **Debug & test**,
+**Plan & design**, **Review & explain**, **Research & explore**, and
+**Unclassified**. The rows always add up to the provider's own reported total
+for the selected quota window.
+
+It is off until you turn it on in **Settings → Activity**. Once enabled,
+QuotaBar reads recent user messages from local Claude Code and Codex session
+logs and classifies them on this Mac. Conversation text is never stored or
+sent; only aggregate category percentages are kept, for up to 14 days.
+
+Common questions:
+
+- **Why is so much Unclassified?** Usage from before you opted in, intervals
+  with no matching message, ambiguous requests, and providers with no supported
+  evidence all stay Unclassified. QuotaBar would rather show a gap than guess.
+- **Why do Grok and Gemini show nothing but Unclassified?** Their local files
+  expose billing or request counts, not trustworthy activity evidence. QuotaBar
+  will not guess from billing data alone.
+- **Why does the picker say "Current 5-hour window" and not "Today"?** A quota
+  window need not line up with a calendar day.
+- **How do I remove it?** Settings → Activity → **Delete activity history**
+  deletes every stored aggregate. Turning the feature off does the same and
+  stops scanning.
+- **Does it judge my work?** No. It classifies what you asked for, never
+  whether it succeeded, and never ranks providers or changes forecasts.

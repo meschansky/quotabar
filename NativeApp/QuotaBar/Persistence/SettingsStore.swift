@@ -48,6 +48,8 @@ final class SettingsStore: ObservableObject, @unchecked Sendable {
         static let continuityEnabled = "continuityEnabled"
         static let continuityAlertsEnabled = "continuityAlertsEnabled"
         static let continuityAlertMemory = "continuityAlertMemory"
+        static let continuityRelayReceipts = "continuityRelayReceipts"
+        static let activityBreakdownEnabled = "activityBreakdownEnabled"
         static let dailyWorkGoal = "dailyWorkGoal"
         static let enabledProviderIDs = "enabledProviderIDs"
         static let primaryProviderID = "primaryProviderID"
@@ -289,6 +291,22 @@ final class SettingsStore: ObservableObject, @unchecked Sendable {
         set { defaults.set(newValue, forKey: Key.sessionEvidenceEnabled) }
     }
 
+    /// Off by default, and deliberately its own consent: Activity Breakdown
+    /// reads recent Claude Code and Codex user messages to classify them
+    /// locally. Turning on Context evidence or Continuity Mode must never turn
+    /// this on, and turning this on must never turn either of those on.
+    ///
+    /// Deleting the aggregates on opt-out belongs to the async coordinator
+    /// path, not to this synchronous setter.
+    var activityBreakdownEnabled: Bool {
+        get { defaults.bool(forKey: Key.activityBreakdownEnabled) }
+        set {
+            guard newValue != activityBreakdownEnabled else { return }
+            objectWillChange.send()
+            defaults.set(newValue, forKey: Key.activityBreakdownEnabled)
+        }
+    }
+
     /// Off by default. Continuity Mode may read recent Claude Code and Codex
     /// message text for a local handoff preview — separate from Context Ledger
     /// tool-name aggregation consent.
@@ -298,6 +316,11 @@ final class SettingsStore: ObservableObject, @unchecked Sendable {
             guard newValue != continuityEnabled else { return }
             objectWillChange.send()
             defaults.set(newValue, forKey: Key.continuityEnabled)
+            // Opting out deletes tracked handoffs immediately rather than
+            // leaving them to expire.
+            if !newValue {
+                defaults.removeObject(forKey: Key.continuityRelayReceipts)
+            }
         }
     }
 
@@ -317,6 +340,24 @@ final class SettingsStore: ObservableObject, @unchecked Sendable {
     var continuityAlertMemory: ContinuityAlertMemory {
         get { decode(Key.continuityAlertMemory) ?? ContinuityAlertMemory() }
         set { encode(newValue, for: Key.continuityAlertMemory) }
+    }
+
+    /// Tracked handoffs — provider IDs, opaque session fingerprints, a hashed
+    /// project fingerprint, timestamps, and Git baseline facts. Never prompts,
+    /// handoff Markdown, file names, or repository paths.
+    ///
+    /// This storage exists only while Continuity Mode is on: reads return
+    /// nothing and writes are refused while it is off, and the opt-out deletes
+    /// the key outright.
+    var continuityRelayReceipts: [ContinuityRelayReceipt] {
+        get {
+            guard continuityEnabled else { return [] }
+            return decode(Key.continuityRelayReceipts) ?? []
+        }
+        set {
+            guard continuityEnabled else { return }
+            encode(newValue, for: Key.continuityRelayReceipts)
+        }
     }
 
     // MARK: - Stored values
@@ -351,6 +392,8 @@ final class SettingsStore: ObservableObject, @unchecked Sendable {
         defaults.set(data, forKey: key)
     }
 }
+
+extension SettingsStore: ContinuityRelayStoring {}
 
 /// Which alerts have fired for one provider/window/period, so none repeats.
 struct AlertRecord: Codable, Equatable, Sendable {

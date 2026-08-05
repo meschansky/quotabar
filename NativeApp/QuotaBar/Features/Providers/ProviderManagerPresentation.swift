@@ -33,8 +33,11 @@ struct ProviderManagerPresentation: Equatable, Sendable {
                 return "No stable usage source is available yet. QuotaBar will not estimate or invent quota data."
             }
             return switch discoveryState {
+            // The bare message only names the fault ("not signed in"); the row
+            // is the one place a stuck user looks, so it carries the fix.
             case .installedNeedsSetup(let message), .unavailable(let message):
-                message
+                RecoveryAction.instruction(for: entry.id,
+                                           state: .needsLogin(message)) ?? message
             case .installedAndReady:
                 entry.shortDescription + ". Installed and ready on this Mac."
             case .detecting:

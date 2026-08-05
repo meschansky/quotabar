@@ -44,6 +44,16 @@ struct DashboardView: View {
     var onContinuityCopyHandoff: () -> Void = {}
     var onContinuityCopyCommand: () -> Void = {}
     var onContinuityOpenTerminal: () -> Void = {}
+    var onContinuityPrepareReturn: (String) -> Void = { _ in }
+    var onContinuityConfirmRelaySession: (String, String) -> Void = { _, _ in }
+    var onContinuityRejectRelaySession: (String, String) -> Void = { _, _ in }
+    var onContinuityCompleteRelay: (String) -> Void = { _ in }
+    var onContinuityStopTrackingRelay: (String) -> Void = { _ in }
+    /// Injected like `seriesProvider`: the dashboard asks for a provider's
+    /// current breakdown rather than computing one.
+    var activityProvider: (ProviderID) -> ActivityBreakdownPresentation? = { _ in nil }
+    var onEnableActivity: () -> Void = {}
+    var onSelectActivityWindow: (ProviderID, String) -> Void = { _, _ in }
 
     /// Injected by AppEnvironment so the menu-bar Continuity card can open
     /// this page. Tests may pass a plain value via the `selection:` parameter.
@@ -101,7 +111,17 @@ struct DashboardView: View {
          onContinuityDismissPreview: @escaping () -> Void = {},
          onContinuityCopyHandoff: @escaping () -> Void = {},
          onContinuityCopyCommand: @escaping () -> Void = {},
-         onContinuityOpenTerminal: @escaping () -> Void = {}) {
+         onContinuityOpenTerminal: @escaping () -> Void = {},
+         onContinuityPrepareReturn: @escaping (String) -> Void = { _ in },
+         onContinuityConfirmRelaySession: @escaping (String, String) -> Void = { _, _ in },
+         onContinuityRejectRelaySession: @escaping (String, String) -> Void = { _, _ in },
+         onContinuityCompleteRelay: @escaping (String) -> Void = { _ in },
+         onContinuityStopTrackingRelay: @escaping (String) -> Void = { _ in },
+         activityProvider: @escaping (ProviderID) -> ActivityBreakdownPresentation?
+             = { _ in nil },
+         onEnableActivity: @escaping () -> Void = {},
+         onSelectActivityWindow: @escaping (ProviderID, String) -> Void
+             = { _, _ in }) {
         self.presentation = presentation
         self.report = report
         self.subscriptionValue = subscriptionValue
@@ -138,6 +158,14 @@ struct DashboardView: View {
         self.onContinuityCopyHandoff = onContinuityCopyHandoff
         self.onContinuityCopyCommand = onContinuityCopyCommand
         self.onContinuityOpenTerminal = onContinuityOpenTerminal
+        self.onContinuityPrepareReturn = onContinuityPrepareReturn
+        self.onContinuityConfirmRelaySession = onContinuityConfirmRelaySession
+        self.onContinuityRejectRelaySession = onContinuityRejectRelaySession
+        self.onContinuityCompleteRelay = onContinuityCompleteRelay
+        self.onContinuityStopTrackingRelay = onContinuityStopTrackingRelay
+        self.activityProvider = activityProvider
+        self.onEnableActivity = onEnableActivity
+        self.onSelectActivityWindow = onSelectActivityWindow
         self.externalSelection = external
         _localSelection = State(initialValue: external?.wrappedValue ?? selection)
     }
@@ -432,14 +460,24 @@ struct DashboardView: View {
                 onDismissPreview: onContinuityDismissPreview,
                 onCopyHandoff: onContinuityCopyHandoff,
                 onCopyLaunchCommand: onContinuityCopyCommand,
-                onOpenTerminal: onContinuityOpenTerminal)
+                onOpenTerminal: onContinuityOpenTerminal,
+                onPrepareReturn: onContinuityPrepareReturn,
+                onConfirmRelaySession: onContinuityConfirmRelaySession,
+                onRejectRelaySession: onContinuityRejectRelaySession,
+                onCompleteRelay: onContinuityCompleteRelay,
+                onStopTrackingRelay: onContinuityStopTrackingRelay)
         case .provider(let id):
             if let row = presentation.rows.first(where: { $0.provider == id }) {
                 ProviderDetailView(row: row,
                                    now: now,
                                    isRefreshing: isRefreshing,
                                    lastRefresh: lastRefresh,
-                                   series: seriesProvider(row.provider))
+                                   series: seriesProvider(row.provider),
+                                   activityPresentation: activityProvider(row.provider),
+                                   onEnableActivity: onEnableActivity,
+                                   onSelectActivityWindow: {
+                                       onSelectActivityWindow(row.provider, $0)
+                                   })
             } else {
                 placeholder("No data for this provider yet")
             }
@@ -483,29 +521,34 @@ struct DashboardView: View {
     }
 }
 
-/// QuotaBar's own mark: three ascending bars on a teal tile. Drawn rather than
-/// bundled so it tints with the surface it sits on.
+/// QuotaBar's own mark: the app icon itself, so the rail, onboarding and the
+/// notification preview show the same thing as the Dock and Finder.
+///
+/// The teal tile this used to draw was a second, different logo — anything that
+/// changes the icon now changes every surface with it.
 struct AppMark: View {
     var size: CGFloat = 26
+    /// Kept for the call sites; the icon carries its own corner shape.
     var cornerRadius: CGFloat = 7
 
+    /// The asset first, because a test host or preview has no application icon
+    /// of its own and would otherwise draw a blank tile.
+    static var image: NSImage? {
+        NSImage(named: "AppIcon") ?? NSApplication.shared.applicationIconImage
+    }
+
     var body: some View {
-        RoundedRectangle(cornerRadius: cornerRadius)
-            .fill(LinearGradient(colors: [RGB(0x2EA78F).color,
-                                          RGB(0x1F7F6C).color],
-                                 startPoint: .topLeading,
-                                 endPoint: .bottomTrailing))
-            .frame(width: size, height: size)
-            .overlay(alignment: .bottom) {
-                HStack(alignment: .bottom, spacing: size * 0.058) {
-                    ForEach([0.19, 0.31, 0.42], id: \.self) { fraction in
-                        RoundedRectangle(cornerRadius: 1)
-                            .fill(Color.white.opacity(0.95))
-                            .frame(width: size * 0.115, height: size * fraction)
-                    }
-                }
-                .padding(.bottom, size * 0.23)
+        Group {
+            if let image = Self.image {
+                Image(nsImage: image)
+                    .resizable()
+                    .interpolation(.high)
+            } else {
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .fill(Palette.accent.color)
             }
-            .accessibilityHidden(true)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }

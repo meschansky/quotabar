@@ -350,8 +350,18 @@ struct HistorySeries: Equatable, Sendable {
 
     /// Splits at every reset so the chart never draws a line plunging from 90%
     /// to 0% across a period boundary.
-    init(samples: [ActivitySample]) {
-        let ordered = samples.sorted { $0.timestamp < $1.timestamp }
+    ///
+    /// `label` selects one quota window. A provider that reports several
+    /// windows records a sample per window at the same instant, and plotting
+    /// them together interleaves two unrelated series into one line: it draws
+    /// as a comb of vertical strokes, and the reset rule fires on every pair.
+    /// Passing nil keeps every sample, which is only correct for a provider
+    /// with a single window.
+    init(samples: [ActivitySample], label: String? = nil) {
+        let selected = label.map { wanted in
+            samples.filter { $0.label == wanted }
+        } ?? samples
+        let ordered = selected.sorted { $0.timestamp < $1.timestamp }
         var segments: [Segment] = []
         var current: [Point] = []
 
@@ -385,6 +395,19 @@ struct HistorySeries: Equatable, Sendable {
 
     private init(segments: [Segment]) {
         self.segments = segments
+    }
+
+    /// Which quota window a provider's history chart plots: the first window
+    /// the provider reports, which is its shortest — the same one the header
+    /// pill and the Activity breakdown lead with.
+    ///
+    /// Falls back to the newest sample's own window when there is no live
+    /// snapshot, so a chart drawn from stored history still plots one window
+    /// rather than all of them.
+    static func plottedLabel(windows: [UsageWindow],
+                             samples: [ActivitySample]) -> String? {
+        if let first = windows.first?.label { return first }
+        return samples.max { $0.timestamp < $1.timestamp }?.label
     }
 
     var pointCount: Int { segments.reduce(0) { $0 + $1.points.count } }

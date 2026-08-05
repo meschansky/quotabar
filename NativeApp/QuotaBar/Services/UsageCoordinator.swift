@@ -317,8 +317,12 @@ final class UsageCoordinator: ObservableObject {
 
         if lastPrune == nil || timestamp.timeIntervalSince(lastPrune!) >= 86_400 {
             lastPrune = timestamp
-            try? await history.pruneSamples(
-                olderThan: timestamp.addingTimeInterval(-HistoryStore.retention))
+            let cutoff = timestamp.addingTimeInterval(-HistoryStore.retention)
+            try? await history.pruneSamples(olderThan: cutoff)
+            // Aggregate activity attribution expires on the same 14-day clock
+            // as the raw samples it was derived from. Its failure is isolated:
+            // usage recording has already succeeded by this point.
+            try? await history.pruneActivityAttribution(olderThan: cutoff)
         }
     }
 

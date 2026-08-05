@@ -10,6 +10,12 @@ struct SettingsView: View {
     var onEvidenceToggleChanged: (Bool) -> Void = { _ in }
     /// Continuity Mode opt-in — separate from Context Ledger evidence.
     var onContinuityToggleChanged: (Bool) -> Void = { _ in }
+    /// Activity Breakdown opt-in — its own consent, separate from both of the
+    /// above. Enabling it scans; disabling it deletes the stored aggregates.
+    var onActivityBreakdownToggleChanged: (Bool) -> Void = { _ in }
+    /// Deletes stored activity aggregates without revoking consent. Routed to
+    /// the environment: SwiftUI never touches SQL.
+    var onDeleteActivityHistory: () -> Void = {}
     /// Detection results, so the Providers pane can say what each CLI is doing.
     var connectionStates: [ProviderID: ConnectionState] = [:]
 
@@ -25,6 +31,7 @@ struct SettingsView: View {
     @State private var launchAtLogin = false
     @State private var automaticUpdates = true
     @State private var evidenceEnabled = false
+    @State private var activityBreakdownEnabled = false
     @State private var continuityEnabled = false
     @State private var continuityAlertsEnabled = true
     @State private var planNames: [ProviderID: String] = [:]
@@ -43,12 +50,16 @@ struct SettingsView: View {
          onCheckForUpdates: @escaping () -> Void = {},
          onEvidenceToggleChanged: @escaping (Bool) -> Void = { _ in },
          onContinuityToggleChanged: @escaping (Bool) -> Void = { _ in },
+         onActivityBreakdownToggleChanged: @escaping (Bool) -> Void = { _ in },
+         onDeleteActivityHistory: @escaping () -> Void = {},
          connectionStates: [ProviderID: ConnectionState] = [:],
          initialPane: SettingsPane = .default) {
         self.settings = settings
         self.onCheckForUpdates = onCheckForUpdates
         self.onEvidenceToggleChanged = onEvidenceToggleChanged
         self.onContinuityToggleChanged = onContinuityToggleChanged
+        self.onActivityBreakdownToggleChanged = onActivityBreakdownToggleChanged
+        self.onDeleteActivityHistory = onDeleteActivityHistory
         self.connectionStates = connectionStates
         _pane = State(initialValue: initialPane)
     }
@@ -126,6 +137,7 @@ struct SettingsView: View {
         case .alerts: alertsPane
         case .providers: providersPane
         case .context: contextPane
+        case .activity: activityPane
         case .continuity: continuityPane
         case .updates: updatesPane
         }
@@ -455,6 +467,67 @@ struct SettingsView: View {
         }
     }
 
+    // MARK: Activity
+
+    /// Stated in one place so the documentation test and the pane cannot drift
+    /// apart. Every claim here is one the implementation actually keeps.
+    static let activityPaneCopy = """
+        Estimates what your Claude and Codex quota was used for. QuotaBar reads \
+        recent user messages, message timestamps, tool names and token totals \
+        from ~/.claude/projects and ~/.codex/sessions, and classifies them on \
+        this Mac. Conversation text is never stored or sent — only aggregate \
+        category percentages, kept for up to 14 days. Grok and Gemini have no \
+        local evidence QuotaBar trusts, so their usage stays Unclassified.
+        """
+
+    private var activityPane: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            title("Activity")
+            SettingsGroup {
+                SettingsRow(showsDivider: activityBreakdownEnabled) {
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            label("Estimate what quota was used for")
+                            Text(Self.activityPaneCopy)
+                                .font(.system(size: 11))
+                                .lineSpacing(3)
+                                .foregroundStyle(Palette.faint.color)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Toggle("Estimate what quota was used for",
+                               isOn: $activityBreakdownEnabled)
+                            .labelsHidden()
+                            .toggleStyle(QuotaToggleStyle())
+                            .fixedSize()
+                            .accessibilityIdentifier("settings-activity-enabled")
+                            .onChange(of: activityBreakdownEnabled) { newValue in
+                                onActivityBreakdownToggleChanged(newValue)
+                            }
+                    }
+                }
+                if activityBreakdownEnabled {
+                    SettingsRow(showsDivider: false) {
+                        HStack(alignment: .center, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                label("Delete activity history")
+                                Text("Removes every stored category aggregate. "
+                                     + "Usage history and forecasts are untouched.")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(Palette.faint.color)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer(minLength: 8)
+                            Button("Delete", action: onDeleteActivityHistory)
+                                .controlSize(.small)
+                                .accessibilityIdentifier("settings-activity-delete")
+                                .accessibilityLabel("Delete activity history")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: Continuity
 
     private var continuityPane: some View {
@@ -558,6 +631,7 @@ struct SettingsView: View {
         launchAtLogin = settings.launchAtLogin
         automaticUpdates = settings.automaticUpdates
         evidenceEnabled = settings.sessionEvidenceEnabled
+        activityBreakdownEnabled = settings.activityBreakdownEnabled
         continuityEnabled = settings.continuityEnabled
         continuityAlertsEnabled = settings.continuityAlertsEnabled
 

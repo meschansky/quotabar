@@ -207,6 +207,34 @@ final class DiagnosticsExporterTests: XCTestCase {
         XCTAssertEqual(report.generatedAt, now)
     }
 
+    /// Diagnostics may say whether the feature is on and whether its last scan
+    /// worked — nothing else. Categories, coverage, percentages, segment
+    /// counts, and every source identifier stay out of the export.
+    func testActivityDiagnosticsCarryConsentAndHealthOnly() throws {
+        settings.activityBreakdownEnabled = true
+        let report = exporter.makeReport(snapshots: snapshots(), settings: settings,
+                                         historySampleCount: 1, now: now,
+                                         activityLastScanSucceeded: false)
+
+        XCTAssertTrue(report.settings.activityBreakdownEnabled)
+        XCTAssertEqual(report.settings.activityLastScanSucceeded, false)
+
+        let json = String(decoding: try exporter.json(for: report), as: UTF8.self)
+        for forbidden in ["build_edit", "debug_test", "unclassified", "coverage",
+                          "segment", "quota_delta", "SENTINEL", ".jsonl",
+                          "Build & edit"] {
+            XCTAssertFalse(json.contains(forbidden), "diagnostics leaked \(forbidden)")
+        }
+    }
+
+    func testActivityScanHealthIsAbsentWhenTheFeatureIsOff() throws {
+        let report = exporter.makeReport(snapshots: snapshots(), settings: settings,
+                                         historySampleCount: 1, now: now)
+
+        XCTAssertFalse(report.settings.activityBreakdownEnabled)
+        XCTAssertNil(report.settings.activityLastScanSucceeded)
+    }
+
     func testTheExportIsReadableBeforeItIsSent() throws {
         let report = exporter.makeReport(snapshots: snapshots(), settings: settings,
                                          historySampleCount: 1, now: now)

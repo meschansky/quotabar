@@ -61,15 +61,20 @@ enum RecoveryAction {
         case (_, .connected):
             nil
         case (.claude, .needsLogin), (.claude, .unavailable):
-            "Open Claude Code and log in. QuotaBar never signs in for you."
+            "In Terminal, run: claude — then type /login. "
+                + "QuotaBar never signs in for you."
         case (.claude, .notInstalled):
-            "Install Claude Code, then log in once."
+            "Install Claude Code, then in Terminal run: claude — and type "
+                + "/login once."
         case (.codex, _):
-            "Run Codex once. Its usage comes from the session log it writes."
+            "In Terminal, run: codex — and sign in there. Its usage comes "
+                + "from the session log it writes."
         case (.grok, _):
-            "Run Grok once. Its usage comes from the billing log it writes."
+            "In Terminal, run: grok — and sign in there. Its usage comes "
+                + "from the billing log it writes."
         case (.gemini, _):
-            "Install or run Gemini CLI. Its figures stay approximate either way."
+            "In Terminal, run: gemini — and sign in there. Its figures stay "
+                + "approximate either way."
         case (.kimi, _), (.kiro, _), (.qwen, _), (.copilot, _):
             ProviderCatalog.entry(for: provider)?.setupInstructions
         }

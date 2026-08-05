@@ -50,8 +50,12 @@ struct ProviderManagerView: View {
             }
         }
         .padding(compact ? 0 : 22)
-        .frame(minWidth: compact ? nil : 540,
-               minHeight: compact ? nil : 520)
+        // A fixed size, not a minimum: with only a minimum the sheet grew to
+        // whatever the provider list needed and ran off the bottom of a small
+        // screen, taking Done — the sheet's only visible way out — with it. The
+        // list scrolls inside instead.
+        .frame(width: compact ? nil : 560,
+               height: compact ? nil : 560)
         .background(compact ? Color.clear : Palette.windowChrome.color)
         .preferredColorScheme(.dark)
     }
@@ -148,7 +152,7 @@ struct ProviderManagerView: View {
                     Text(row.detailText)
                         .font(.system(size: 10))
                         .foregroundStyle(Palette.tertiary.color)
-                        .lineLimit(compact ? 1 : 2)
+                        .lineLimit(compact ? 2 : 3)
                 }
             }
             Spacer(minLength: 8)

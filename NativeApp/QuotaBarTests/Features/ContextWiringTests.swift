@@ -165,6 +165,50 @@ final class ContextWiringTests: XCTestCase {
         XCTAssertTrue(settings.sessionEvidenceEnabled)
     }
 
+    /// Activity Breakdown is a third, independent consent. Turning it on must
+    /// not start Context evidence or Continuity scanning, and turning either of
+    /// those on must not start transcript classification.
+    func testActivityBreakdownConsentIsIndependentOfContextAndContinuity() async throws {
+        let home = try homeWithTranscript()
+        defer { ContextHomeFixture.remove(home) }
+
+        let settings = store()
+        let environment = try environment(settings: settings, home: home)
+        XCTAssertFalse(settings.activityBreakdownEnabled)
+
+        await environment.setActivityBreakdownEnabled(true)
+
+        XCTAssertTrue(settings.activityBreakdownEnabled)
+        XCTAssertFalse(settings.sessionEvidenceEnabled)
+        XCTAssertFalse(settings.continuityEnabled)
+
+        await environment.setSessionEvidenceEnabled(true)
+        await environment.setContinuityEnabled(true)
+        await environment.setActivityBreakdownEnabled(false)
+
+        XCTAssertFalse(settings.activityBreakdownEnabled)
+        XCTAssertTrue(settings.sessionEvidenceEnabled,
+                      "an activity opt-out must not revoke Context consent")
+        XCTAssertTrue(settings.continuityEnabled,
+                      "an activity opt-out must not revoke Continuity consent")
+    }
+
+    /// The gate is proven by behaviour, not by the flag: with activity off the
+    /// coordinator publishes `.disabled` and no breakdown exists to read.
+    func testActivityScanningDoesNotRunWhileOptedOut() async throws {
+        let home = try homeWithTranscript()
+        defer { ContextHomeFixture.remove(home) }
+
+        let environment = try environment(settings: store(), home: home)
+        await environment.refreshActivity()
+
+        XCTAssertTrue(environment.activity.breakdowns.isEmpty)
+        XCTAssertNil(environment.activity.lastScanSucceeded)
+        XCTAssertFalse(environment.activity.providerStates.values.contains {
+            $0 != .disabled
+        })
+    }
+
     func testTogglingEvidenceOffClearsEvidenceDerivedFields() async throws {
         let home = try homeWithTranscript()
         defer { ContextHomeFixture.remove(home) }

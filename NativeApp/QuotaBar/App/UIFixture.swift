@@ -17,6 +17,10 @@ enum UIFixture: String, CaseIterable {
     case strongCancellation, subscriptionLearning, noPrices, mixedCurrencies
     /// Continuity Mode states — synthetic only; never reads real transcripts.
     case continuityReady, continuityAtRisk, continuityNoSession, continuityRiskWarning
+    /// Activity Breakdown with the approved mockup values. Its evidence is
+    /// canned in-process and its history is seeded, so it never reads the real
+    /// home directory or any transcript.
+    case activityBreakdown
 
     static func fromLaunchArguments(
         _ arguments: [String] = CommandLine.arguments
@@ -65,6 +69,8 @@ enum UIFixture: String, CaseIterable {
                 .grok: SubscriptionPlan(name: "SuperGrok", monthlyCost: 30,
                                         currency: "EUR"),
             ]
+        case .activityBreakdown:
+            settings.activityBreakdownEnabled = true
         case .continuityReady, .continuityAtRisk, .continuityNoSession,
              .continuityRiskWarning:
             settings.continuityEnabled = true
@@ -105,7 +111,7 @@ enum UIFixture: String, CaseIterable {
                              approximate: true)]
         case .allError:
             [FixtureProvider(id: .claude,
-                             failure: .needsLogin("re-login: open Claude Code")),
+                             failure: .needsLogin("not signed in to Claude Code")),
              FixtureProvider(id: .codex, failure: .notInstalled("codex CLI not found")),
              FixtureProvider(id: .grok,
                              failure: .unavailable("no billing info in grok logs")),
@@ -143,13 +149,16 @@ enum UIFixture: String, CaseIterable {
             [FixtureProvider(id: .gemini, percentages: [("~day", 24)],
                              approximate: true),
              FixtureProvider(id: .claude,
-                             failure: .needsLogin("re-login: open Claude Code")),
+                             failure: .needsLogin("not signed in to Claude Code")),
              FixtureProvider(id: .codex, failure: .notInstalled("codex CLI not found"))]
         case .continuityReady, .continuityAtRisk, .continuityNoSession,
              .continuityRiskWarning:
             // Claude nearly spent, Codex roomy — capacity-only story for Continuity.
             [FixtureProvider(id: .claude, percentages: [("5h", 92), ("week", 70)]),
              FixtureProvider(id: .codex, percentages: [("5h", 12), ("week", 20)])]
+        case .activityBreakdown:
+            [FixtureProvider(id: .claude, percentages: [("5h", 10), ("week", 40)]),
+             FixtureProvider(id: .codex, percentages: [("5h", 6)])]
         }
     }
 
@@ -172,7 +181,7 @@ enum UIFixture: String, CaseIterable {
         case .allError, .noProviders:
             []
         case .continuityReady, .continuityAtRisk, .continuityNoSession,
-             .continuityRiskWarning:
+             .continuityRiskWarning, .activityBreakdown:
             [.claude, .codex]
         }
         return ProviderDiscoveryService { entry in
@@ -181,6 +190,70 @@ enum UIFixture: String, CaseIterable {
                 configurationFound: detected.contains(entry.id))
         }
     }
+}
+
+extension UIFixture {
+    /// Evidence sources for a fixture launch. Always synthetic: a fixture must
+    /// never open the real `~/.claude` or `~/.codex`, whatever the consent flag
+    /// in its isolated defaults suite says.
+    var activitySources: [any ActivityEvidenceSource] {
+        guard self == .activityBreakdown else { return [] }
+        return [FixtureActivitySource(provider: .claude,
+                                      segments: Self.mockupSegments)]
+    }
+
+    /// Usage history that makes the engine produce the approved mockup —
+    /// 4.2 / 2.3 / 1.5 / 0.9 / 0.6 / 0.5 of a 10.0% five-hour window — through
+    /// the real allocation path rather than by writing category rows directly.
+    func seedHistory(_ history: HistoryStore) async {
+        guard self == .activityBreakdown else { return }
+        let resetsAt = Self.fixtureNow.addingTimeInterval(5_400)
+        let samples = Self.mockupLadder.enumerated().map { index, percent in
+            ActivitySample(timestamp: Self.sampleTime(index), provider: .claude,
+                           label: "5h", usedPercent: percent, resetsAt: resetsAt)
+        }
+        try? await history.append(samples: samples)
+    }
+
+    /// A launch-time instant every fixture value is derived from, so the seeded
+    /// samples, the seeded segments and the live snapshot agree.
+    static let fixtureNow = Date()
+
+    private static func sampleTime(_ index: Int) -> Date {
+        fixtureNow.addingTimeInterval(TimeInterval(-3_600 + index * 500))
+    }
+
+    /// 0 → 4.2 → 6.5 → 8.0 → 8.9 → 9.5 → 10.0. The final step has no segment,
+    /// so its 0.5 stays Unclassified exactly as the mockup shows.
+    private static let mockupLadder: [Double] = [0, 4.2, 6.5, 8.0, 8.9, 9.5, 10.0]
+
+    private static var mockupSegments: [ActivitySegmentEvidence] {
+        let categories: [ActivityCategory] = [
+            .buildEdit, .debugTest, .planDesign, .reviewExplain, .researchExplore,
+        ]
+        return categories.enumerated().map { index, category in
+            ActivitySegmentEvidence(
+                provider: .claude,
+                startedAt: sampleTime(index).addingTimeInterval(1),
+                endedAt: sampleTime(index + 1).addingTimeInterval(-1),
+                category: category, confidence: .medium, usageWeight: nil)
+        }
+    }
+}
+
+/// Returns canned, already classified evidence. It opens no file, so a fixture
+/// launch cannot read a transcript even by accident.
+struct FixtureActivitySource: ActivityEvidenceSource {
+    let provider: ProviderID
+    let segments: [ActivitySegmentEvidence]
+
+    func scan(home: URL, since: Date) async -> ActivityEvidenceBatch {
+        var batch = ActivityEvidenceBatch()
+        batch.segments = segments
+        return batch
+    }
+
+    func reset() async {}
 }
 
 /// A provider that returns whatever the fixture says.

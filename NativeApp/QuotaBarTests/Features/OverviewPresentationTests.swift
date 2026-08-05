@@ -227,4 +227,36 @@ final class OverviewPresentationTests: XCTestCase {
         XCTAssertNil(row.windows[0].projectedPercent)
         XCTAssertEqual(row.shortNote, "estimated")
     }
+
+    // MARK: - Setup guidance
+
+    func testSetupRowsNameTheProvidersThatCannotReportAndHowToFixThem() {
+        let presentation = OverviewPresentation(
+            snapshots: [
+                snapshot(.claude, windows: [], status: .error,
+                         detail: "not signed in to Claude Code"),
+                snapshot(.codex, windows: [("5h", 22, 3_600, false)]),
+            ],
+            providers: [.claude, .codex],
+            now: now)
+
+        XCTAssertEqual(presentation.setupRows.map(\.provider), [.claude])
+        XCTAssertEqual(presentation.setupRows.first?.shortNote,
+                       "In Terminal, run: claude — then type /login. "
+                           + "QuotaBar never signs in for you.")
+    }
+
+    /// The instruction is guidance for a stuck user, not decoration: a stack
+    /// that is entirely signed in must not be told how to sign in.
+    func testSetupRowsAreEmptyOnceEveryProviderReports() {
+        let presentation = OverviewPresentation(
+            snapshots: [
+                snapshot(.claude, windows: [("5h", 12, 3_600, false)]),
+                snapshot(.codex, windows: [("5h", 22, 3_600, false)]),
+            ],
+            providers: [.claude, .codex],
+            now: now)
+
+        XCTAssertTrue(presentation.setupRows.isEmpty)
+    }
 }

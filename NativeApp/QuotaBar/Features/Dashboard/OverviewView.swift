@@ -28,6 +28,7 @@ struct OverviewView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 header
+                setupCard
                 LazyVGrid(columns: kpiColumns, spacing: 12) {
                     ForEach(presentation.kpis) { kpiCard($0) }
                 }
@@ -64,6 +65,56 @@ struct OverviewView: View {
                 .foregroundStyle(Palette.faint.color)
                 .fixedSize()
         }
+    }
+
+    // MARK: - Setup
+
+    /// Present only while a provider still needs signing in or installing. Once
+    /// every enabled provider reports usage this is absent entirely — a signed
+    /// in user never sees login instructions.
+    @ViewBuilder
+    private var setupCard: some View {
+        let rows = presentation.setupRows
+        if !rows.isEmpty {
+            DashboardCard {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(rows.count == 1
+                         ? "ONE PROVIDER STILL NEEDS YOU"
+                         : "\(rows.count) PROVIDERS STILL NEED YOU")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(0.8)
+                        .foregroundStyle(Palette.watch.color)
+                        .accessibilityAddTraits(.isHeader)
+                    ForEach(rows) { setupRow($0) }
+                }
+            }
+        }
+    }
+
+    private func setupRow(_ row: OverviewPresentation.ProviderRow) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            ProviderMark(provider: row.provider, size: 22, isSelected: true,
+                         cornerRadius: 6)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.provider.displayName)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.foreground.color)
+                Text(row.shortNote)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Palette.tertiary.color)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            if let entry = ProviderCatalog.entry(for: row.provider) {
+                Link(destination: entry.documentationURL) {
+                    Text("How to sign in")
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                .foregroundStyle(Palette.systemBlue.color)
+                .accessibilityLabel("How to sign in to \(row.provider.displayName)")
+            }
+        }
+        .accessibilityElement(children: .contain)
     }
 
     // MARK: - KPIs

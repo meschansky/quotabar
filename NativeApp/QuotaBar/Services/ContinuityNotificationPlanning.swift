@@ -40,6 +40,57 @@ enum ContinuityNotificationPlanning {
         return PlanResult(alert: alert, memory: next)
     }
 
+    /// At most one relay alert per pass, deduped per kind so a pickup and a
+    /// later return notice can both arrive for the same handoff.
+    ///
+    /// Notification text never names the project: macOS shows it on the lock
+    /// screen and in Notification Centre.
+    static func planRelay(
+        relays: [ContinuityRelayReceipt],
+        continuityEnabled: Bool,
+        continuityAlertsEnabled: Bool,
+        globalAlertsEnabled: Bool,
+        memory: ContinuityAlertMemory,
+        now: Date = Date()
+    ) -> PlanResult {
+        guard continuityEnabled, continuityAlertsEnabled, globalAlertsEnabled else {
+            return PlanResult(alert: nil, memory: memory)
+        }
+
+        var next = memory
+
+        if let pickup = relays.first(where: {
+            $0.targetSessionID != nil && $0.status != .completed
+                && $0.id != memory.lastPickupRelayID
+        }) {
+            next.lastPickupRelayID = pickup.id
+            next.lastDeliveredAt = now
+            return PlanResult(
+                alert: NotificationPlanning.Alert(
+                    id: "continuity-pickup:\(pickup.id)",
+                    kind: .continuity,
+                    title: "Handoff picked up",
+                    body: "A \(pickup.targetProvider.displayName) session picked up this handoff. QuotaBar cannot tell whether the work is finished."),
+                memory: next)
+        }
+
+        if let ready = relays.first(where: {
+            $0.status == .returnAvailable && $0.id != memory.lastReturnRelayID
+        }) {
+            next.lastReturnRelayID = ready.id
+            next.lastDeliveredAt = now
+            return PlanResult(
+                alert: NotificationPlanning.Alert(
+                    id: "continuity-return:\(ready.id)",
+                    kind: .continuity,
+                    title: "\(ready.sourceProvider.displayName) is available again",
+                    body: "\(ready.targetProvider.displayName) has new activity. Open QuotaBar to prepare a return handoff."),
+                memory: next)
+        }
+
+        return PlanResult(alert: nil, memory: memory)
+    }
+
     static func body(for suggestion: ContinuitySuggestion) -> String {
         let source = suggestion.source.displayName
         let target = suggestion.target.displayName

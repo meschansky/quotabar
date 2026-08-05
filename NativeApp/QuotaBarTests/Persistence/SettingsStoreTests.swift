@@ -127,6 +127,27 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertFalse(asString.contains("claude-fixture"))
     }
 
+    func testActivityBreakdownConsentDefaultsOffAndRoundTripsAlone() throws {
+        let (settings, defaults, suiteName) = try isolatedStore()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        XCTAssertFalse(settings.activityBreakdownEnabled)
+
+        settings.activityBreakdownEnabled = true
+
+        let reloaded = SettingsStore(defaults: defaults)
+        XCTAssertTrue(reloaded.activityBreakdownEnabled)
+        XCTAssertFalse(reloaded.sessionEvidenceEnabled,
+                       "activity consent must not imply Context evidence consent")
+        XCTAssertFalse(reloaded.continuityEnabled,
+                       "activity consent must not imply Continuity consent")
+
+        // The consent is a bare flag: no transcript, path, or category value
+        // may ride along with it.
+        XCTAssertEqual(defaults.object(forKey: "activityBreakdownEnabled") as? Bool,
+                       true)
+    }
+
     func testLegacyDefaultsCompatibilityForContinuity() throws {
         let suiteName = "SettingsStoreTests-legacy-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))

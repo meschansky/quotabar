@@ -11,8 +11,27 @@ struct ProviderDetailView: View {
     var isRefreshing = false
     var lastRefresh: Date?
     var series = HistorySeries(samples: [])
+    /// Supplied by the dashboard. Nil renders the disabled card, so the page
+    /// keeps the same shape whether or not the feature is on.
+    var activityPresentation: ActivityBreakdownPresentation?
+    var onEnableActivity: () -> Void = {}
+    var onSelectActivityWindow: (String) -> Void = { _ in }
 
     @State private var range: HistoryRange = .day
+
+    /// The page's fixed vertical order, stated once so the contract "Activity
+    /// Breakdown sits below History" is testable without rendering pixels.
+    enum Section: Equatable, Sendable {
+        case header, windows, history, activity
+    }
+
+    var sectionOrder: [Section] { [.header, .windows, .history, .activity] }
+
+    /// Named only when this provider has more than one window; with a single
+    /// window the label would be noise.
+    var plottedWindowLabel: String? {
+        row.windows.count > 1 ? row.windows.first?.label : nil
+    }
 
     var body: some View {
         ScrollView {
@@ -24,6 +43,11 @@ struct ProviderDetailView: View {
                     windowCards
                 }
                 historyCard
+                ActivityBreakdownView(
+                    presentation: activityPresentation
+                        ?? .disabled(provider: row.provider),
+                    onEnable: onEnableActivity,
+                    onSelectWindow: onSelectActivityWindow)
             }
             .padding(24)
         }
@@ -74,6 +98,14 @@ struct ProviderDetailView: View {
                         .font(.system(size: 11))
                         .foregroundStyle(Palette.tertiary.color)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+                if let entry = ProviderCatalog.entry(for: row.provider) {
+                    Link(destination: entry.documentationURL) {
+                        Text("How to sign in to \(entry.displayName)")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundStyle(Palette.systemBlue.color)
+                    .padding(.top, 2)
                 }
             }
         }
@@ -162,6 +194,14 @@ struct ProviderDetailView: View {
                     Text("History")
                         .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(Palette.foreground.color)
+                    // The chart plots one window. Naming it stops "peak 59%"
+                    // reading as a contradiction of a 22% header.
+                    if let label = plottedWindowLabel {
+                        Text(label)
+                            .font(.system(size: 11))
+                            .foregroundStyle(Palette.faint.color)
+                            .accessibilityLabel("Plotted window: \(label)")
+                    }
                     Spacer(minLength: 10)
                     if let peakText = series.within(range, now: now).peakText {
                         Text(peakText)

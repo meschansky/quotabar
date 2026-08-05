@@ -14,9 +14,18 @@ protocol GitCommandRunning: Sendable {
 
 protocol GitWorkspaceProbing: Sendable {
     func evidence(for projectURL: URL) async -> WorkspaceEvidence
+    /// Commits landed since a baseline commit, as a `--stat` summary. Nil when
+    /// it cannot be computed exactly — a guess here would misattribute work.
+    func diffStat(for projectURL: URL, since baseline: String) async -> String?
 }
 
-/// Four bounded, read-only git commands with no shell interpolation.
+extension GitWorkspaceProbing {
+    func diffStat(for projectURL: URL, since baseline: String) async -> String? {
+        nil
+    }
+}
+
+/// Five bounded, read-only git commands with no shell interpolation.
 struct GitWorkspaceProbe: GitWorkspaceProbing {
     private let runner: any GitCommandRunning
 
@@ -39,6 +48,11 @@ struct GitWorkspaceProbe: GitWorkspaceProbing {
             in: projectURL, timeout: timeout, maximumBytes: maxBytes)
         let logResult = await runner.run(
             arguments: ["log", "-1", "--pretty=%s"],
+            in: projectURL, timeout: timeout, maximumBytes: maxBytes)
+        // Read-only, and the only value that can say whether the repository
+        // moved between a handoff and its return.
+        let headResult = await runner.run(
+            arguments: ["rev-parse", "HEAD"],
             in: projectURL, timeout: timeout, maximumBytes: maxBytes)
 
         let branch = Self.singleLine(from: branchResult)
@@ -78,7 +92,26 @@ struct GitWorkspaceProbe: GitWorkspaceProbing {
             statusLines: statusLines,
             diffStat: diffStat,
             lastCommitSubject: lastCommit,
-            unavailableReason: unavailable)
+            unavailableReason: unavailable,
+            headSHA: Self.singleLine(from: headResult))
+    }
+
+    /// `git diff --stat <baseline>..HEAD`, refused unless the baseline is a
+    /// full hex object name — never a ref, a range, or anything option-like.
+    func diffStat(for projectURL: URL, since baseline: String) async -> String? {
+        guard baseline.count == 40,
+              baseline.allSatisfy({ $0.isHexDigit })
+        else { return nil }
+
+        let result = await runner.run(
+            arguments: ["diff", "--stat", "\(baseline)..HEAD"],
+            in: projectURL,
+            timeout: ContinuityLimits.commandTimeout,
+            maximumBytes: ContinuityLimits.gitOutputBytes)
+        guard result.exitCode == 0, !result.timedOut, !result.truncated else {
+            return nil
+        }
+        return Self.trimmedBody(from: result)
     }
 
     private static func singleLine(from result: GitCommandResult) -> String? {

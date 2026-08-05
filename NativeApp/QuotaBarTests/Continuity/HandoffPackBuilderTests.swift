@@ -157,6 +157,73 @@ final class HandoffPackBuilderTests: XCTestCase {
         XCTAssertFalse(pack.markdown.contains("will run out"))
     }
 
+    // MARK: - Return handoffs
+
+    func testReturnHandoffReportsWorkspaceEvidenceWithoutAttributingIt() {
+        let baseline = ContinuityGitBaseline(evidence: WorkspaceEvidence(
+            branch: "main", statusLines: ["M a.swift"], diffStat: nil,
+            lastCommitSubject: "feat: start", unavailableReason: nil,
+            headSHA: String(repeating: "a", count: 40)))
+        let pack = builder.build(
+            draft: HandoffDraft(objective: "o", previousState: "p", userNotes: ""),
+            source: .codex, target: .claude, projectURL: project,
+            evidence: WorkspaceEvidence(
+                branch: "main", statusLines: ["M a.swift", "M b.swift"],
+                diffStat: nil, lastCommitSubject: "feat: continue",
+                unavailableReason: nil,
+                headSHA: String(repeating: "b", count: 40)),
+            suggestion: nil, risks: [], generatedAt: now,
+            baseline: baseline,
+            baselineDiffStat: " a.swift | 2 +-\n 1 file changed")
+
+        assertSectionOrder(pack.markdown, [
+            "## Objective", "## Previous assistant state",
+            "## Workspace evidence", "## Workspace since handoff",
+            "## User notes",
+        ])
+        XCTAssertTrue(pack.markdown.contains("- Commit at handoff: aaaaaaaaaaaa"))
+        XCTAssertTrue(pack.markdown.contains("- Commit now: bbbbbbbbbbbb"))
+        XCTAssertTrue(pack.markdown.contains("The repository has moved since the handoff."))
+        XCTAssertTrue(pack.markdown.contains("Working tree at handoff: 1 changed file(s)."))
+        XCTAssertTrue(pack.markdown.contains("Working tree now: 2 changed file(s)."))
+        XCTAssertTrue(pack.markdown.contains("1 file changed"))
+        XCTAssertTrue(pack.markdown.contains(
+            "Other people and tools may have changed this repository too"))
+        for claim in ["Codex wrote", "Codex changed", "completed the task",
+                      "the work is done"] {
+            XCTAssertFalse(pack.markdown.localizedCaseInsensitiveContains(claim))
+        }
+    }
+
+    func testAnUnmovedRepositorySaysSoRatherThanImplyingProgress() {
+        let sha = String(repeating: "c", count: 40)
+        let evidence = WorkspaceEvidence(
+            branch: "main", statusLines: ["M a.swift"], diffStat: nil,
+            lastCommitSubject: "feat: start", unavailableReason: nil,
+            headSHA: sha)
+        let pack = builder.build(
+            draft: HandoffDraft(objective: "o", previousState: "p", userNotes: ""),
+            source: .codex, target: .claude, projectURL: project,
+            evidence: evidence, suggestion: nil, risks: [], generatedAt: now,
+            baseline: ContinuityGitBaseline(evidence: evidence),
+            baselineDiffStat: nil)
+
+        XCTAssertTrue(pack.markdown.contains("No new commits since the handoff."))
+        XCTAssertTrue(pack.markdown.contains(
+            "The working tree is unchanged since the handoff."))
+    }
+
+    func testAnOutboundHandoffHasNoSinceHandoffSection() {
+        let pack = builder.build(
+            draft: HandoffDraft(objective: "o", previousState: "p", userNotes: ""),
+            source: .claude, target: .codex, projectURL: project,
+            evidence: WorkspaceEvidence(branch: "main", statusLines: [],
+                                        diffStat: nil, lastCommitSubject: nil,
+                                        unavailableReason: nil),
+            suggestion: nil, risks: [], generatedAt: now)
+        XCTAssertFalse(pack.markdown.contains("## Workspace since handoff"))
+    }
+
     // MARK: - Helpers
 
     private func assertSectionOrder(_ markdown: String, _ headers: [String]) {

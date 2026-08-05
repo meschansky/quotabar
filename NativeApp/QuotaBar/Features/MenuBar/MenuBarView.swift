@@ -210,9 +210,12 @@ struct MenuBarView: View {
                 Text(row.provider.displayName)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Palette.foreground.color)
+                // The hint is the only instruction a stuck user gets here;
+                // truncating it mid-sentence loses the command it names.
                 Text(row.hint)
                     .font(.system(size: 10.5))
                     .foregroundStyle(Palette.faint.color)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 6)
             Text(row.statusText)

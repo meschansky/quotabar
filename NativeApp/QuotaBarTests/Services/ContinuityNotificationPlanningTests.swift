@@ -77,6 +77,84 @@ final class ContinuityNotificationPlanningTests: XCTestCase {
         XCTAssertEqual(result.memory, memory)
     }
 
+    // MARK: - Relay alerts
+
+    func testPickupAndReturnAlertsDedupeSeparately() {
+        var receipt = relay(status: .active)
+        receipt.targetSessionID = "x1"
+
+        let pickup = ContinuityNotificationPlanning.planRelay(
+            relays: [receipt], continuityEnabled: true,
+            continuityAlertsEnabled: true, globalAlertsEnabled: true,
+            memory: ContinuityAlertMemory(), now: now)
+        XCTAssertEqual(pickup.alert?.title, "Handoff picked up")
+        XCTAssertEqual(pickup.memory.lastPickupRelayID, "relay-1")
+
+        // The same pickup never fires twice.
+        let repeated = ContinuityNotificationPlanning.planRelay(
+            relays: [receipt], continuityEnabled: true,
+            continuityAlertsEnabled: true, globalAlertsEnabled: true,
+            memory: pickup.memory, now: now.addingTimeInterval(60))
+        XCTAssertNil(repeated.alert)
+
+        // The return notice is a different kind, so it still gets through.
+        receipt.status = .returnAvailable
+        let ready = ContinuityNotificationPlanning.planRelay(
+            relays: [receipt], continuityEnabled: true,
+            continuityAlertsEnabled: true, globalAlertsEnabled: true,
+            memory: pickup.memory, now: now.addingTimeInterval(120))
+        XCTAssertEqual(ready.alert?.title, "Claude is available again")
+        XCTAssertEqual(ready.memory.lastReturnRelayID, "relay-1")
+
+        let repeatedReturn = ContinuityNotificationPlanning.planRelay(
+            relays: [receipt], continuityEnabled: true,
+            continuityAlertsEnabled: true, globalAlertsEnabled: true,
+            memory: ready.memory, now: now.addingTimeInterval(180))
+        XCTAssertNil(repeatedReturn.alert)
+    }
+
+    func testRelayAlertsNeverNameTheProject() {
+        var receipt = relay(status: .returnAvailable)
+        receipt.targetSessionID = "x1"
+        let result = ContinuityNotificationPlanning.planRelay(
+            relays: [receipt], continuityEnabled: true,
+            continuityAlertsEnabled: true, globalAlertsEnabled: true,
+            memory: ContinuityAlertMemory(lastPickupRelayID: "relay-1"), now: now)
+        let text = (result.alert?.title ?? "") + (result.alert?.body ?? "")
+        XCTAssertFalse(text.contains("relay-1"))
+        XCTAssertFalse(text.localizedCaseInsensitiveContains("project"))
+        XCTAssertFalse(text.contains("fp"))
+    }
+
+    func testRelayAlertsRespectEveryConsentToggle() {
+        var receipt = relay(status: .active)
+        receipt.targetSessionID = "x1"
+        for (c, ca, g) in [(false, true, true), (true, false, true),
+                           (true, true, false)] {
+            let result = ContinuityNotificationPlanning.planRelay(
+                relays: [receipt], continuityEnabled: c,
+                continuityAlertsEnabled: ca, globalAlertsEnabled: g,
+                memory: ContinuityAlertMemory(), now: now)
+            XCTAssertNil(result.alert, "c=\(c) ca=\(ca) g=\(g)")
+        }
+    }
+
+    func testAnUnclaimedHandoffRaisesNoAlert() {
+        let result = ContinuityNotificationPlanning.planRelay(
+            relays: [relay(status: .awaitingPickup)], continuityEnabled: true,
+            continuityAlertsEnabled: true, globalAlertsEnabled: true,
+            memory: ContinuityAlertMemory(), now: now)
+        XCTAssertNil(result.alert)
+    }
+
+    private func relay(status: ContinuityRelayStatus) -> ContinuityRelayReceipt {
+        ContinuityRelayReceipt(
+            id: "relay-1", sourceProvider: .claude, targetProvider: .codex,
+            sourceSessionID: "c1", projectFingerprint: "fp",
+            createdAt: now.addingTimeInterval(-600), gitBaseline: nil,
+            status: status)
+    }
+
     func testForecastBodyUsesAboutMinutes() {
         let s = suggestion(reason: .forecastRunningOut(emptyIn: 24 * 60, leadTime: nil))
         let body = ContinuityNotificationPlanning.body(for: s)

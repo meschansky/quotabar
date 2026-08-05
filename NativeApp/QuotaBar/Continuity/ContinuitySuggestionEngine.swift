@@ -88,18 +88,45 @@ struct ContinuitySuggestionEngine: Sendable {
         enabledProviders: Set<ProviderID>,
         connectionStates: [ProviderID: ConnectionState]
     ) -> RankedProvider? {
-        for ranked in advisor.ranked {
-            let provider = ranked.provider
-            if provider == source { continue }
-            if !enabledProviders.contains(provider) { continue }
-            if connectionStates[provider] != .connected { continue }
-            // Gemini and other approximate quota sources can never be definitive.
-            if ranked.approximate { continue }
-            // estimated == true is allowed only when quota itself is authoritative.
-            // (approximate == false already enforced above.)
-            if advisor.readiness[provider]?[.feature] != .ready { continue }
-            return ranked
+        advisor.ranked.first { ranked in
+            ranked.provider != source
+                && Self.hasSpareCapacity(
+                    ranked, advisor: advisor,
+                    enabledProviders: enabledProviders,
+                    connectionStates: connectionStates)
         }
-        return nil
+    }
+
+    /// Every provider that could take work right now. The relay uses this to
+    /// offer a return handoff once the original provider recovers, on exactly
+    /// the same evidence the outbound suggestion used.
+    func providersWithSpareCapacity(
+        advisor: AdvisorSummary,
+        enabledProviders: Set<ProviderID>,
+        connectionStates: [ProviderID: ConnectionState]
+    ) -> Set<ProviderID> {
+        Set(advisor.ranked
+            .filter {
+                Self.hasSpareCapacity(
+                    $0, advisor: advisor, enabledProviders: enabledProviders,
+                    connectionStates: connectionStates)
+            }
+            .map(\.provider))
+    }
+
+    private static func hasSpareCapacity(
+        _ ranked: RankedProvider,
+        advisor: AdvisorSummary,
+        enabledProviders: Set<ProviderID>,
+        connectionStates: [ProviderID: ConnectionState]
+    ) -> Bool {
+        let provider = ranked.provider
+        guard enabledProviders.contains(provider) else { return false }
+        guard connectionStates[provider] == .connected else { return false }
+        // Gemini and other approximate quota sources can never be definitive.
+        guard !ranked.approximate else { return false }
+        // estimated == true is allowed only when quota itself is authoritative.
+        // (approximate == false already enforced above.)
+        return advisor.readiness[provider]?[.feature] == .ready
     }
 }

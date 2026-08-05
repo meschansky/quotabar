@@ -100,6 +100,8 @@ you have not touched in 30 days.
 
 Optional, off by default. When enabled, QuotaBar can prepare a **local** handoff from a recent Claude Code or Codex session to another provider with spare capacity. Message excerpts stay in memory, are never sent, and are never written into your repository. See [docs/privacy.md](docs/privacy.md#continuity-mode).
 
+Once you copy a handoff, QuotaBar keeps watching: when a session for the target provider appears in the same project it says the handoff was picked up, and when the original provider has capacity again it offers a return handoff carrying what changed in the repository since. Detection reads local session files only — nothing is added to the copied prompt, and QuotaBar never claims the work is going well or is finished. What it stores to do this is metadata only: [docs/privacy.md](docs/privacy.md#tracked-handoffs).
+
 <img src="docs/images/handoff.png" width="396"
      alt="The dropdown with a Continuity suggestion. Above the provider list,
           a card reads: Claude may run out in about 41 hours. Grok has about
@@ -108,6 +110,21 @@ Optional, off by default. When enabled, QuotaBar can prepare a **local** handoff
           pace, and a Prepare handoff button. Below it Claude, Codex, Grok and
           Gemini each show their windows and when they are forecast to empty.">
 
+
+### Activity Breakdown
+
+Optional, off by default, with its own opt-in. See an estimated breakdown of
+what consumed your quota — **Build & edit**, **Debug & test**, **Plan &
+design**, **Review & explain**, **Research & explore**, and **Unclassified** —
+below History on each provider page. The rows add up exactly to the provider's
+own reported total for the selected quota window.
+
+Claude and Codex activity classification runs locally after you opt in.
+Conversation text is never stored or sent; only aggregate category percentages
+are retained, for up to 14 days. Usage QuotaBar cannot attribute — including
+everything before you enabled it — stays visibly Unclassified, and Grok and
+Gemini stay entirely Unclassified because QuotaBar will not guess from billing
+data alone. See [docs/privacy.md](docs/privacy.md#activity-breakdown).
 
 ## Privacy
 

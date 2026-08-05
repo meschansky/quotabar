@@ -166,6 +166,52 @@ final class ProviderDetailPresentationTests: XCTestCase {
         XCTAssertEqual(lastTwo.segments.last?.points.map(\.percent), [2, 40])
     }
 
+    // MARK: - One window per chart
+
+    /// A provider with two quota windows records a sample per window at the
+    /// same instant. Drawing them together interleaves two different series
+    /// into one line — it renders as a comb of vertical strokes and makes the
+    /// reset rule fire on every pair. The chart follows one window.
+    func testAChartFollowsASingleWindowRatherThanInterleavingThem() {
+        let mixed = (0..<6).flatMap { index -> [ActivitySample] in
+            let at = now.addingTimeInterval(TimeInterval(-3_600 * (6 - index)))
+            return [
+                ActivitySample(timestamp: at, provider: .claude, label: "5h",
+                               usedPercent: Double(20 + index), resetsAt: nil),
+                ActivitySample(timestamp: at, provider: .claude, label: "week",
+                               usedPercent: Double(60 + index), resetsAt: nil),
+            ]
+        }
+
+        let interleaved = HistorySeries(samples: mixed)
+        let single = HistorySeries(samples: mixed, label: "5h")
+
+        XCTAssertGreaterThan(interleaved.segments.count, 1,
+                             "sanity: mixing windows shatters the line")
+        XCTAssertEqual(single.segments.count, 1)
+        XCTAssertEqual(single.segments.first?.points.map(\.percent),
+                       [20, 21, 22, 23, 24, 25])
+        XCTAssertEqual(single.peakText, "peak 25%",
+                       "the peak must belong to the plotted window")
+    }
+
+    /// The shortest window, which is the one the header pill and the Activity
+    /// breakdown lead with. Providers report their windows shortest-first.
+    func testThePlottedWindowIsTheProvidersFirstReportedOne() {
+        let windows = [
+            UsageWindow(label: "5h", usedPercent: 22, resetsAt: nil, approximate: false),
+            UsageWindow(label: "week", usedPercent: 20, resetsAt: nil, approximate: false),
+        ]
+
+        XCTAssertEqual(HistorySeries.plottedLabel(windows: windows, samples: []), "5h")
+        // With no live snapshot, fall back to the newest sample's own window
+        // rather than plotting nothing.
+        XCTAssertEqual(
+            HistorySeries.plottedLabel(windows: [], samples: samples([(-3_600, 5)])),
+            "5h")
+        XCTAssertNil(HistorySeries.plottedLabel(windows: [], samples: []))
+    }
+
     func testPeakTextIsAbsentWithoutHistoryRatherThanZero() {
         XCTAssertNil(HistorySeries(samples: []).peakText)
         XCTAssertEqual(HistorySeries(samples: samples([(-3_600, 95)])).peakText,

@@ -77,6 +77,96 @@ final class ContinuityPresentationTests: XCTestCase {
             "2 min ago")
     }
 
+    // MARK: - Relay copy
+
+    func testEveryRelayStateHasCopyAndNoProgressClaim() {
+        let states: [ContinuityRelayStatus] = [
+            .awaitingPickup, .needsConfirmation, .active, .returnAvailable,
+        ]
+        for status in states {
+            let cards = ContinuityPresentation.relayCards(
+                [relay(status: status)], sessions: [], now: now)
+            let card = try? XCTUnwrap(cards.first)
+            XCTAssertEqual(cards.count, 1, "no card for \(status)")
+            XCTAssertFalse(card?.headline.isEmpty ?? true)
+            XCTAssertFalse(card?.detail.isEmpty ?? true)
+            XCTAssertFalse(card?.accessibilityLabel.isEmpty ?? true)
+            for forbidden in ["working on", "finished", "complete the", "%"] {
+                XCTAssertFalse(
+                    card?.headline.localizedCaseInsensitiveContains(forbidden) ?? false,
+                    "\(status) headline claims progress: \(forbidden)")
+            }
+        }
+    }
+
+    func testAwaitingPickupSaysWhoItIsWaitingFor() {
+        let card = ContinuityPresentation.relayCards(
+            [relay(status: .awaitingPickup)], sessions: [], now: now).first
+        XCTAssertEqual(card?.headline,
+                       "Handoff copied to Codex · waiting for a matching session")
+        XCTAssertEqual(card?.canPrepareReturn, false)
+    }
+
+    func testAmbiguityAsksInsteadOfNamingASession() {
+        var receipt = relay(status: .needsConfirmation)
+        receipt.candidateSessionIDs = ["x1", "x2"]
+        let sessions = ["x1", "x2"].map {
+            HandoffSessionSummary(
+                id: $0, provider: .codex, projectName: "demo",
+                modifiedAt: now.addingTimeInterval(-60),
+                hasUserText: true, hasAssistantText: true,
+                projectFingerprint: "fp")
+        }
+        let card = ContinuityPresentation.relayCards(
+            [receipt], sessions: sessions, now: now).first
+        XCTAssertEqual(card?.headline,
+                       "We found multiple Codex sessions in this project")
+        XCTAssertEqual(card?.candidates.map(\.id), ["x1", "x2"])
+        XCTAssertEqual(card?.canPrepareReturn, false)
+    }
+
+    func testPickupSaysPickedUpAndDisclaimsCompletion() {
+        var receipt = relay(status: .active)
+        receipt.targetSessionID = "x1"
+        receipt.pickedUpAt = now.addingTimeInterval(-8 * 60)
+        receipt.lastActivityAt = now.addingTimeInterval(-60)
+        let card = ContinuityPresentation.relayCards(
+            [receipt], sessions: [], now: now).first
+        XCTAssertEqual(card?.headline, "Codex picked up this project 8 min ago")
+        XCTAssertTrue(card?.detail.contains("cannot tell whether the work is finished") == true)
+        XCTAssertEqual(card?.canPrepareReturn, true)
+    }
+
+    func testReturnOffersTheOriginalProviderBack() {
+        var receipt = relay(status: .returnAvailable)
+        receipt.targetSessionID = "x1"
+        receipt.lastActivityAt = now.addingTimeInterval(-60)
+        let card = ContinuityPresentation.relayCards(
+            [receipt], sessions: [], now: now).first
+        XCTAssertEqual(card?.headline, "Prepare a return handoff to Claude")
+        XCTAssertEqual(card?.canPrepareReturn, true)
+    }
+
+    func testCompletedRelaysLeaveTheActiveUI() {
+        XCTAssertTrue(ContinuityPresentation.relayCards(
+            [relay(status: .completed)], sessions: [], now: now).isEmpty)
+    }
+
+    func testRelayCardsReachThePresentation() {
+        let p = ContinuityPresentation.make(
+            state: .ready(sessions: [], suggestion: nil), draft: nil,
+            preview: nil, now: now, relays: [relay(status: .awaitingPickup)])
+        XCTAssertEqual(p.relayCards.count, 1)
+    }
+
+    private func relay(status: ContinuityRelayStatus) -> ContinuityRelayReceipt {
+        ContinuityRelayReceipt(
+            id: "relay-1", sourceProvider: .claude, targetProvider: .codex,
+            sourceSessionID: "c1", projectFingerprint: "fp",
+            createdAt: now.addingTimeInterval(-600), gitBaseline: nil,
+            status: status)
+    }
+
     func testForecastHeadlineUsesAboutMinutes() {
         let suggestion = ContinuitySuggestion(
             sessionID: "s", source: .claude, target: .codex,

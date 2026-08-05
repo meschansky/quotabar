@@ -32,7 +32,9 @@ struct HandoffPackBuilder: Sendable {
         evidence: WorkspaceEvidence,
         suggestion: ContinuitySuggestion?,
         risks: [HandoffRisk],
-        generatedAt: Date
+        generatedAt: Date,
+        baseline: ContinuityGitBaseline? = nil,
+        baselineDiffStat: String? = nil
     ) -> HandoffPack {
         var sections: [String] = []
         sections.append("# Continue this task")
@@ -61,6 +63,14 @@ struct HandoffPackBuilder: Sendable {
         sections.append("")
         sections.append("## Workspace evidence")
         sections.append(contentsOf: workspaceLines(projectURL: projectURL, evidence: evidence))
+
+        if let baseline {
+            sections.append("")
+            sections.append("## Workspace since handoff")
+            sections.append(contentsOf: sinceHandoffLines(
+                baseline: baseline, evidence: evidence,
+                baselineDiffStat: baselineDiffStat))
+        }
 
         sections.append("")
         sections.append("## User notes")
@@ -132,6 +142,47 @@ struct HandoffPackBuilder: Sendable {
                 lines.append("  \(line)")
             }
         }
+        return lines
+    }
+
+    /// What the repository looked like when the outbound handoff was copied,
+    /// against what it looks like now. Every line is an observation; none of
+    /// it says who made the change or that the task is done.
+    private func sinceHandoffLines(
+        baseline: ContinuityGitBaseline,
+        evidence: WorkspaceEvidence,
+        baselineDiffStat: String?
+    ) -> [String] {
+        var lines: [String] = []
+        if let head = baseline.headSHA {
+            lines.append("- Commit at handoff: \(String(head.prefix(12)))")
+        }
+        if let current = evidence.headSHA {
+            lines.append("- Commit now: \(String(current.prefix(12)))")
+            if let head = baseline.headSHA {
+                lines.append(head == current
+                    ? "- No new commits since the handoff."
+                    : "- The repository has moved since the handoff.")
+            }
+        }
+        if let branch = baseline.branch, branch != evidence.branch {
+            lines.append("- Branch at handoff: \(branch)")
+        }
+        lines.append(
+            "- Working tree at handoff: \(baseline.changedFileCount) changed file(s).")
+        lines.append(
+            "- Working tree now: \(evidence.statusLines.count) changed file(s).")
+        if baseline.statusDigest == ContinuityFingerprint.make(evidence.statusLines) {
+            lines.append("- The working tree is unchanged since the handoff.")
+        }
+        if let stat = baselineDiffStat, !stat.isEmpty {
+            lines.append("- Commits since the handoff:")
+            for line in stat.split(whereSeparator: \.isNewline).prefix(20) {
+                lines.append("  \(line)")
+            }
+        }
+        lines.append(
+            "- These are local observations only. Other people and tools may have changed this repository too, and nothing here says the task is finished.")
         return lines
     }
 

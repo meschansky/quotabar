@@ -21,6 +21,11 @@ struct ContinuityView: View {
     var onCopyHandoff: () -> Void = {}
     var onCopyLaunchCommand: () -> Void = {}
     var onOpenTerminal: () -> Void = {}
+    var onPrepareReturn: (String) -> Void = { _ in }
+    var onConfirmRelaySession: (String, String) -> Void = { _, _ in }
+    var onRejectRelaySession: (String, String) -> Void = { _, _ in }
+    var onCompleteRelay: (String) -> Void = { _ in }
+    var onStopTrackingRelay: (String) -> Void = { _ in }
 
     @State private var riskConfirmed = false
     @State private var successBanner: String?
@@ -33,6 +38,9 @@ struct ContinuityView: View {
                     previewEditor
                 } else {
                     stateCard
+                    if !presentation.relayCards.isEmpty {
+                        relayList
+                    }
                     if !presentation.sessionLines.isEmpty {
                         sessionList
                     }
@@ -156,6 +164,84 @@ struct ContinuityView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("continuity-secondary")
+    }
+
+    // MARK: - Tracked handoffs
+
+    private var relayList: some View {
+        DashboardCard {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Active handoff")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Palette.tertiary.color)
+                ForEach(presentation.relayCards) { card in
+                    relayCard(card)
+                    if card.id != presentation.relayCards.last?.id {
+                        Divider().overlay(Color.white.opacity(0.08))
+                    }
+                }
+            }
+            .accessibilityIdentifier("continuity-relay-list")
+        }
+    }
+
+    @ViewBuilder
+    private func relayCard(_ card: ContinuityPresentation.RelayCard) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(card.headline)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.foreground.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(card.detail)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Palette.secondary.color)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(card.accessibilityLabel)
+
+            ForEach(card.candidates) { candidate in
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(candidate.title)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Palette.foreground.color)
+                        Text(candidate.subtitle)
+                            .font(.system(size: 11))
+                            .foregroundStyle(Palette.tertiary.color)
+                    }
+                    Spacer()
+                    Button("This one") {
+                        onConfirmRelaySession(card.id, candidate.id)
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityLabel("Confirm \(candidate.title) picked up this handoff")
+                    Button("Not this session") {
+                        onRejectRelaySession(card.id, candidate.id)
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityLabel("\(candidate.title) did not pick up this handoff")
+                }
+            }
+
+            HStack(spacing: 10) {
+                if card.canPrepareReturn {
+                    Button("Prepare return handoff") { onPrepareReturn(card.id) }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(isPreparing)
+                        .accessibilityIdentifier("continuity-prepare-return")
+                }
+                Button("Mark complete") { onCompleteRelay(card.id) }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("continuity-relay-complete")
+                Button("Stop tracking") { onStopTrackingRelay(card.id) }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("continuity-relay-stop")
+                Spacer()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - Sessions

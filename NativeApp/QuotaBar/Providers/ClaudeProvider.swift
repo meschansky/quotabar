@@ -20,7 +20,7 @@ struct ClaudeProvider: UsageProvider {
         ("five_hour", "5h"), ("seven_day", "week"), ("seven_day_opus", "opus"),
     ]
 
-    static let loginPrompt = "re-login: open Claude Code"
+    static let loginPrompt = "not signed in to Claude Code"
 
     // MARK: - Parsing
 

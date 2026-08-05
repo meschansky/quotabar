@@ -86,3 +86,28 @@ Known limitations:
 
 Not supported. There is no local source we can read, and no endpoint we are
 authorised to use. It is absent from the app rather than shown as broken.
+
+## Activity Breakdown support
+
+Which providers can have their quota attributed to an activity category, once
+the separate Activity Breakdown consent is on. Support is never inferred from a
+provider merely having a usage adapter.
+
+| Provider | Activity classification | Why |
+|---|---|---|
+| Claude | Supported | `~/.claude/projects/**/*.jsonl` contains real user turns, tool names, timestamps, and assistant token totals |
+| Codex | Supported | `~/.codex/sessions/**/rollout-*.jsonl` contains `input_text` user turns, tool-call names, and per-turn `token_count` totals |
+| Grok | Not classifiable | The verified local source is a billing percentage, not activity evidence |
+| Gemini | Not classifiable | The parser sees request types and timestamps only, and its quota total is already approximate |
+
+Grok and Gemini still render the card, with their entire total shown as
+**Unclassified** — QuotaBar will not guess from billing data alone. A future
+provider gains support only with its own adapter, sanitized fixtures, privacy
+documentation, and live-format verification.
+
+Codex format note (verified 2026-08-05 against sanitized fixtures): only
+`response_item` user `message` records with `input_text`, `response_item`
+function/tool-call `name` values, and `event_msg` `token_count`
+`info.last_token_usage` totals are read. `total_token_usage` is deliberately
+ignored because it is cumulative per rollout and would make later segments look
+heavier than earlier ones.

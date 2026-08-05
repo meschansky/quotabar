@@ -1,0 +1,16 @@
+{"timestamp":"2026-08-05T10:00:00Z","type":"session_meta","payload":{"id":"SENTINEL_CODEX_SESSION","cwd":"/Users/fixture/private-project","instructions":"SENTINEL_DEVELOPER_INSTRUCTIONS"}}
+{"timestamp":"2026-08-05T10:00:10Z","type":"turn_context","payload":{"cwd":"/Users/fixture/private-project","approval_policy":"on-request"}}
+{"timestamp":"2026-08-05T10:01:00Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Implement the codex adapter SENTINEL_USER_PROMPT"}]}}
+{"timestamp":"2026-08-05T10:01:30Z","type":"response_item","payload":{"type":"function_call","name":"apply_patch","arguments":"{\"path\":\"/Users/fixture/private-project/a.swift\",\"body\":\"SENTINEL_TOOL_ARGUMENT\"}","call_id":"SENTINEL_CALL_ID"}}
+{"timestamp":"2026-08-05T10:01:40Z","type":"response_item","payload":{"type":"function_call_output","call_id":"SENTINEL_CALL_ID","output":"SENTINEL_TOOL_RESULT"}}
+{"timestamp":"2026-08-05T10:01:50Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"SENTINEL_ASSISTANT_RESPONSE"}]}}
+{"timestamp":"2026-08-05T10:02:00Z","type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":60,"output_tokens":40},"total_token_usage":{"input_tokens":5000,"output_tokens":4000}},"rate_limits":{"secondary":{"used_percent":9.0,"window_minutes":300,"resets_at":1786060000}}}}
+{"timestamp":"2026-08-05T10:02:30Z","type":"response_item","payload":{"type":"message","role":"system","content":[{"type":"input_text","text":"Debug SENTINEL_SYSTEM_INSTRUCTION"}]}}
+{"timestamp":"2026-08-05T10:02:40Z","type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"Research SENTINEL_DEVELOPER_TURN"}]}}
+{"timestamp":"2026-08-05T10:02:50Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<user_instructions>Debug SENTINEL_INJECTED_INSTRUCTIONS</user_instructions>"}]}}
+{"timestamp":"2026-08-05T10:03:00Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<environment_context>SENTINEL_ENVIRONMENT</environment_context>"}]}}
+{"timestamp":"2026-08-05T10:03:10Z","type":"response_item","payload":{"type":"reasoning","summary":[{"type":"summary_text","text":"SENTINEL_REASONING"}]}}
+malformed SENTINEL_MALFORMED
+{"timestamp":"2026-08-05T10:04:00Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Review the privacy boundary"},{"type":"input_image","image_url":"SENTINEL_IMAGE_URL"}]}}
+{"timestamp":"2026-08-05T10:04:30Z","type":"response_item","payload":{"type":"local_shell_call","action":{"command":["/bin/zsh","-lc","SENTINEL_COMMAND"]}}}
+{"timestamp":"2026-08-05T10:05:00Z","type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":3,"output_tokens":2},"total_token_usage":{"input_tokens":9000,"output_tokens":8000}}}}

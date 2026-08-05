@@ -177,3 +177,78 @@ To verify Continuity stays inert while off:
 Codex quota parsing still reads rate-limit records from rollout files regardless
 of Continuity, so access-time checks on Codex logs cannot prove the whole file
 was ignored — only that Continuity message extraction was not enabled.
+
+## Tracked handoff storage check
+
+A copied handoff is tracked so QuotaBar can notice a pickup and offer a return.
+To see exactly what that writes:
+
+```bash
+defaults read app.quotabar.QuotaBar continuityRelayReceipts
+```
+
+The value is JSON: provider IDs, opaque session fingerprints, a hashed project
+fingerprint, timestamps, a branch name, a commit SHA, a changed-file count, a
+hashed status digest, and a status. No repository path, prompt, response,
+handoff Markdown, file name, or diff content appears — and the copied prompt
+carries no tracking identifier of any kind.
+
+Turn Continuity Mode off in Settings and run the command again: it reports that
+the key does not exist.
+
+## Activity Breakdown checks
+
+Activity Breakdown claims that classification is local, that only aggregates
+are stored, and that nothing about it enters diagnostics. Each of those is a
+command you can run against this repository.
+
+**The evidence model carries no text, path, or session identifier.** Read the
+whole struct; it has six fields and none of them is a string of yours:
+
+```bash
+sed -n '/struct ActivitySegmentEvidence/,/^}/p' \
+  NativeApp/QuotaBar/Activity/ActivityAttributionModels.swift
+```
+
+**The stored table has aggregate columns only.** Provider, window label, reset
+time, interval bounds, category, quota delta, confidence — no seventh column
+where a prompt could hide:
+
+```bash
+sed -n '/CREATE TABLE IF NOT EXISTS activity_attribution/,/);/p' \
+  NativeApp/QuotaBar/Persistence/HistoryStore.swift
+```
+
+You can also look at your own database directly:
+
+```bash
+sqlite3 ~/Library/Application\ Support/app.quotabar.QuotaBar/history.sqlite3 \
+  'SELECT * FROM activity_attribution LIMIT 5;'
+```
+
+**Diagnostics has no category, percentage, coverage, or segment field.** The
+export is built by inclusion, and these searches come back empty:
+
+```bash
+grep -nE 'ActivityCategory|quotaDelta|coverage|segmentCount|breakdowns' \
+  NativeApp/QuotaBar/Services/DiagnosticsExporter.swift
+```
+
+**The feature adds no network destination.** Nothing under the activity
+directory opens a connection of any kind:
+
+```bash
+grep -rnE 'URLSession|URLRequest|http|Process\(' NativeApp/QuotaBar/Activity/
+```
+
+**Opting out both resets the scanners and clears the store.** Both calls are in
+one place, so neither can be quietly dropped:
+
+```bash
+grep -n -A6 'func setEnabled' \
+  NativeApp/QuotaBar/Activity/ActivityAttributionCoordinator.swift
+```
+
+What this cannot prove: the categories themselves are an estimate. QuotaBar
+classifies the work you asked for, not the work that happened, and never claims
+a category figure is exact or vendor-reported.

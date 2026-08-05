@@ -92,6 +92,49 @@ final class SettingsViewTests: XCTestCase {
         XCTAssertEqual(reported, [true, false])
     }
 
+    /// Activity Breakdown has its own consent, its own delete action, and no
+    /// coupling to the Context or Continuity toggles beside it.
+    func testTheActivityToggleAndDeleteReportThroughTheirOwnCallbacks() {
+        let settings = store()
+        var toggled: [Bool] = []
+        var deletes = 0
+        var evidence: [Bool] = []
+        var continuity: [Bool] = []
+        let view = SettingsView(
+            settings: settings,
+            onEvidenceToggleChanged: { evidence.append($0) },
+            onContinuityToggleChanged: { continuity.append($0) },
+            onActivityBreakdownToggleChanged: { toggled.append($0) },
+            onDeleteActivityHistory: { deletes += 1 })
+
+        view.onActivityBreakdownToggleChanged(true)
+        view.onActivityBreakdownToggleChanged(false)
+        view.onDeleteActivityHistory()
+
+        XCTAssertEqual(toggled, [true, false])
+        XCTAssertEqual(deletes, 1)
+        XCTAssertTrue(evidence.isEmpty,
+                      "activity consent must not drive Context evidence")
+        XCTAssertTrue(continuity.isEmpty,
+                      "activity consent must not drive Continuity")
+    }
+
+    func testTheActivityPaneNamesItsSourcesAndItsLimits() {
+        let settings = store()
+        let renderer = ImageRenderer(content:
+            SettingsView(settings: settings, initialPane: .activity)
+                .environment(\.colorScheme, .dark))
+        XCTAssertNotNil(renderer.cgImage)
+
+        let copy = SettingsView.activityPaneCopy
+        XCTAssertTrue(copy.contains("Claude"), copy)
+        XCTAssertTrue(copy.contains("Codex"), copy)
+        XCTAssertTrue(copy.contains("this Mac"), copy)
+        XCTAssertTrue(copy.contains("never stored or sent"), copy)
+        XCTAssertTrue(copy.contains("Grok"), copy)
+        XCTAssertTrue(copy.contains("Gemini"), copy)
+    }
+
     func testTheCheckNowButtonReportsThroughItsCallback() {
         var checks = 0
         let view = SettingsView(settings: store(),

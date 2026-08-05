@@ -30,6 +30,26 @@ cask "quotabar" do
 
   app "QuotaBar.app"
 
+  # QuotaBar is a menu-bar app with no Dock icon, so an install that ends at
+  # the shell leaves nothing on screen to click. Opening it here is what makes
+  # the first-run welcome window appear. It reads nothing until the user
+  # finishes onboarding.
+  postflight do
+    system_command "/usr/bin/open", args: ["-a", "#{appdir}/QuotaBar.app"]
+  end
+
+  caveats <<~EOS
+    QuotaBar runs in the menu bar — look for the bar-chart icon at the top
+    right. There is no Dock icon and no `quotabar` terminal command.
+
+    To open it again later:
+      open -a QuotaBar
+
+    QuotaBar reads the usage your AI CLIs already keep locally. Each one has
+    to be signed in on its own: run `claude` and type /login, or run `codex`,
+    `grok` or `gemini` and sign in there. QuotaBar never signs in for you.
+  EOS
+
   # Everything the app has ever written, so `brew uninstall --zap` leaves
   # nothing behind. Deliberately does NOT touch ~/.claude, ~/.codex, ~/.grok or
   # ~/.gemini — those belong to other tools and were only ever read.
