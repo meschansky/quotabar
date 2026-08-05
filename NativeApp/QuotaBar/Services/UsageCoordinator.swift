@@ -323,6 +323,9 @@ final class UsageCoordinator: ObservableObject {
             // as the raw samples it was derived from. Its failure is isolated:
             // usage recording has already succeeded by this point.
             try? await history.pruneActivityAttribution(olderThan: cutoff)
+            // Spike events expire on the same 14-day clock, and for the same
+            // reason: they are derived from samples that no longer exist.
+            try? await history.pruneSpikeEvents(olderThan: cutoff)
         }
     }
 

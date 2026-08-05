@@ -356,6 +356,176 @@ final class CodexActivityEvidenceSourceTests: XCTestCase {
         XCTAssertEqual(batch.filesOpened, 0)
     }
 
+    // MARK: - Transient session evidence
+
+    func testSessionEvidenceKeepsOnlyABoundedProjectDisplayName() async throws {
+        let long = String(repeating: "a", count: 100)
+        _ = try writeRollout(
+            relative: ".codex/sessions/2026/08/05/rollout-named.jsonl",
+            lines: [sessionMeta("2026-08-05T10:00:00Z",
+                                cwd: "/Users/private/work/\(long)"),
+                    user("2026-08-05T10:01:00Z", text: "Implement the parser")])
+
+        let batch = await CodexActivityEvidenceSource().scan(home: home, since: since)
+
+        let session = try XCTUnwrap(batch.sessions.first)
+        XCTAssertEqual(session.projectName.count,
+                       ActivitySessionEvidence.maximumProjectNameCharacters)
+        XCTAssertEqual(session.projectName, String(long.prefix(80)))
+        XCTAssertEqual(session.provider, .codex)
+        XCTAssertEqual(session.category, .buildEdit)
+        XCTAssertEqual(session.lastActivityAt,
+                       ISO8601.date(from: "2026-08-05T10:01:00Z")!)
+        let rendered = String(describing: batch)
+        XCTAssertFalse(rendered.contains("/Users/private"))
+        XCTAssertFalse(rendered.contains("SENTINEL_SESSION_ID"))
+        XCTAssertFalse(rendered.contains("SENTINEL_INSTRUCTIONS"))
+    }
+
+    func testResetIssuesNewLaunchScopedSessionKeys() async throws {
+        _ = try writeRollout(
+            relative: ".codex/sessions/2026/08/05/rollout-keys.jsonl",
+            lines: [sessionMeta("2026-08-05T10:10:00Z", cwd: "/tmp/fixture-project"),
+                    user("2026-08-05T10:11:00Z", text: "Implement it")])
+        let source = CodexActivityEvidenceSource()
+
+        let firstBatch = await source.scan(home: home, since: since)
+        let first = try XCTUnwrap(firstBatch.sessions.first)
+        await source.reset()
+        let secondBatch = await source.scan(home: home, since: since)
+        let second = try XCTUnwrap(secondBatch.sessions.first)
+
+        XCTAssertEqual(first.projectName, "fixture-project")
+        XCTAssertEqual(second.projectName, "fixture-project")
+        XCTAssertNotEqual(first.sessionKey, second.sessionKey,
+                          "a key must not survive a reset")
+    }
+
+    /// Codex discloses its working directory once, in the opening record. A
+    /// later incremental read sees only new turns, and the session must stay
+    /// attributable to the project it already named.
+    func testTheProjectNameSurvivesAnIncrementalReadThatSeesNoSessionMeta()
+        async throws {
+        let file = try writeRollout(
+            relative: ".codex/sessions/2026/08/05/rollout-incremental.jsonl",
+            lines: [sessionMeta("2026-08-05T10:20:00Z", cwd: "/tmp/stable-project"),
+                    user("2026-08-05T10:21:00Z", text: "Implement it")])
+        let source = CodexActivityEvidenceSource()
+
+        let firstBatch = await source.scan(home: home, since: since)
+        let first = try XCTUnwrap(firstBatch.sessions.first)
+        try append([user("2026-08-05T10:22:00Z", text: "Review it")], to: file)
+        let secondBatch = await source.scan(home: home, since: since)
+        let second = try XCTUnwrap(secondBatch.sessions.first)
+
+        XCTAssertEqual(second.projectName, "stable-project")
+        XCTAssertEqual(first.sessionKey, second.sessionKey)
+        XCTAssertEqual(second.category, .reviewExplain)
+        XCTAssertEqual(second.lastActivityAt,
+                       ISO8601.date(from: "2026-08-05T10:22:00Z")!)
+    }
+
+    func testRolloutsWithoutAUsableWorkingDirectoryEmitNoSession() async throws {
+        _ = try writeRollout(
+            relative: ".codex/sessions/2026/08/05/rollout-missing.jsonl",
+            lines: [user("2026-08-05T10:30:00Z", text: "Implement missing")])
+        _ = try writeRollout(
+            relative: ".codex/sessions/2026/08/05/rollout-nonstring.jsonl",
+            lines: [#"{"timestamp":"2026-08-05T10:31:00Z","type":"session_meta","payload":{"cwd":42}}"#,
+                    user("2026-08-05T10:32:00Z", text: "Implement nonstring")])
+        _ = try writeRollout(
+            relative: ".codex/sessions/2026/08/05/rollout-root.jsonl",
+            lines: [sessionMeta("2026-08-05T10:33:00Z", cwd: "/"),
+                    user("2026-08-05T10:34:00Z", text: "Implement root")])
+        _ = try writeRollout(
+            relative: ".codex/sessions/2026/08/05/rollout-huge.jsonl",
+            lines: [sessionMeta("2026-08-05T10:35:00Z",
+                                cwd: "/" + String(repeating: "b", count: 5_000)),
+                    user("2026-08-05T10:36:00Z", text: "Implement huge")])
+
+        let batch = await CodexActivityEvidenceSource().scan(home: home, since: since)
+
+        XCTAssertTrue(batch.sessions.isEmpty,
+                      "a missing, non-string, empty or oversized cwd is not evidence")
+        XCTAssertEqual(batch.segments.count, 4,
+                       "but the turns themselves are still classified")
+    }
+
+    func testSessionsAreNewestFirstAndCappedWithCursorsAndKeysEvictedTogether()
+        async throws {
+        let base = ISO8601.date(from: "2026-08-05T11:00:00Z")!
+        let count = ActivitySessionEvidence.maximumSessionsPerSource + 5
+        for index in 0..<count {
+            _ = try writeRollout(
+                relative: String(format: ".codex/sessions/2026/08/05/rollout-%02d.jsonl",
+                                 index),
+                lines: [sessionMeta(String(format: "2026-08-05T11:%02d:00Z", index),
+                                    cwd: String(format: "/tmp/project-%02d", index)),
+                        user(String(format: "2026-08-05T11:%02d:30Z", index),
+                             text: "Implement many")],
+                modifiedAt: base.addingTimeInterval(TimeInterval(index)))
+        }
+        let source = CodexActivityEvidenceSource()
+
+        let batch = await source.scan(home: home, since: since)
+        let state = await source.safeState()
+
+        XCTAssertEqual(batch.sessions.count,
+                       ActivitySessionEvidence.maximumSessionsPerSource)
+        XCTAssertEqual(batch.sessions.map(\.lastActivityAt),
+                       batch.sessions.map(\.lastActivityAt).sorted(by: >),
+                       "newest activity first")
+        XCTAssertEqual(state.sessionCount, state.retainedCursorCount,
+                       "sessions are evicted with the same candidate set as cursors")
+    }
+
+    /// A rotated rollout is a different session even though its path did not
+    /// change, so it must not inherit the old session's key or project name.
+    func testFileRotationStartsANewSession() async throws {
+        let file = try writeRollout(
+            relative: ".codex/sessions/2026/08/05/rollout-rotated.jsonl",
+            lines: [sessionMeta("2026-08-05T10:55:00Z", cwd: "/tmp/old-project"),
+                    user("2026-08-05T10:56:00Z", text: "Implement the old")])
+        let source = CodexActivityEvidenceSource()
+
+        let firstBatch = await source.scan(home: home, since: since)
+        let first = try XCTUnwrap(firstBatch.sessions.first)
+        try replace(file, with: [
+            sessionMeta("2026-08-05T10:57:00Z", cwd: "/tmp/new-project"),
+            user("2026-08-05T10:58:00Z", text: "Debug the new"),
+        ])
+        let secondBatch = await source.scan(home: home, since: since)
+        let second = try XCTUnwrap(secondBatch.sessions.first)
+
+        XCTAssertEqual(first.projectName, "old-project")
+        XCTAssertEqual(second.projectName, "new-project")
+        XCTAssertNotEqual(first.sessionKey, second.sessionKey)
+        XCTAssertEqual(secondBatch.sessions.count, 1,
+                       "the replaced generation leaves nothing behind")
+    }
+
+    func testNoRawRolloutValueSurvivesInAnEmittedBatch() async throws {
+        _ = try writeRollout(
+            relative: ".codex/sessions/2026/08/05/rollout-sentinels.jsonl",
+            lines: [
+                sessionMeta("2026-08-05T12:00:00Z",
+                            cwd: "/Users/SENTINEL_USER/work/SENTINEL_PARENT/safe-name"),
+                user("2026-08-05T12:01:00Z", text: "Implement SENTINEL_PROMPT"),
+                #"{"timestamp":"2026-08-05T12:02:00Z","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":\"SENTINEL_COMMAND\"}"}}"#,
+                #"{"timestamp":"2026-08-05T12:03:00Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"SENTINEL_RESPONSE"}]}}"#,
+            ])
+
+        let batch = await CodexActivityEvidenceSource().scan(home: home, since: since)
+
+        XCTAssertEqual(batch.sessions.map(\.projectName), ["safe-name"])
+        let rendered = String(describing: batch)
+        for forbidden in ["SENTINEL_PROMPT", "SENTINEL_RESPONSE", "SENTINEL_COMMAND",
+                          "SENTINEL_SESSION_ID", "SENTINEL_INSTRUCTIONS",
+                          "SENTINEL_USER", "SENTINEL_PARENT", "/Users/", "/work/"] {
+            XCTAssertFalse(rendered.contains(forbidden), "leaked \(forbidden)")
+        }
+    }
+
     // MARK: - Fixtures
 
     private func installSanitizedFixture() throws {
@@ -408,6 +578,13 @@ final class CodexActivityEvidenceSourceTests: XCTestCase {
 
     private func user(_ timestamp: String, text: String) -> String {
         #"{"timestamp":"\#(timestamp)","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":\#(quoted(text))}]}}"#
+    }
+
+    /// A rollout opens with `session_meta`, which is where Codex discloses its
+    /// working directory. `cwd` is interpolated raw so a test can prove exactly
+    /// what survives decoding; `id` and `instructions` must stay ignored.
+    private func sessionMeta(_ timestamp: String, cwd: String) -> String {
+        #"{"timestamp":"\#(timestamp)","type":"session_meta","payload":{"id":"SENTINEL_SESSION_ID","cwd":\#(quoted(cwd)),"instructions":"SENTINEL_INSTRUCTIONS"}}"#
     }
 
     private func call(_ timestamp: String, name: String) -> String {

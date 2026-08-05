@@ -1,5 +1,11 @@
 import Foundation
 
+enum HistoryStoreError: Error, Equatable {
+    /// A `PersistedSpikeEvent` carried a non-finite or negative numeric
+    /// field. Rejected before any SQLite statement runs.
+    case invalidSpikeEvent
+}
+
 /// The usage history: raw samples that expire, and period peaks that do not.
 ///
 /// An actor because SQLite work must stay off the main thread and off each
@@ -54,6 +60,27 @@ actor HistoryStore {
 
         CREATE INDEX IF NOT EXISTS activity_by_window
           ON activity_attribution (provider, label, resets_at, interval_start);
+
+        CREATE TABLE IF NOT EXISTS spike_events (
+          event_id TEXT PRIMARY KEY,
+          provider TEXT NOT NULL,
+          label TEXT NOT NULL,
+          resets_at REAL NOT NULL DEFAULT 0,
+          started_at REAL NOT NULL,
+          last_seen_at REAL NOT NULL,
+          ended_at REAL,
+          observed_rate REAL NOT NULL,
+          baseline_median_rate REAL NOT NULL,
+          baseline_p90_rate REAL NOT NULL,
+          multiplier REAL NOT NULL,
+          consumed_percent REAL NOT NULL,
+          phase TEXT NOT NULL,
+          user_action TEXT NOT NULL,
+          remind_at REAL
+        );
+
+        CREATE INDEX IF NOT EXISTS spike_events_by_window
+          ON spike_events (provider, label, resets_at, last_seen_at);
         """
 
     init(database: SQLiteDatabase) throws {
@@ -207,6 +234,15 @@ actor HistoryStore {
             ActivityAttributionSlice(
                 intervalStart: Date(timeIntervalSince1970: row.double(0)),
                 intervalEnd: Date(timeIntervalSince1970: row.double(1)),
+                // INVARIANT: the key carries the caller's live `resetsAt`, never
+                // a value decoded from `resets_at`. `resets_at` is matched in SQL
+                // but deliberately not selected — a live `Date` does not survive
+                // a `timeIntervalSince1970` round trip as an equal value (about
+                // half do not; the reference-date/epoch offset rounds), and
+                // `ActivityAttributionEngine.reconcile` compares these keys
+                // against one built from the live snapshot. Decoding the column
+                // here would make every comparison fail for half of all real
+                // windows, silently, with no error and no rows.
                 window: ActivityWindowKey(provider: provider, label: label,
                                           resetsAt: resetsAt),
                 category: ActivityCategory(rawValue: row.string(2)) ?? .unclassified,
@@ -229,6 +265,108 @@ actor HistoryStore {
 
     func pruneActivityAttribution(olderThan cutoff: Date) throws {
         try database.run("DELETE FROM activity_attribution WHERE interval_end < ?",
+                         [.double(cutoff.timeIntervalSince1970)])
+    }
+
+    // MARK: - Spike Guard events
+
+    /// Inserts or, keyed on `event_id`, updates one aggregate spike event.
+    /// Rejects any non-finite or negative numeric field before opening a
+    /// transaction — an invalid call writes nothing and leaves any existing
+    /// row for this `event_id` untouched.
+    func upsertSpikeEvent(_ event: PersistedSpikeEvent) throws {
+        let numbers = [event.observedRate, event.baselineMedianRate, event.baselineP90Rate,
+                       event.multiplier, event.consumedPercent]
+        guard numbers.allSatisfy({ $0.isFinite && $0 >= 0 }) else {
+            throw HistoryStoreError.invalidSpikeEvent
+        }
+        try database.run(
+            """
+            INSERT INTO spike_events
+              (event_id, provider, label, resets_at, started_at, last_seen_at, ended_at,
+               observed_rate, baseline_median_rate, baseline_p90_rate, multiplier,
+               consumed_percent, phase, user_action, remind_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (event_id) DO UPDATE SET
+              provider = excluded.provider, label = excluded.label,
+              resets_at = excluded.resets_at, started_at = excluded.started_at,
+              last_seen_at = excluded.last_seen_at, ended_at = excluded.ended_at,
+              observed_rate = excluded.observed_rate,
+              baseline_median_rate = excluded.baseline_median_rate,
+              baseline_p90_rate = excluded.baseline_p90_rate,
+              multiplier = excluded.multiplier, consumed_percent = excluded.consumed_percent,
+              phase = excluded.phase, user_action = excluded.user_action,
+              remind_at = excluded.remind_at
+            """,
+            [.text(event.eventID.uuidString), .text(event.key.provider.rawValue),
+             .text(event.key.label),
+             // The column is NOT NULL, so "no reset time" is stored as 0
+             // and mapped back to nil on read — same convention as `samples`.
+             .double(event.key.resetsAt?.timeIntervalSince1970 ?? 0),
+             .double(event.startedAt.timeIntervalSince1970),
+             .double(event.lastSeenAt.timeIntervalSince1970),
+             .date(event.endedAt),
+             .double(event.observedRate), .double(event.baselineMedianRate),
+             .double(event.baselineP90Rate), .double(event.multiplier),
+             .double(event.consumedPercent), .text(event.phase.rawValue),
+             .text(event.userAction.rawValue), .date(event.remindAt)]
+        )
+    }
+
+    /// Every event still open, oldest `started_at` first.
+    func activeSpikeEvents() throws -> [PersistedSpikeEvent] {
+        try database.query(
+            """
+            SELECT event_id, provider, label, resets_at, started_at, last_seen_at, ended_at,
+                   observed_rate, baseline_median_rate, baseline_p90_rate, multiplier,
+                   consumed_percent, phase, user_action, remind_at
+              FROM spike_events
+             WHERE ended_at IS NULL
+             ORDER BY started_at ASC
+            """
+        ) { row in
+            let resetsAt = row.double(3)
+            return PersistedSpikeEvent(
+                eventID: UUID(uuidString: row.string(0)) ?? UUID(),
+                key: SpikeWindowKey(
+                    provider: ProviderID(caseInsensitive: row.string(1)) ?? .claude,
+                    label: row.string(2),
+                    resetsAt: resetsAt == 0 ? nil : Date(timeIntervalSince1970: resetsAt)),
+                startedAt: Date(timeIntervalSince1970: row.double(4)),
+                lastSeenAt: Date(timeIntervalSince1970: row.double(5)),
+                endedAt: row.isNull(6) ? nil : Date(timeIntervalSince1970: row.double(6)),
+                observedRate: row.double(7),
+                baselineMedianRate: row.double(8),
+                baselineP90Rate: row.double(9),
+                multiplier: row.double(10),
+                consumedPercent: row.double(11),
+                phase: SpikeGuardPhase(rawValue: row.string(12)) ?? .unavailable,
+                userAction: SpikeGuardUserAction(rawValue: row.string(13)) ?? .none,
+                remindAt: row.isNull(14) ? nil : Date(timeIntervalSince1970: row.double(14)))
+        }
+    }
+
+    /// Records the user's response to one event without touching its
+    /// measured fields.
+    func setSpikeEventAction(eventID: UUID, action: SpikeGuardUserAction,
+                             remindAt: Date?) throws {
+        try database.run(
+            "UPDATE spike_events SET user_action = ?, remind_at = ? WHERE event_id = ?",
+            [.text(action.rawValue), .date(remindAt), .text(eventID.uuidString)])
+    }
+
+    /// Marks one event closed so it drops out of `activeSpikeEvents()`.
+    func endSpikeEvent(eventID: UUID, endedAt: Date) throws {
+        try database.run("UPDATE spike_events SET ended_at = ? WHERE event_id = ?",
+                         [.date(endedAt), .text(eventID.uuidString)])
+    }
+
+    func clearSpikeEvents() throws {
+        try database.execute("DELETE FROM spike_events")
+    }
+
+    func pruneSpikeEvents(olderThan cutoff: Date) throws {
+        try database.run("DELETE FROM spike_events WHERE last_seen_at < ?",
                          [.double(cutoff.timeIntervalSince1970)])
     }
 

@@ -12,11 +12,27 @@ actor ClaudeActivityEvidenceSource: ActivityEvidenceSource {
     struct SafeStateSummary: Equatable, Sendable {
         let pendingSegmentCount: Int
         let retainedCursorCount: Int
+        /// Retained transient sessions. A count only — never a name or key.
+        var sessionCount = 0
     }
 
     private let reader: IncrementalActivityJSONLReader
     private let classifier: ActivityClassifier
     private var pending: [String: PendingSafeSegment] = [:]
+    /// Transient, in-memory session evidence per retained file. Cleared by
+    /// `reset()` and evicted with the bounded candidate set, exactly like the
+    /// reader's cursors. Never persisted, logged, exported, or copied.
+    private var sessions: [String: SessionState] = [:]
+    private var sessionKeys = ActivitySessionKeyRegistry()
+
+    /// The bounded facts needed to name a likely contributor: a display name,
+    /// when the user last really spoke, and what that turn was about.
+    private struct SessionState: Sendable {
+        var projectName: String
+        var lastActivityAt: Date
+        var category: ActivityCategory
+        var confidence: ActivityConfidence
+    }
 
     private struct PendingSafeSegment: Sendable {
         var startedAt: Date
@@ -64,6 +80,8 @@ actor ClaudeActivityEvidenceSource: ActivityEvidenceSource {
         let candidateKeys = Set(candidates.map { Self.key(for: $0.url) })
         await reader.retainOnly(candidates.map(\.url))
         pending = pending.filter { candidateKeys.contains($0.key) }
+        sessions = sessions.filter { candidateKeys.contains($0.key) }
+        sessionKeys.retainOnly(candidateKeys)
 
         var batch = ActivityEvidenceBatch()
         let decoder = JSONDecoder()
@@ -89,6 +107,11 @@ actor ClaudeActivityEvidenceSource: ActivityEvidenceSource {
             batch.bytesRead += result.bytesRead
             if result.generationChanged {
                 pending.removeValue(forKey: key)
+                // A rotated or replaced file is a different session even though
+                // the path is unchanged: drop what the old one disclosed so the
+                // new one is issued its own key rather than inheriting one.
+                sessions.removeValue(forKey: key)
+                sessionKeys.remove(key)
             }
 
             switch result.outcome {
@@ -105,6 +128,10 @@ actor ClaudeActivityEvidenceSource: ActivityEvidenceSource {
             var safe = pending[key]
             var safeWasUpdated = false
             var emittedForFile = 0
+            // Scan-local only: the newest project display name this file
+            // disclosed. The working directory it came from is already gone —
+            // the decoder converted it and kept no path.
+            var observedProject: String?
 
             for line in result.lines {
                 guard let record = try? decoder.decode(ClaudeActivityRecord.self, from: line)
@@ -118,7 +145,8 @@ actor ClaudeActivityEvidenceSource: ActivityEvidenceSource {
                     continue
                 case .unsupported:
                     batch.linesSkipped += 1
-                case let .user(timestamp, userText):
+                case let .user(timestamp, userText, projectName):
+                    if let projectName { observedProject = projectName }
                     if var current = raw {
                         let classified = finalize(&current)
                         append(classified.evidence, to: &batch,
@@ -143,7 +171,8 @@ actor ClaudeActivityEvidenceSource: ActivityEvidenceSource {
                     safe = nil
                     safeWasUpdated = false
 
-                case let .assistant(timestamp, usage, toolNames):
+                case let .assistant(timestamp, usage, toolNames, projectName):
+                    if let projectName { observedProject = projectName }
                     if var current = raw {
                         current.lastObservedAt = max(current.lastObservedAt, timestamp)
                         Self.absorb(usage, weight: &current.usageWeight,
@@ -178,13 +207,54 @@ actor ClaudeActivityEvidenceSource: ActivityEvidenceSource {
             } else {
                 pending.removeValue(forKey: key)
             }
+            updateSession(key: key, project: observedProject)
         }
 
+        batch.sessions = emittedSessions()
         return batch
+    }
+
+    /// Records what this file's newest real user turn says about its session.
+    /// A file whose scan produced no turn keeps whatever it last disclosed, so
+    /// an idle session stays visible until its file leaves the candidate set.
+    private func updateSession(key: String, project: String?) {
+        guard let segment = pending[key] else { return }
+        guard let name = project ?? sessions[key]?.projectName else { return }
+        sessions[key] = SessionState(
+            projectName: name,
+            lastActivityAt: segment.startedAt,
+            category: segment.classification.category,
+            confidence: segment.classification.confidence)
+    }
+
+    /// Newest activity first, then by key for a stable order, capped. The map
+    /// key is a path and never leaves this type: only the issued number does.
+    private func emittedSessions() -> [ActivitySessionEvidence] {
+        var emitted: [ActivitySessionEvidence] = []
+        emitted.reserveCapacity(sessions.count)
+        for (path, state) in sessions {
+            emitted.append(ActivitySessionEvidence(
+                provider: provider,
+                sessionKey: sessionKeys.key(forPath: path),
+                projectName: state.projectName,
+                lastActivityAt: state.lastActivityAt,
+                category: state.category,
+                confidence: state.confidence))
+        }
+        emitted.sort { lhs, rhs in
+            if lhs.lastActivityAt != rhs.lastActivityAt {
+                return lhs.lastActivityAt > rhs.lastActivityAt
+            }
+            return lhs.sessionKey < rhs.sessionKey
+        }
+        return Array(emitted.prefix(
+            ActivitySessionEvidence.maximumSessionsPerSource))
     }
 
     func reset() async {
         pending.removeAll(keepingCapacity: false)
+        sessions.removeAll(keepingCapacity: false)
+        sessionKeys.reset()
         await reader.reset()
     }
 
@@ -192,7 +262,8 @@ actor ClaudeActivityEvidenceSource: ActivityEvidenceSource {
     /// bounded without exposing paths, offsets, identities, or source content.
     func safeState() async -> SafeStateSummary {
         SafeStateSummary(pendingSegmentCount: pending.count,
-                         retainedCursorCount: await reader.retainedCursorCount())
+                         retainedCursorCount: await reader.retainedCursorCount(),
+                         sessionCount: sessions.count)
     }
 
     /// Claude tool names are permitted activity signals, but a hostile record
@@ -293,8 +364,11 @@ actor ClaudeActivityEvidenceSource: ActivityEvidenceSource {
 
 private struct ClaudeActivityRecord: Decodable {
     enum Payload {
-        case user(timestamp: Date, text: String)
-        case assistant(timestamp: Date, usage: ClaudeUsageUpdate, toolNames: [String])
+        /// `projectName` is already bounded: the decoder converts the record's
+        /// working directory the moment it reads it and keeps no path.
+        case user(timestamp: Date, text: String, projectName: String?)
+        case assistant(timestamp: Date, usage: ClaudeUsageUpdate,
+                       toolNames: [String], projectName: String?)
         case ignored
         case unsupported
     }
@@ -302,7 +376,7 @@ private struct ClaudeActivityRecord: Decodable {
     let payload: Payload
 
     private enum CodingKeys: String, CodingKey {
-        case type, timestamp, isMeta, isSidechain, message
+        case type, timestamp, isMeta, isSidechain, message, cwd
     }
 
     init(from decoder: Decoder) throws {
@@ -330,6 +404,12 @@ private struct ClaudeActivityRecord: Decodable {
             return
         }
 
+        // The only new field this feature reads. A non-string `cwd` yields nil
+        // rather than failing the record, because the working directory is
+        // supporting evidence and never a reason to drop a real user turn.
+        let projectName = ActivitySessionEvidence.safeProjectDisplayName(
+            try? container.decode(String.self, forKey: .cwd))
+
         if type == "user" {
             guard let message = try? container.decode(ClaudeActivityUserMessage.self,
                                                       forKey: .message),
@@ -338,7 +418,8 @@ private struct ClaudeActivityRecord: Decodable {
                 payload = .unsupported
                 return
             }
-            payload = .user(timestamp: timestamp, text: text)
+            payload = .user(timestamp: timestamp, text: text,
+                            projectName: projectName)
         } else {
             guard let message = try? container.decode(ClaudeActivityAssistantMessage.self,
                                                       forKey: .message)
@@ -348,7 +429,8 @@ private struct ClaudeActivityRecord: Decodable {
             }
             payload = .assistant(timestamp: timestamp,
                                  usage: message.usage,
-                                 toolNames: message.toolNames)
+                                 toolNames: message.toolNames,
+                                 projectName: projectName)
         }
     }
 

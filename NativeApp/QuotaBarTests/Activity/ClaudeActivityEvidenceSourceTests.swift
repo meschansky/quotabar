@@ -4,6 +4,7 @@ import XCTest
 
 final class ClaudeActivityEvidenceSourceTests: XCTestCase {
     private let since = ISO8601.date(from: "2026-08-05T00:00:00Z")!
+    private let source = ClaudeActivityEvidenceSource()
     private var home: URL!
 
     override func setUpWithError() throws {
@@ -380,6 +381,199 @@ final class ClaudeActivityEvidenceSourceTests: XCTestCase {
         XCTAssertEqual(batch.filesOpened, 0)
     }
 
+    // MARK: - Transient session evidence
+
+    /// The whole point of this evidence: a name a person recognises, with the
+    /// path it came from already gone by the time the batch exists.
+    func testSessionEvidenceKeepsOnlyABoundedProjectDisplayName() async throws {
+        let long = String(repeating: "a", count: 100)
+        _ = try writeSession(
+            relative: ".claude/projects/-fixture/named.jsonl",
+            lines: [user("2026-08-05T10:00:00Z", content: #""Implement the parser""#,
+                         cwd: "/Users/private/work/\(long)")])
+
+        let batch = await ClaudeActivityEvidenceSource().scan(home: home, since: since)
+
+        let session = try XCTUnwrap(batch.sessions.first)
+        XCTAssertEqual(session.projectName.count,
+                       ActivitySessionEvidence.maximumProjectNameCharacters)
+        XCTAssertEqual(session.projectName, String(long.prefix(80)))
+        XCTAssertEqual(session.provider, .claude)
+        XCTAssertEqual(session.category, .buildEdit)
+        XCTAssertEqual(session.lastActivityAt,
+                       ISO8601.date(from: "2026-08-05T10:00:00Z")!)
+        let rendered = String(describing: batch)
+        XCTAssertFalse(rendered.contains("/Users/private"))
+        XCTAssertFalse(rendered.contains("/Users"))
+        XCTAssertFalse(rendered.contains("Implement the parser"))
+    }
+
+    func testResetIssuesNewLaunchScopedSessionKeys() async throws {
+        _ = try writeSession(
+            relative: ".claude/projects/-fixture/keys.jsonl",
+            lines: [user("2026-08-05T10:10:00Z", content: #""Implement it""#,
+                         cwd: "/tmp/fixture-project")])
+        let source = ClaudeActivityEvidenceSource()
+
+        let firstBatch = await source.scan(home: home, since: since)
+        let first = try XCTUnwrap(firstBatch.sessions.first)
+        await source.reset()
+        let secondBatch = await source.scan(home: home, since: since)
+        let second = try XCTUnwrap(secondBatch.sessions.first)
+
+        XCTAssertEqual(first.projectName, "fixture-project")
+        XCTAssertEqual(second.projectName, "fixture-project")
+        XCTAssertNotEqual(first.sessionKey, second.sessionKey,
+                          "a key must not survive a reset")
+    }
+
+    /// A session key is stable only while the file stays in the candidate set.
+    func testSessionKeyIsStableAcrossIncrementalScansOfTheSameFile() async throws {
+        let file = try writeSession(
+            relative: ".claude/projects/-fixture/stable.jsonl",
+            lines: [user("2026-08-05T10:20:00Z", content: #""Implement it""#,
+                         cwd: "/tmp/stable-project")])
+        let source = ClaudeActivityEvidenceSource()
+
+        let firstBatch = await source.scan(home: home, since: since)
+        let first = try XCTUnwrap(firstBatch.sessions.first)
+        try append([user("2026-08-05T10:21:00Z", content: #""Review it""#,
+                         cwd: "/tmp/stable-project")], to: file)
+        let secondBatch = await source.scan(home: home, since: since)
+        let second = try XCTUnwrap(secondBatch.sessions.first)
+
+        XCTAssertEqual(first.sessionKey, second.sessionKey)
+        XCTAssertEqual(second.category, .reviewExplain,
+                       "the newest real user turn decides the category")
+        XCTAssertEqual(second.lastActivityAt,
+                       ISO8601.date(from: "2026-08-05T10:21:00Z")!)
+    }
+
+    /// An unchanged file returns no new records, and the session it already
+    /// disclosed must stay visible rather than disappearing every other scan.
+    func testAnUnchangedFileKeepsReportingItsSession() async throws {
+        _ = try writeSession(
+            relative: ".claude/projects/-fixture/idle.jsonl",
+            lines: [user("2026-08-05T10:30:00Z", content: #""Implement it""#,
+                         cwd: "/tmp/idle-project")])
+        let source = ClaudeActivityEvidenceSource()
+
+        _ = await source.scan(home: home, since: since)
+        let unchanged = await source.scan(home: home, since: since)
+
+        XCTAssertEqual(unchanged.filesOpened, 0)
+        XCTAssertEqual(unchanged.sessions.map(\.projectName), ["idle-project"])
+    }
+
+    func testRecordsWithoutAUsableWorkingDirectoryEmitNoSession() async throws {
+        _ = try writeSession(
+            relative: ".claude/projects/-fixture/missing.jsonl",
+            lines: [user("2026-08-05T10:40:00Z", content: #""Implement missing""#)])
+        _ = try writeSession(
+            relative: ".claude/projects/-fixture/nonstring.jsonl",
+            lines: [#"{"type":"user","timestamp":"2026-08-05T10:41:00Z","cwd":42,"message":{"content":"Implement nonstring"}}"#])
+        _ = try writeSession(
+            relative: ".claude/projects/-fixture/root.jsonl",
+            lines: [user("2026-08-05T10:42:00Z", content: #""Implement root""#,
+                         cwd: "/")])
+        _ = try writeSession(
+            relative: ".claude/projects/-fixture/huge.jsonl",
+            lines: [user("2026-08-05T10:43:00Z", content: #""Implement huge""#,
+                         cwd: "/" + String(repeating: "b", count: 5_000))])
+
+        let batch = await ClaudeActivityEvidenceSource().scan(home: home, since: since)
+
+        XCTAssertTrue(batch.sessions.isEmpty,
+                      "a missing, non-string, empty or oversized cwd is not evidence")
+        XCTAssertEqual(batch.segments.count, 4,
+                       "but the turns themselves are still classified")
+    }
+
+    func testControlCharactersAreStrippedFromTheDisplayName() async throws {
+        _ = try writeSession(
+            relative: ".claude/projects/-fixture/control.jsonl",
+            lines: [user("2026-08-05T10:50:00Z", content: #""Implement control""#,
+                         cwd: "/tmp/we\u{202E}ird\u{0007}name")])
+
+        let batch = await ClaudeActivityEvidenceSource().scan(home: home, since: since)
+
+        XCTAssertEqual(batch.sessions.first?.projectName, "weirdname")
+    }
+
+    func testSessionsAreNewestFirstAndCappedWithCursorsAndKeysEvictedTogether()
+        async throws {
+        let base = ISO8601.date(from: "2026-08-05T11:00:00Z")!
+        let count = ActivitySessionEvidence.maximumSessionsPerSource + 5
+        for index in 0..<count {
+            _ = try writeSession(
+                relative: String(format: ".claude/projects/-fixture/many-%02d.jsonl", index),
+                lines: [user(String(format: "2026-08-05T11:%02d:00Z", index),
+                             content: #""Implement many""#,
+                             cwd: String(format: "/tmp/project-%02d", index))],
+                modifiedAt: base.addingTimeInterval(TimeInterval(index)))
+        }
+        let source = ClaudeActivityEvidenceSource()
+
+        let batch = await source.scan(home: home, since: since)
+        let state = await source.safeState()
+
+        XCTAssertEqual(batch.sessions.count,
+                       ActivitySessionEvidence.maximumSessionsPerSource)
+        XCTAssertEqual(batch.sessions.map(\.lastActivityAt),
+                       batch.sessions.map(\.lastActivityAt)
+                           .sorted(by: >), "newest activity first")
+        XCTAssertLessThanOrEqual(state.sessionCount,
+                                 ActivityAttributionLimits.candidateFilesPerSource)
+        XCTAssertEqual(state.sessionCount, state.retainedCursorCount,
+                       "sessions are evicted with the same candidate set as cursors")
+    }
+
+    /// A rotated file is a different session even though its path did not
+    /// change, so it must not inherit the old session's key or project name.
+    func testFileRotationStartsANewSession() async throws {
+        let file = try writeSession(
+            relative: ".claude/projects/-fixture/rotated.jsonl",
+            lines: [user("2026-08-05T10:55:00Z", content: #""Implement the old""#,
+                         cwd: "/tmp/old-project")])
+        let source = ClaudeActivityEvidenceSource()
+
+        let firstBatch = await source.scan(home: home, since: since)
+        let first = try XCTUnwrap(firstBatch.sessions.first)
+        try replace(file, with: [user("2026-08-05T10:56:00Z",
+                                      content: #""Debug the new""#,
+                                      cwd: "/tmp/new-project")])
+        let secondBatch = await source.scan(home: home, since: since)
+        let second = try XCTUnwrap(secondBatch.sessions.first)
+
+        XCTAssertEqual(first.projectName, "old-project")
+        XCTAssertEqual(second.projectName, "new-project")
+        XCTAssertNotEqual(first.sessionKey, second.sessionKey)
+        XCTAssertEqual(secondBatch.sessions.count, 1,
+                       "the replaced generation leaves nothing behind")
+    }
+
+    /// The reflection proof: nothing a transcript said may survive in the batch.
+    func testNoRawTranscriptValueSurvivesInAnEmittedBatch() async throws {
+        _ = try writeSession(
+            relative: ".claude/projects/-fixture/sentinels.jsonl",
+            lines: [
+                user("2026-08-05T12:00:00Z",
+                     content: quoted("Implement SENTINEL_PROMPT"),
+                     cwd: "/Users/SENTINEL_USER/work/SENTINEL_PARENT/safe-name"),
+                assistant("2026-08-05T12:01:00Z", usage: #""input_tokens":3"#,
+                          blocks: #"[{"type":"text","text":"SENTINEL_RESPONSE"},{"type":"tool_use","name":"Edit","input":{"cmd":"SENTINEL_TOOL_INPUT"}}]"#),
+            ])
+
+        let batch = await ClaudeActivityEvidenceSource().scan(home: home, since: since)
+
+        XCTAssertEqual(batch.sessions.map(\.projectName), ["safe-name"])
+        let rendered = String(describing: batch)
+        for forbidden in ["SENTINEL_PROMPT", "SENTINEL_RESPONSE", "SENTINEL_TOOL_INPUT",
+                          "SENTINEL_USER", "SENTINEL_PARENT", "/Users/", "/work/"] {
+            XCTAssertFalse(rendered.contains(forbidden), "leaked \(forbidden)")
+        }
+    }
+
     // MARK: - Fixtures
 
     private func installSanitizedFixture() throws {
@@ -433,6 +627,13 @@ final class ClaudeActivityEvidenceSourceTests: XCTestCase {
 
     private func user(_ timestamp: String, content: String) -> String {
         #"{"type":"user","timestamp":"\#(timestamp)","message":{"content":\#(content)}}"#
+    }
+
+    /// A real Claude record carries the session's working directory at the top
+    /// level. `cwd` is interpolated raw so a test can prove exactly what
+    /// survives decoding.
+    private func user(_ timestamp: String, content: String, cwd: String) -> String {
+        #"{"type":"user","timestamp":"\#(timestamp)","cwd":\#(quoted(cwd)),"message":{"content":\#(content)}}"#
     }
 
     private func assistant(_ timestamp: String, usage: String, blocks: String) -> String {

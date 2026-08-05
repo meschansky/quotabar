@@ -3,15 +3,106 @@ import Darwin
 
 /// Safe, aggregate-only evidence produced from local provider activity.
 ///
-/// This type intentionally has no raw text, paths, record identifiers, or session
-/// identifiers. Raw JSONL bytes are consumed by a source's immediate parser and
-/// must not outlive that scan.
+/// This type intentionally has no raw text, paths, record identifiers, or vendor
+/// session identifiers. Raw JSONL bytes are consumed by a source's immediate
+/// parser and must not outlive that scan.
 struct ActivityEvidenceBatch: Equatable, Sendable {
     var segments: [ActivitySegmentEvidence] = []
+    /// TRANSIENT, IN-MEMORY ONLY.
+    ///
+    /// These values are FORBIDDEN from persistence (SQLite, UserDefaults, or any
+    /// file), logging, diagnostics exports, notification bodies, and the
+    /// clipboard. They exist solely to name a likely spike contributor inside the
+    /// running process and must die with the batch that carried them.
+    var sessions: [ActivitySessionEvidence] = []
     var filesOpened = 0
     var linesSkipped = 0
     var bytesRead = 0
     var succeeded = true
+}
+
+/// One transient hint about which project a currently live session belongs to.
+///
+/// TRANSIENT, IN-MEMORY ONLY — see `ActivityEvidenceBatch.sessions`. Never
+/// persist, log, export, notify, or copy these values.
+///
+/// `projectName` is only the final path component of a session's working
+/// directory, stripped of control scalars and capped at
+/// `maximumProjectNameCharacters`. No full path is ever retained. `sessionKey`
+/// is an opaque launch-scoped number with no relationship to any vendor session
+/// identifier, file path, or inode, and it is not stable across app launches.
+struct ActivitySessionEvidence: Equatable, Sendable {
+    let provider: ProviderID
+    let sessionKey: UInt64
+    let projectName: String
+    let lastActivityAt: Date
+    let category: ActivityCategory
+    let confidence: ActivityConfidence
+
+    /// The most sessions any one source may report in a single batch.
+    static let maximumSessionsPerSource = 40
+    static let maximumProjectNameCharacters = 80
+    /// A working directory longer than this is not a path a person typed; it is
+    /// a hostile or corrupt record, and it is rejected rather than trimmed.
+    static let maximumProjectPathBytes = 4_096
+
+    /// Converts a working directory to a bounded display name at the moment it
+    /// is decoded, so the full path is never stored, returned, or logged.
+    ///
+    /// The brief specifies `Unicode.Scalar.Properties.isControl`, which does not
+    /// exist in Swift; `CharacterSet.controlCharacters` is the equivalent and
+    /// additionally removes format scalars such as bidi overrides, which would
+    /// otherwise let a directory name reorder surrounding UI text.
+    static func safeProjectDisplayName(_ cwd: String?) -> String? {
+        guard let cwd, !cwd.isEmpty, cwd.utf8.count <= maximumProjectPathBytes
+        else { return nil }
+        let name = URL(fileURLWithPath: cwd).lastPathComponent
+            .unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }
+            .map(String.init).joined()
+        let bounded = String(name.prefix(maximumProjectNameCharacters))
+            .trimmingCharacters(in: .whitespaces)
+        // `URL(fileURLWithPath: "/").lastPathComponent` is "/" — a separator is
+        // not a project a person would recognise, so it is no evidence at all.
+        guard !bounded.isEmpty, !bounded.contains("/") else { return nil }
+        return bounded
+    }
+}
+
+/// Launch-scoped path-to-key registry for transient session evidence.
+///
+/// The path is a lookup key only: it never leaves this type and is never part of
+/// an emitted key. Keys start at a randomized offset and only ever increase, so
+/// they carry no information about how many sessions exist, cannot be correlated
+/// across launches, and are never reused after an eviction or a reset.
+///
+/// Intended to be held by an actor, which is what confines it.
+struct ActivitySessionKeyRegistry {
+    private var keys: [String: UInt64] = [:]
+    private var next = UInt64.random(in: 1...UInt64(UInt32.max))
+
+    mutating func key(forPath path: String) -> UInt64 {
+        if let existing = keys[path] { return existing }
+        next &+= 1
+        keys[path] = next
+        return next
+    }
+
+    /// Keeps the registry aligned with the adapter's bounded candidate set.
+    /// An evicted path that later re-enters is a new session and gets a new key.
+    mutating func retainOnly(_ paths: Set<String>) {
+        keys = keys.filter { paths.contains($0.key) }
+    }
+
+    mutating func remove(_ path: String) {
+        keys.removeValue(forKey: path)
+    }
+
+    mutating func reset() {
+        keys.removeAll(keepingCapacity: false)
+        // Advancing rather than re-randomizing guarantees that keys issued
+        // before a reset can never be issued again after one.
+        next &+= UInt64.random(in: 1...UInt64(UInt32.max))
+    }
 }
 
 protocol ActivityEvidenceSource: Sendable {

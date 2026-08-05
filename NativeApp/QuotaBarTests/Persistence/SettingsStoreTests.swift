@@ -148,6 +148,47 @@ final class SettingsStoreTests: XCTestCase {
                        true)
     }
 
+    func testSpikeGuardConsentDefaultsOffAndDoesNotChangeOtherConsents() throws {
+        let (settings, defaults, suiteName) = try isolatedStore()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        XCTAssertFalse(settings.spikeGuardEnabled)
+        settings.spikeGuardEnabled = true
+        XCTAssertFalse(settings.activityBreakdownEnabled)
+        XCTAssertFalse(settings.sessionEvidenceEnabled)
+        XCTAssertFalse(settings.continuityEnabled)
+        XCTAssertFalse(settings.alertsEnabled)
+
+        let reloaded = SettingsStore(defaults: defaults)
+        XCTAssertTrue(reloaded.spikeGuardEnabled)
+        // The consent is a bare flag: no window, project, or rate value may
+        // ride along with it.
+        XCTAssertEqual(defaults.object(forKey: "spikeGuardEnabled") as? Bool, true)
+    }
+
+    /// The toggle has to redraw the UI that owns it, and turning the other
+    /// consents on must never turn this one on behind the user's back.
+    func testSpikeGuardConsentPublishesAndStaysOffWhenOtherConsentsAreGranted()
+        throws {
+        let (settings, defaults, suiteName) = try isolatedStore()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let changed = expectation(description: "spike guard consent changed")
+        let cancellable = settings.objectWillChange.sink { changed.fulfill() }
+
+        settings.spikeGuardEnabled = true
+        wait(for: [changed], timeout: 0.1)
+        withExtendedLifetime(cancellable) {}
+
+        let other = SettingsStore(defaults: try XCTUnwrap(
+            UserDefaults(suiteName: "\(suiteName)-other")))
+        defer { defaults.removePersistentDomain(forName: "\(suiteName)-other") }
+        other.activityBreakdownEnabled = true
+        other.sessionEvidenceEnabled = true
+        other.continuityEnabled = true
+        other.alertsEnabled = true
+        XCTAssertFalse(other.spikeGuardEnabled)
+    }
+
     func testLegacyDefaultsCompatibilityForContinuity() throws {
         let suiteName = "SettingsStoreTests-legacy-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))

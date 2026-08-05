@@ -18,6 +18,11 @@ final class AppEnvironment: ObservableObject {
     let continuity: ContinuityCoordinator
     let handoffActions: HandoffActionService
     let activity: ActivityAttributionCoordinator
+    let spikeGuard: SpikeGuardCoordinator
+    /// The single owner of the local evidence sources. One scan per refresh
+    /// feeds every consumer, because the sources are incremental readers and
+    /// the second scanner of a refresh would find nothing left to read.
+    let activityEvidence: LocalActivityEvidenceCoordinator
 
     /// Set when the database could not be opened at all, so the UI can say so
     /// instead of showing an empty dashboard that never fills.
@@ -89,16 +94,17 @@ final class AppEnvironment: ObservableObject {
             notifications: notifications)
         self.continuity = ContinuityCoordinator(relayStore: settings)
         self.handoffActions = HandoffActionService()
-        self.activity = activitySources.map {
-            ActivityAttributionCoordinator(sources: $0, history: store,
-                                           settings: settings, home: homeDirectory)
-        } ?? ActivityAttributionCoordinator(history: store, settings: settings,
-                                            home: homeDirectory)
+        self.activity = ActivityAttributionCoordinator(history: store,
+                                                       settings: settings)
+        self.spikeGuard = SpikeGuardCoordinator(history: store, settings: settings)
+        self.activityEvidence = activitySources.map {
+            LocalActivityEvidenceCoordinator(sources: $0, home: homeDirectory)
+        } ?? LocalActivityEvidenceCoordinator(home: homeDirectory)
         self.coordinator.observeRefreshes { [weak self] states in
             guard let self else { return }
             self.connectionStates = states
             await self.refreshContinuity()
-            await self.refreshActivity()
+            await self.refreshLocalInsights()
         }
     }
 
@@ -159,25 +165,69 @@ final class AppEnvironment: ObservableObject {
         await refreshContext()
     }
 
-    /// Recomputes activity attribution from the coordinator's current
-    /// snapshots. Off by default and gated inside the activity coordinator, so
-    /// this is a no-op — never a scan — until the user opts in.
+    /// Whether anything still needs the local evidence sources. Read *after*
+    /// a consent has been written, never before: a stale read here would scan
+    /// for a feature the user has just turned off.
+    private var wantsLocalEvidence: Bool {
+        settings.activityBreakdownEnabled || settings.spikeGuardEnabled
+    }
+
+    /// Scans local evidence once and feeds every consumer of it. The scan is
+    /// gated on consent here, so with both features off nothing is read at all
+    /// — not read and discarded.
+    ///
+    /// One scan, two consumers, in that order and never separately: the
+    /// sources are incremental readers, so a batch that reaches only one
+    /// consumer is a batch the other has permanently lost.
     ///
     /// Isolated on purpose: this runs after usage, discovery and Continuity
     /// work have already completed, and it cannot fail them.
-    func refreshActivity() async {
-        await activity.refresh(snapshots: coordinator.snapshots, now: Date())
+    func refreshLocalInsights(now: Date = Date()) async {
+        let batches = await activityEvidence.refresh(enabled: wantsLocalEvidence, now: now)
+        await activity.refresh(snapshots: coordinator.snapshots, now: now,
+                               batches: batches)
+        await spikeGuard.refresh(snapshots: coordinator.snapshots,
+                                 advisor: coordinator.advisor,
+                                 batches: batches, now: now)
     }
 
     /// Activity Breakdown's own opt-in. Enabling scans immediately; disabling
-    /// resets every scanner and deletes the stored aggregates.
+    /// deletes the stored aggregates and, if nothing else wants them, resets
+    /// every scanner.
     func setActivityBreakdownEnabled(_ enabled: Bool) async {
+        settings.activityBreakdownEnabled = enabled
+        let now = Date()
+        let batches = await activityEvidence.refresh(enabled: wantsLocalEvidence, now: now)
         await activity.setEnabled(enabled, snapshots: coordinator.snapshots,
-                                  now: Date())
+                                  now: now, batches: batches)
+        // Whatever that scan read is Spike Guard's only copy of it.
+        await spikeGuard.refresh(snapshots: coordinator.snapshots,
+                                 advisor: coordinator.advisor,
+                                 batches: batches, now: now)
     }
 
-    /// Deletes stored activity aggregates without changing the consent.
+    /// Adaptive Spike Guard's own opt-in, independent of Activity Breakdown in
+    /// both directions: opting out here deletes spike events and clears the
+    /// guard's state, and leaves attribution rows and consent alone.
+    func setSpikeGuardEnabled(_ enabled: Bool) async {
+        settings.spikeGuardEnabled = enabled
+        let now = Date()
+        let batches = await activityEvidence.refresh(enabled: wantsLocalEvidence, now: now)
+        await activity.refresh(snapshots: coordinator.snapshots, now: now,
+                               batches: batches)
+        if enabled {
+            await spikeGuard.refresh(snapshots: coordinator.snapshots,
+                                     advisor: coordinator.advisor,
+                                     batches: batches, now: now)
+        } else {
+            await spikeGuard.disable()
+        }
+    }
+
+    /// Deletes stored activity aggregates without changing the consent. The
+    /// scanners are reset too, so nothing already read can be re-attributed.
     func deleteActivityHistory() async {
+        await activityEvidence.reset()
         await activity.deleteStoredAttribution(snapshots: coordinator.snapshots)
     }
 

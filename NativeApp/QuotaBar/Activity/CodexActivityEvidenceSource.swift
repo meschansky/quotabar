@@ -16,11 +16,27 @@ actor CodexActivityEvidenceSource: ActivityEvidenceSource {
     struct SafeStateSummary: Equatable, Sendable {
         let pendingSegmentCount: Int
         let retainedCursorCount: Int
+        /// Retained transient sessions. A count only — never a name or key.
+        var sessionCount = 0
     }
 
     private let reader: IncrementalActivityJSONLReader
     private let classifier: ActivityClassifier
     private var pending: [String: PendingSafeSegment] = [:]
+    /// Transient, in-memory session evidence per retained rollout. Cleared by
+    /// `reset()` and evicted with the bounded candidate set, exactly like the
+    /// reader's cursors. Never persisted, logged, exported, or copied.
+    private var sessions: [String: SessionState] = [:]
+    private var sessionKeys = ActivitySessionKeyRegistry()
+
+    /// The bounded facts needed to name a likely contributor: a display name,
+    /// when the user last really spoke, and what that turn was about.
+    private struct SessionState: Sendable {
+        var projectName: String
+        var lastActivityAt: Date
+        var category: ActivityCategory
+        var confidence: ActivityConfidence
+    }
 
     private struct PendingSafeSegment: Sendable {
         var startedAt: Date
@@ -68,6 +84,8 @@ actor CodexActivityEvidenceSource: ActivityEvidenceSource {
         let candidateKeys = Set(candidates.map { Self.key(for: $0.url) })
         await reader.retainOnly(candidates.map(\.url))
         pending = pending.filter { candidateKeys.contains($0.key) }
+        sessions = sessions.filter { candidateKeys.contains($0.key) }
+        sessionKeys.retainOnly(candidateKeys)
 
         var batch = ActivityEvidenceBatch()
         let decoder = JSONDecoder()
@@ -93,6 +111,11 @@ actor CodexActivityEvidenceSource: ActivityEvidenceSource {
             batch.bytesRead += result.bytesRead
             if result.generationChanged {
                 pending.removeValue(forKey: key)
+                // A rotated or replaced file is a different session even though
+                // the path is unchanged: drop what the old one disclosed so the
+                // new one is issued its own key rather than inheriting one.
+                sessions.removeValue(forKey: key)
+                sessionKeys.remove(key)
             }
 
             switch result.outcome {
@@ -109,6 +132,10 @@ actor CodexActivityEvidenceSource: ActivityEvidenceSource {
             var safe = pending[key]
             var safeWasUpdated = false
             var emittedForFile = 0
+            // Scan-local only: the newest project display name this rollout
+            // disclosed. The working directory it came from is already gone —
+            // the decoder converted it and kept no path.
+            var observedProject: String?
 
             for line in result.lines {
                 guard let record = try? decoder.decode(CodexActivityRecord.self, from: line)
@@ -118,6 +145,8 @@ actor CodexActivityEvidenceSource: ActivityEvidenceSource {
                 }
 
                 switch record.payload {
+                case .project(let name):
+                    observedProject = name
                 case .ignored:
                     continue
                 case .unsupported:
@@ -177,13 +206,59 @@ actor CodexActivityEvidenceSource: ActivityEvidenceSource {
             } else {
                 pending.removeValue(forKey: key)
             }
+            updateSession(key: key, project: observedProject)
         }
 
+        batch.sessions = emittedSessions()
         return batch
+    }
+
+    /// Records what this rollout's newest real user turn says about its
+    /// session. A rollout whose scan produced no turn keeps whatever it last
+    /// disclosed, so an idle session stays visible until its file leaves the
+    /// candidate set.
+    ///
+    /// A rollout discloses its working directory once, in the `session_meta`
+    /// record at the top of the file, so the retained name is what keeps a
+    /// later incremental read attributable.
+    private func updateSession(key: String, project: String?) {
+        guard let segment = pending[key] else { return }
+        guard let name = project ?? sessions[key]?.projectName else { return }
+        sessions[key] = SessionState(
+            projectName: name,
+            lastActivityAt: segment.startedAt,
+            category: segment.classification.category,
+            confidence: segment.classification.confidence)
+    }
+
+    /// Newest activity first, then by key for a stable order, capped. The map
+    /// key is a path and never leaves this type: only the issued number does.
+    private func emittedSessions() -> [ActivitySessionEvidence] {
+        var emitted: [ActivitySessionEvidence] = []
+        emitted.reserveCapacity(sessions.count)
+        for (path, state) in sessions {
+            emitted.append(ActivitySessionEvidence(
+                provider: provider,
+                sessionKey: sessionKeys.key(forPath: path),
+                projectName: state.projectName,
+                lastActivityAt: state.lastActivityAt,
+                category: state.category,
+                confidence: state.confidence))
+        }
+        emitted.sort { lhs, rhs in
+            if lhs.lastActivityAt != rhs.lastActivityAt {
+                return lhs.lastActivityAt > rhs.lastActivityAt
+            }
+            return lhs.sessionKey < rhs.sessionKey
+        }
+        return Array(emitted.prefix(
+            ActivitySessionEvidence.maximumSessionsPerSource))
     }
 
     func reset() async {
         pending.removeAll(keepingCapacity: false)
+        sessions.removeAll(keepingCapacity: false)
+        sessionKeys.reset()
         await reader.reset()
     }
 
@@ -191,7 +266,8 @@ actor CodexActivityEvidenceSource: ActivityEvidenceSource {
     /// bounded without exposing paths, offsets, identities, or source content.
     func safeState() async -> SafeStateSummary {
         SafeStateSummary(pendingSegmentCount: pending.count,
-                         retainedCursorCount: await reader.retainedCursorCount())
+                         retainedCursorCount: await reader.retainedCursorCount(),
+                         sessionCount: sessions.count)
     }
 
     /// Codex tool names are permitted activity signals, but a hostile record
@@ -292,12 +368,31 @@ actor CodexActivityEvidenceSource: ActivityEvidenceSource {
 
 // MARK: - Minimal permitted Codex JSON shapes
 
+/// The only part of a `session_meta` record this feature reads. `cwd` is
+/// converted to a bounded display name during decoding, so no path is ever
+/// stored, returned, or logged.
+private struct CodexSessionMeta: Decodable {
+    let projectName: String?
+
+    private enum CodingKeys: String, CodingKey { case cwd }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        projectName = ActivitySessionEvidence.safeProjectDisplayName(
+            try? container.decode(String.self, forKey: .cwd))
+    }
+}
+
 private struct CodexActivityRecord: Decodable {
     enum Payload {
         case user(timestamp: Date, text: String)
         /// A permitted non-user signal: its timestamp, an optional per-turn
         /// usage total, and an optional safe tool name. Never any text.
         case activity(timestamp: Date, usage: CodexUsageUpdate, toolName: String?)
+        /// A rollout's opening record, read for one thing only: its working
+        /// directory, already reduced to a bounded display name. The record's
+        /// id, instructions, and everything else stay undecoded.
+        case project(name: String)
         case ignored
         case unsupported
     }
@@ -311,6 +406,12 @@ private struct CodexActivityRecord: Decodable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let type = try? container.decode(String.self, forKey: .type)
+        if type == "session_meta" {
+            let name = (try? container.decode(CodexSessionMeta.self, forKey: .payload))?
+                .projectName
+            payload = name.map(Payload.project) ?? .ignored
+            return
+        }
         guard type == "response_item" || type == "event_msg" else {
             payload = .ignored
             return

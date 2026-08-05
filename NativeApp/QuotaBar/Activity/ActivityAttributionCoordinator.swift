@@ -1,12 +1,17 @@
 import Foundation
 
-/// Orchestrates opt-in activity attribution: scan bounded local evidence,
-/// allocate it against recorded usage history, and publish per-window
+/// Orchestrates opt-in activity attribution: allocate the evidence batches the
+/// shared scan produced against recorded usage history, and publish per-window
 /// breakdowns.
 ///
-/// Every path here is failure-isolated. A source that cannot read, a store that
-/// cannot answer, or a provider with no adapter marks only that provider and
-/// never propagates to usage refresh, forecasting, notifications, Context,
+/// It does not scan. `LocalActivityEvidenceCoordinator` owns the sources and
+/// scans once per refresh, because the sources are incremental readers and a
+/// second scan would find the records already consumed. A provider with no
+/// batch had no source, and is reported as unsupported.
+///
+/// Every path here is failure-isolated. A batch that could not be read, a store
+/// that cannot answer, or a provider with no adapter marks only that provider
+/// and never propagates to usage refresh, forecasting, notifications, Context,
 /// Planner, or Continuity.
 @MainActor
 final class ActivityAttributionCoordinator: ObservableObject {
@@ -17,21 +22,13 @@ final class ActivityAttributionCoordinator: ObservableObject {
     @Published private(set) var providerStates: [ProviderID: ProviderState] = [:]
     @Published private(set) var breakdowns: [ProviderID: [String: ActivityBreakdown]] = [:]
 
-    private let sources: [any ActivityEvidenceSource]
     private let history: HistoryStore
     private let settings: SettingsStore
     private let engine = ActivityAttributionEngine()
-    private let home: URL
 
-    init(sources: [any ActivityEvidenceSource] = [ClaudeActivityEvidenceSource(),
-                                                  CodexActivityEvidenceSource()],
-         history: HistoryStore,
-         settings: SettingsStore,
-         home: URL) {
-        self.sources = sources
+    init(history: HistoryStore, settings: SettingsStore) {
         self.history = history
         self.settings = settings
-        self.home = home
     }
 
     /// Aggregate-only diagnostics signal: nil while opted out, otherwise
@@ -46,7 +43,10 @@ final class ActivityAttributionCoordinator: ObservableObject {
         breakdowns[provider]?[label]
     }
 
-    func refresh(snapshots: [UsageSnapshot], now: Date) async {
+    /// Allocates `batches` — produced by one shared scan — against history. A
+    /// provider missing from `batches` had no source and stays unsupported.
+    func refresh(snapshots: [UsageSnapshot], now: Date,
+                 batches: [ProviderID: ActivityEvidenceBatch]) async {
         guard settings.activityBreakdownEnabled else {
             providerStates = Dictionary(
                 snapshots.map { ($0.provider, ProviderState.disabled) },
@@ -56,23 +56,12 @@ final class ActivityAttributionCoordinator: ObservableObject {
         }
 
         let cutoff = now.addingTimeInterval(-HistoryStore.retention)
-        let sourceByProvider = Dictionary(
-            sources.map { ($0.provider, $0) }, uniquingKeysWith: { first, _ in first })
         var next: [ProviderID: [String: ActivityBreakdown]] = [:]
 
         for snapshot in snapshots where snapshot.hasUsableUsage {
-            let source = sourceByProvider[snapshot.provider]
-            providerStates[snapshot.provider] = source == nil ? .unsupported : .scanning
-
-            let lastEnd = try? await history.latestActivityAttributionEnd(
-                provider: snapshot.provider)
-            let scanSince = max(cutoff, lastEnd ?? cutoff)
-            let batch: ActivityEvidenceBatch
-            if let source {
-                batch = await source.scan(home: home, since: scanSince)
-            } else {
-                batch = ActivityEvidenceBatch()
-            }
+            let supported = batches[snapshot.provider] != nil
+            providerStates[snapshot.provider] = supported ? .scanning : .unsupported
+            let batch = batches[snapshot.provider] ?? ActivityEvidenceBatch()
 
             do {
                 let samples = try await history.samples(
@@ -86,12 +75,12 @@ final class ActivityAttributionCoordinator: ObservableObject {
                         resetsAt: window.resetsAt)
                     guard let value = engine.reconcile(
                         snapshot: snapshot, label: window.label, slices: retained,
-                        liveSegmentCount: source == nil ? nil : batch.segments.count)
+                        liveSegmentCount: supported ? batch.segments.count : nil)
                     else { continue }
                     next[snapshot.provider, default: [:]][window.label] = value
                 }
 
-                providerStates[snapshot.provider] = source == nil
+                providerStates[snapshot.provider] = !supported
                     ? .unsupported
                     : (batch.succeeded ? .ready : .failed)
             } catch {
@@ -104,10 +93,11 @@ final class ActivityAttributionCoordinator: ObservableObject {
         breakdowns = next
     }
 
-    func setEnabled(_ enabled: Bool, snapshots: [UsageSnapshot], now: Date) async {
+    func setEnabled(_ enabled: Bool, snapshots: [UsageSnapshot], now: Date,
+                    batches: [ProviderID: ActivityEvidenceBatch]) async {
         settings.activityBreakdownEnabled = enabled
         if enabled {
-            await refresh(snapshots: snapshots, now: now)
+            await refresh(snapshots: snapshots, now: now, batches: batches)
         } else {
             await deleteEverything(snapshots: snapshots)
         }
@@ -119,8 +109,10 @@ final class ActivityAttributionCoordinator: ObservableObject {
         await deleteEverything(snapshots: snapshots)
     }
 
+    /// Clears the aggregates this coordinator owns. Resetting the scanners is
+    /// the shared hub's lifecycle, not this one's, because the same scanners
+    /// feed other consumers.
     private func deleteEverything(snapshots: [UsageSnapshot]) async {
-        for source in sources { await source.reset() }
         try? await history.clearActivityAttribution()
         breakdowns = [:]
         let disabled = settings.activityBreakdownEnabled

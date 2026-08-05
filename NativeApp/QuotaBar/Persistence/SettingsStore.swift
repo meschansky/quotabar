@@ -50,6 +50,7 @@ final class SettingsStore: ObservableObject, @unchecked Sendable {
         static let continuityAlertMemory = "continuityAlertMemory"
         static let continuityRelayReceipts = "continuityRelayReceipts"
         static let activityBreakdownEnabled = "activityBreakdownEnabled"
+        static let spikeGuardEnabled = "spikeGuardEnabled"
         static let dailyWorkGoal = "dailyWorkGoal"
         static let enabledProviderIDs = "enabledProviderIDs"
         static let primaryProviderID = "primaryProviderID"
@@ -304,6 +305,22 @@ final class SettingsStore: ObservableObject, @unchecked Sendable {
             guard newValue != activityBreakdownEnabled else { return }
             objectWillChange.send()
             defaults.set(newValue, forKey: Key.activityBreakdownEnabled)
+        }
+    }
+
+    /// Off by default, and its own consent again: Adaptive Spike Guard watches
+    /// the same local evidence Activity Breakdown reads, but for a different
+    /// purpose, so neither may turn the other on. It shares the evidence hub
+    /// with Activity Breakdown — either consent alone is enough to scan.
+    ///
+    /// Deleting the stored events on opt-out belongs to the async coordinator
+    /// path, not to this synchronous setter.
+    var spikeGuardEnabled: Bool {
+        get { defaults.bool(forKey: Key.spikeGuardEnabled) }
+        set {
+            guard newValue != spikeGuardEnabled else { return }
+            objectWillChange.send()
+            defaults.set(newValue, forKey: Key.spikeGuardEnabled)
         }
     }
 

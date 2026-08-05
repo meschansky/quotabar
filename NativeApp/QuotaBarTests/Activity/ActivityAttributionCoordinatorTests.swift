@@ -2,37 +2,19 @@ import XCTest
 @testable import QuotaBar
 
 /// The opt-in gate, the deletion path, and the isolation guarantee: activity
-/// scanning is off until asked for, deleting removes every aggregate, and a
-/// failing source never takes usage refresh or another provider down with it.
+/// attribution is off until asked for, deleting removes every aggregate, and a
+/// failed batch never takes usage refresh or another provider down with it.
+///
+/// This coordinator no longer owns evidence sources — `LocalActivityEvidenceCoordinator`
+/// scans once per refresh and hands the batches to every consumer — so the
+/// "opted out means nothing is read" proof lives in
+/// `LocalActivityEvidenceCoordinatorTests` and `ContextWiringTests`. What is
+/// proven here is that a supplied batch is allocated correctly and that an
+/// absent one is presented honestly.
 @MainActor
 final class ActivityAttributionCoordinatorTests: XCTestCase {
 
     private let now = ISO8601.date(from: "2026-08-05T12:00:00Z")!
-
-    // MARK: - Doubles
-
-    /// Counts scans and resets without touching the filesystem, so "off means
-    /// nothing was read" is provable rather than asserted.
-    private actor FakeSource: ActivityEvidenceSource {
-        nonisolated let provider: ProviderID
-        private let batch: ActivityEvidenceBatch
-        private(set) var scanCount = 0
-        private(set) var resetCount = 0
-
-        init(provider: ProviderID, batch: ActivityEvidenceBatch) {
-            self.provider = provider
-            self.batch = batch
-        }
-
-        func scan(home: URL, since: Date) async -> ActivityEvidenceBatch {
-            scanCount += 1
-            return batch
-        }
-
-        func reset() async { resetCount += 1 }
-
-        func counts() -> (scans: Int, resets: Int) { (scanCount, resetCount) }
-    }
 
     private func settings() -> SettingsStore {
         SettingsStore(defaults: UserDefaults(
@@ -63,12 +45,18 @@ final class ActivityAttributionCoordinatorTests: XCTestCase {
         try XCTUnwrap(breakdown.rows.first { $0.category == category }).percent
     }
 
-    private func coordinator(settings: SettingsStore, history: HistoryStore,
-                             sources: [any ActivityEvidenceSource])
+    private func coordinator(settings: SettingsStore, history: HistoryStore)
         -> ActivityAttributionCoordinator {
-        ActivityAttributionCoordinator(
-            sources: sources, history: history, settings: settings,
-            home: FileManager.default.temporaryDirectory)
+        ActivityAttributionCoordinator(history: history, settings: settings)
+    }
+
+    /// A batch carrying the given segments, as the shared hub would hand it over.
+    private func batch(_ segments: [ActivitySegmentEvidence] = [],
+                       succeeded: Bool = true) -> ActivityEvidenceBatch {
+        var value = ActivityEvidenceBatch()
+        value.segments = segments
+        value.succeeded = succeeded
+        return value
     }
 
     // MARK: - Consent
@@ -93,17 +81,19 @@ final class ActivityAttributionCoordinatorTests: XCTestCase {
                        "neither existing consent may enable activity scanning")
     }
 
-    func testDisabledCoordinatorNeverScansAnySource() async throws {
+    /// The gate still holds on this side of the hand-off: even if a batch
+    /// arrives while the user is opted out, none of it is allocated, stored, or
+    /// published.
+    func testDisabledCoordinatorIgnoresEveryBatchItIsHanded() async throws {
         let settings = settings()
-        let source = FakeSource(provider: .claude, batch: ActivityEvidenceBatch())
         let subject = coordinator(settings: settings,
-                                  history: try HistoryStore(path: ":memory:"),
-                                  sources: [source])
+                                  history: try HistoryStore(path: ":memory:"))
 
-        await subject.refresh(snapshots: [snapshot(.claude, used: 10)], now: now)
+        await subject.refresh(
+            snapshots: [snapshot(.claude, used: 10)], now: now,
+            batches: [.claude: batch([segment(.claude, category: .buildEdit,
+                                              start: -580, end: -10)])])
 
-        let counts = await source.counts()
-        XCTAssertEqual(counts.scans, 0, "no transcript may be read while opted out")
         XCTAssertEqual(subject.providerStates[.claude], .disabled)
         XCTAssertNil(subject.breakdown(provider: .claude, label: "5h"))
         XCTAssertNil(subject.lastScanSucceeded)
@@ -121,15 +111,13 @@ final class ActivityAttributionCoordinatorTests: XCTestCase {
             ActivitySample(timestamp: now, provider: .claude, label: "5h",
                            usedPercent: 10, resetsAt: now.addingTimeInterval(3_600)),
         ])
-        var batch = ActivityEvidenceBatch()
-        batch.segments = [segment(.claude, category: .buildEdit, start: -580, end: -10)]
-        let source = FakeSource(provider: .claude, batch: batch)
-        let subject = coordinator(settings: settings, history: history, sources: [source])
+        let subject = coordinator(settings: settings, history: history)
+        let batches = [ProviderID.claude: batch(
+            [segment(.claude, category: .buildEdit, start: -580, end: -10)])]
 
-        await subject.setEnabled(true, snapshots: [snapshot(.claude, used: 10)], now: now)
+        await subject.setEnabled(true, snapshots: [snapshot(.claude, used: 10)],
+                                 now: now, batches: batches)
 
-        let counts = await source.counts()
-        XCTAssertEqual(counts.scans, 1)
         XCTAssertEqual(subject.providerStates[.claude], .ready)
         XCTAssertEqual(subject.lastScanSucceeded, true)
 
@@ -141,7 +129,9 @@ final class ActivityAttributionCoordinatorTests: XCTestCase {
         XCTAssertEqual(try percent(breakdown, .unclassified), 2, accuracy: 0.0001)
     }
 
-    func testProviderWithoutASourceStaysUnsupportedAndFullyUnclassified() async throws {
+    /// No batch for a provider means no source produced one — the provider is
+    /// unsupported, and saying so is not the same as saying it did nothing.
+    func testProviderWithoutABatchStaysUnsupportedAndFullyUnclassified() async throws {
         let settings = settings()
         settings.activityBreakdownEnabled = true
         let history = try HistoryStore(path: ":memory:")
@@ -149,9 +139,10 @@ final class ActivityAttributionCoordinatorTests: XCTestCase {
             ActivitySample(timestamp: now, provider: .grok, label: "5h",
                            usedPercent: 7, resetsAt: now.addingTimeInterval(3_600)),
         ])
-        let subject = coordinator(settings: settings, history: history, sources: [])
+        let subject = coordinator(settings: settings, history: history)
 
-        await subject.refresh(snapshots: [snapshot(.grok, used: 7)], now: now)
+        await subject.refresh(snapshots: [snapshot(.grok, used: 7)], now: now,
+                              batches: [:])
 
         XCTAssertEqual(subject.providerStates[.grok], .unsupported)
         let breakdown = try XCTUnwrap(subject.breakdown(provider: .grok, label: "5h"))
@@ -162,7 +153,7 @@ final class ActivityAttributionCoordinatorTests: XCTestCase {
 
     // MARK: - Failure isolation
 
-    func testUnsuccessfulSourceFailsOnlyItsOwnProvider() async throws {
+    func testUnsuccessfulBatchFailsOnlyItsOwnProvider() async throws {
         let settings = settings()
         settings.activityBreakdownEnabled = true
         let history = try HistoryStore(path: ":memory:")
@@ -172,26 +163,27 @@ final class ActivityAttributionCoordinatorTests: XCTestCase {
             ActivitySample(timestamp: now, provider: .codex, label: "5h",
                            usedPercent: 6, resetsAt: now.addingTimeInterval(3_600)),
         ])
-        var failing = ActivityEvidenceBatch()
-        failing.succeeded = false
-        let subject = coordinator(
-            settings: settings, history: history,
-            sources: [FakeSource(provider: .claude, batch: failing),
-                      FakeSource(provider: .codex, batch: ActivityEvidenceBatch())])
+        let subject = coordinator(settings: settings, history: history)
 
         await subject.refresh(snapshots: [snapshot(.claude, used: 4),
-                                          snapshot(.codex, used: 6)], now: now)
+                                          snapshot(.codex, used: 6)], now: now,
+                              batches: [.claude: batch(succeeded: false),
+                                        .codex: batch()])
 
         XCTAssertEqual(subject.providerStates[.claude], .failed)
         XCTAssertEqual(subject.providerStates[.codex], .ready)
         XCTAssertEqual(subject.lastScanSucceeded, false)
         XCTAssertNotNil(subject.breakdown(provider: .codex, label: "5h"),
-                        "one failing source must not hide a healthy provider")
+                        "one failed batch must not hide a healthy provider")
     }
 
     // MARK: - Deletion
 
-    func testDisablingResetsEverySourceAndDeletesStoredAttribution() async throws {
+    /// Opting out deletes every aggregate and leaves raw usage history alone.
+    /// The other half of the old guarantee — that opting out also clears
+    /// scanner state so nothing is read again — is now the shared hub's, and is
+    /// proven by `LocalActivityEvidenceCoordinatorTests`.
+    func testDisablingDeletesStoredAttributionAndKeepsRawHistory() async throws {
         let settings = settings()
         let history = try HistoryStore(path: ":memory:")
         try await history.append(samples: [
@@ -201,21 +193,19 @@ final class ActivityAttributionCoordinatorTests: XCTestCase {
             ActivitySample(timestamp: now, provider: .claude, label: "5h",
                            usedPercent: 10, resetsAt: now.addingTimeInterval(3_600)),
         ])
-        var batch = ActivityEvidenceBatch()
-        batch.segments = [segment(.claude, category: .buildEdit, start: -580, end: -10)]
-        let source = FakeSource(provider: .claude, batch: batch)
-        let subject = coordinator(settings: settings, history: history, sources: [source])
+        let subject = coordinator(settings: settings, history: history)
         let snapshots = [snapshot(.claude, used: 10)]
+        let batches = [ProviderID.claude: batch(
+            [segment(.claude, category: .buildEdit, start: -580, end: -10)])]
 
-        await subject.setEnabled(true, snapshots: snapshots, now: now)
+        await subject.setEnabled(true, snapshots: snapshots, now: now,
+                                 batches: batches)
         let stored = try await history.activityAttribution(
             provider: .claude, label: "5h", resetsAt: now.addingTimeInterval(3_600))
         XCTAssertFalse(stored.isEmpty)
 
-        await subject.setEnabled(false, snapshots: snapshots, now: now)
+        await subject.setEnabled(false, snapshots: snapshots, now: now, batches: [:])
 
-        let counts = await source.counts()
-        XCTAssertEqual(counts.resets, 1, "opting out must clear scanner state")
         XCTAssertFalse(settings.activityBreakdownEnabled)
         XCTAssertEqual(subject.providerStates[.claude], .disabled)
         XCTAssertNil(subject.breakdown(provider: .claude, label: "5h"))
@@ -236,13 +226,17 @@ final class ActivityAttributionCoordinatorTests: XCTestCase {
         let history = try HistoryStore(path: ":memory:")
         let fixture = UIFixture.activityBreakdown
         await fixture.seedHistory(history)
-        let subject = ActivityAttributionCoordinator(
-            sources: fixture.activitySources, history: history, settings: settings,
+        let subject = ActivityAttributionCoordinator(history: history,
+                                                     settings: settings)
+        let hub = LocalActivityEvidenceCoordinator(
+            sources: fixture.activitySources,
             home: FileManager.default.temporaryDirectory)
         let claude = try XCTUnwrap(fixture.providers.first { $0.id == .claude })
         let snapshot = try await claude.fetchUsage(now: UIFixture.fixtureNow)
 
-        await subject.refresh(snapshots: [snapshot], now: UIFixture.fixtureNow)
+        let batches = await hub.refresh(enabled: true, now: UIFixture.fixtureNow)
+        await subject.refresh(snapshots: [snapshot], now: UIFixture.fixtureNow,
+                              batches: batches)
 
         let breakdown = try XCTUnwrap(subject.breakdown(provider: .claude, label: "5h"))
         XCTAssertEqual(breakdown.rows.map(\.percent),
@@ -269,16 +263,14 @@ final class ActivityAttributionCoordinatorTests: XCTestCase {
             ActivitySample(timestamp: now, provider: .claude, label: "5h",
                            usedPercent: 10, resetsAt: now.addingTimeInterval(3_600)),
         ])
-        var batch = ActivityEvidenceBatch()
-        batch.segments = [segment(.claude, category: .buildEdit, start: -580, end: -10)]
-        let subject = coordinator(
-            settings: settings, history: history,
-            sources: [FakeSource(provider: .claude, batch: batch)])
+        let subject = coordinator(settings: settings, history: history)
         let snapshots = [snapshot(.claude, used: 10)]
+        let batches = [ProviderID.claude: batch(
+            [segment(.claude, category: .buildEdit, start: -580, end: -10)])]
 
-        await subject.refresh(snapshots: snapshots, now: now)
+        await subject.refresh(snapshots: snapshots, now: now, batches: batches)
         let first = subject.breakdown(provider: .claude, label: "5h")
-        await subject.refresh(snapshots: snapshots, now: now)
+        await subject.refresh(snapshots: snapshots, now: now, batches: batches)
         let second = subject.breakdown(provider: .claude, label: "5h")
 
         XCTAssertEqual(first, second, "a repeated scan must not double-count")

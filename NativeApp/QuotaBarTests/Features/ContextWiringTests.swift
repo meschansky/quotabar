@@ -1,6 +1,23 @@
 import XCTest
 @testable import QuotaBar
 
+/// A provider whose one window the test dictates, so a wiring test can have
+/// real snapshots without a network or Keychain call.
+private struct WiringUsageProvider: UsageProvider {
+    let id: ProviderID = .claude
+    let percent: Double
+    let resetsAt: Date
+
+    func detect() async -> ConnectionState { .connected }
+
+    func fetchUsage(now: Date) async throws -> UsageSnapshot {
+        UsageSnapshot(provider: id,
+                      windows: [UsageWindow(label: "5h", usedPercent: percent,
+                                            resetsAt: resetsAt, approximate: false)],
+                      status: .ok, fetchedAt: now)
+    }
+}
+
 /// Proves the evidence scanner is wired into `AppEnvironment` and, critically,
 /// that the opt-in gate actually holds: with `sessionEvidenceEnabled` off, no
 /// transcript file is ever opened.
@@ -26,11 +43,77 @@ final class ContextWiringTests: XCTestCase {
         return home
     }
 
-    private func environment(settings: SettingsStore, home: URL) throws -> AppEnvironment {
+    private func environment(settings: SettingsStore, home: URL,
+                             activitySources: [any ActivityEvidenceSource]? = nil)
+        throws -> AppEnvironment {
         AppEnvironment(settings: settings,
                       history: try HistoryStore(path: ":memory:"),
                       providers: [],
-                      homeDirectory: home)
+                      homeDirectory: home,
+                      activitySources: activitySources)
+    }
+
+    /// History with a four-day personal baseline of ordinary late-phase burn
+    /// plus a live burn six times that pace, so Spike Guard has something real
+    /// to say and Activity Breakdown has deltas to allocate.
+    private func seededHistory(now: Date, reset: Date) async throws -> HistoryStore {
+        let store = try HistoryStore(path: ":memory:")
+        var samples: [ActivitySample] = []
+        for day in 1...4 {
+            let anchor = now.addingTimeInterval(-Double(day) * 86_400)
+            let dayReset = anchor.addingTimeInterval(3_000)
+            for step in 0...2 {
+                samples.append(ActivitySample(
+                    timestamp: anchor.addingTimeInterval(Double(step) * 600),
+                    provider: .claude, label: "5h",
+                    usedPercent: 20 + Double(step) * 2, resetsAt: dayReset))
+            }
+        }
+        for (offset, used) in [(-600.0, 50.0), (-300.0, 56.0), (-60.0, 62.0)] {
+            samples.append(ActivitySample(timestamp: now.addingTimeInterval(offset),
+                                          provider: .claude, label: "5h",
+                                          usedPercent: used, resetsAt: reset))
+        }
+        try await store.append(samples: samples)
+        return store
+    }
+
+    /// One evidence batch carrying both what Activity Breakdown reads
+    /// (segments) and what Spike Guard reads (transient sessions).
+    private func sharedBatch(now: Date) -> ActivityEvidenceBatch {
+        var batch = ActivityEvidenceBatch()
+        batch.segments = [ActivitySegmentEvidence(
+            provider: .claude, startedAt: now.addingTimeInterval(-600),
+            endedAt: now.addingTimeInterval(-30), category: .buildEdit,
+            confidence: .medium, usageWeight: nil)]
+        batch.sessions = [
+            ActivitySessionEvidence(provider: .claude, sessionKey: 1,
+                                    projectName: "alpha", lastActivityAt: now,
+                                    category: .buildEdit, confidence: .medium),
+            ActivitySessionEvidence(provider: .claude, sessionKey: 2,
+                                    projectName: "bravo", lastActivityAt: now,
+                                    category: .debugTest, confidence: .medium),
+        ]
+        return batch
+    }
+
+    /// An environment with both local-insight features on, real snapshots, and
+    /// seeded history — the only shape in which both consumers can be observed
+    /// producing something from a single shared scan.
+    private func bothFeaturesEnvironment(
+        home: URL, source: CountingEvidenceSource, now: Date, reset: Date
+    ) async throws -> (AppEnvironment, SettingsStore) {
+        let settings = store()
+        settings.activityBreakdownEnabled = true
+        settings.spikeGuardEnabled = true
+        settings.replaceProviderSelection(enabled: [.claude], primary: .claude)
+        let environment = AppEnvironment(
+            settings: settings,
+            history: try await seededHistory(now: now, reset: reset),
+            providers: [WiringUsageProvider(percent: 62, resetsAt: reset)],
+            homeDirectory: home,
+            activitySources: [source])
+        return (environment, settings)
     }
 
     func testEvidenceIsOffByDefault() {
@@ -193,20 +276,185 @@ final class ContextWiringTests: XCTestCase {
                       "an activity opt-out must not revoke Continuity consent")
     }
 
-    /// The gate is proven by behaviour, not by the flag: with activity off the
-    /// coordinator publishes `.disabled` and no breakdown exists to read.
+    /// The gate is proven by behaviour, not by the flag: with activity off no
+    /// source is scanned at all, the coordinator publishes `.disabled`, and no
+    /// breakdown exists to read.
     func testActivityScanningDoesNotRunWhileOptedOut() async throws {
         let home = try homeWithTranscript()
         defer { ContextHomeFixture.remove(home) }
 
-        let environment = try environment(settings: store(), home: home)
-        await environment.refreshActivity()
+        let source = CountingEvidenceSource(provider: .claude)
+        let environment = try environment(settings: store(), home: home,
+                                          activitySources: [source])
+        await environment.refreshLocalInsights()
 
+        let scans = await source.scanCount
+        XCTAssertEqual(scans, 0, "no transcript may be read while opted out")
         XCTAssertTrue(environment.activity.breakdowns.isEmpty)
         XCTAssertNil(environment.activity.lastScanSucceeded)
         XCTAssertFalse(environment.activity.providerStates.values.contains {
             $0 != .disabled
         })
+    }
+
+    /// The sources are incremental readers: whoever scans first consumes the
+    /// records and advances the cursor. So one refresh must scan each source
+    /// exactly once and hand the same batch to both consumers — otherwise
+    /// whichever ran second would silently see nothing.
+    ///
+    /// Both halves are asserted from real published output: Activity Breakdown
+    /// must show the batch's segments allocated, and Spike Guard must count the
+    /// batch's sessions. Either being empty is the bug this test exists for.
+    func testOneEvidenceScanPerRefreshFeedsEveryConsumer() async throws {
+        let home = try homeWithTranscript()
+        defer { ContextHomeFixture.remove(home) }
+
+        let now = Date()
+        let reset = now.addingTimeInterval(3_600)
+        let source = CountingEvidenceSource(provider: .claude,
+                                            batch: sharedBatch(now: now))
+        let (environment, _) = try await bothFeaturesEnvironment(
+            home: home, source: source, now: now, reset: reset)
+
+        await environment.coordinator.refresh()
+
+        let scans = await source.scanCount
+        XCTAssertEqual(scans, 1, "one refresh must scan each source exactly once")
+
+        let breakdown = try XCTUnwrap(
+            environment.activity.breakdown(provider: .claude, label: "5h"))
+        let built = try XCTUnwrap(breakdown.rows.first { $0.category == .buildEdit })
+        XCTAssertGreaterThan(built.percent, 0,
+            "Activity Breakdown must have seen the segments from that one scan")
+
+        let assessment = try XCTUnwrap(
+            environment.spikeGuard.assessment(provider: .claude, label: "5h"))
+        XCTAssertEqual(assessment.sessionCount, 2,
+            "Spike Guard must have seen the sessions from the same scan")
+        XCTAssertEqual(assessment.projectCount, 2)
+        XCTAssertEqual(assessment.phase, .watching,
+            "and must have reached a real verdict, not just counted sessions")
+    }
+
+    /// Each feature's opt-out is its own. Turning Spike Guard off deletes its
+    /// events and clears its published state, and leaves Activity Breakdown's
+    /// rows exactly where they were.
+    func testDisablingSpikeGuardLeavesActivityBreakdownUntouched() async throws {
+        let home = try homeWithTranscript()
+        defer { ContextHomeFixture.remove(home) }
+
+        let now = Date()
+        let reset = now.addingTimeInterval(3_600)
+        let source = CountingEvidenceSource(provider: .claude,
+                                            batch: sharedBatch(now: now))
+        let (environment, settings) = try await bothFeaturesEnvironment(
+            home: home, source: source, now: now, reset: reset)
+        await environment.coordinator.refresh()
+        let before = try XCTUnwrap(
+            environment.activity.breakdown(provider: .claude, label: "5h"))
+
+        await environment.setSpikeGuardEnabled(false)
+
+        XCTAssertFalse(settings.spikeGuardEnabled)
+        XCTAssertTrue(settings.activityBreakdownEnabled,
+                      "a Spike Guard opt-out must not revoke activity consent")
+        XCTAssertTrue(environment.spikeGuard.assessments.isEmpty)
+        XCTAssertTrue(environment.spikeGuard.contributors.isEmpty)
+        XCTAssertEqual(environment.activity.breakdown(provider: .claude, label: "5h"),
+                       before, "the other feature's rows are none of its business")
+    }
+
+    /// The shared scanners' lifecycle, which nothing observed before: deleting
+    /// activity history resets them, and dropping that call must fail a test.
+    func testDeletingActivityHistoryResetsTheSharedScanners() async throws {
+        let home = try homeWithTranscript()
+        defer { ContextHomeFixture.remove(home) }
+
+        let source = CountingEvidenceSource(provider: .claude)
+        let settings = store()
+        settings.activityBreakdownEnabled = true
+        let environment = try environment(settings: settings, home: home,
+                                          activitySources: [source])
+        await environment.refreshLocalInsights()
+
+        await environment.deleteActivityHistory()
+
+        let resets = await source.resetCount
+        XCTAssertEqual(resets, 1)
+    }
+
+    /// One feature opting out must not reset scanners the other still needs —
+    /// their cursors are shared, and clearing them would re-read consumed
+    /// records on the survivor's behalf.
+    func testDisablingOneFeatureKeepsTheSharedScannersAliveForTheOther()
+        async throws {
+        let home = try homeWithTranscript()
+        defer { ContextHomeFixture.remove(home) }
+
+        let source = CountingEvidenceSource(provider: .claude)
+        let settings = store()
+        settings.activityBreakdownEnabled = true
+        settings.spikeGuardEnabled = true
+        let environment = try environment(settings: settings, home: home,
+                                          activitySources: [source])
+        await environment.refreshLocalInsights()
+
+        await environment.setActivityBreakdownEnabled(false)
+
+        let resets = await source.resetCount
+        XCTAssertEqual(resets, 0, "Spike Guard still needs those scanners")
+        let scans = await source.scanCount
+        XCTAssertEqual(scans, 2, "the opt-out still performed the shared scan")
+    }
+
+    /// Consent is written before the hub's enable expression is computed. With
+    /// Spike Guard off, turning Activity Breakdown off must scan nothing at
+    /// all — a stale read of the flag would scan for a feature the user just
+    /// switched off.
+    func testTurningActivityBreakdownOffScansNothingWhenNobodyElseWantsIt()
+        async throws {
+        let home = try homeWithTranscript()
+        defer { ContextHomeFixture.remove(home) }
+
+        let source = CountingEvidenceSource(provider: .claude)
+        let settings = store()
+        settings.activityBreakdownEnabled = true
+        let environment = try environment(settings: settings, home: home,
+                                          activitySources: [source])
+        await environment.refreshLocalInsights()
+        let before = await source.scanCount
+        XCTAssertEqual(before, 1, "sanity: it was scanning")
+
+        await environment.setActivityBreakdownEnabled(false)
+
+        let after = await source.scanCount
+        XCTAssertEqual(after, before,
+                       "the opt-out must read the flag it just wrote")
+    }
+
+    /// With nobody left to read them, the scanners are cleared exactly once.
+    func testDisablingBothFeaturesResetsTheSharedScanners() async throws {
+        let home = try homeWithTranscript()
+        defer { ContextHomeFixture.remove(home) }
+
+        let source = CountingEvidenceSource(provider: .claude)
+        let settings = store()
+        settings.activityBreakdownEnabled = true
+        settings.spikeGuardEnabled = true
+        let environment = try environment(settings: settings, home: home,
+                                          activitySources: [source])
+        await environment.refreshLocalInsights()
+        await environment.setActivityBreakdownEnabled(false)
+
+        await environment.setSpikeGuardEnabled(false)
+
+        let resets = await source.resetCount
+        XCTAssertEqual(resets, 1)
+        let afterwards = await source.scanCount
+        await environment.refreshLocalInsights()
+        let idle = await source.scanCount
+        XCTAssertEqual(idle, afterwards,
+                       "with both consents off nothing is read at all")
     }
 
     func testTogglingEvidenceOffClearsEvidenceDerivedFields() async throws {
