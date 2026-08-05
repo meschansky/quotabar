@@ -54,6 +54,11 @@ struct DashboardView: View {
     var activityProvider: (ProviderID) -> ActivityBreakdownPresentation? = { _ in nil }
     var onEnableActivity: () -> Void = {}
     var onSelectActivityWindow: (ProviderID, String) -> Void = { _, _ in }
+    /// Injected the same way: nil means Spike Guard has nothing to show for
+    /// that provider, and the page draws no card.
+    var spikeGuardProvider: (ProviderID) -> SpikeGuardPresentation? = { _ in nil }
+    var onSpikeGuardAction: (ProviderID, SpikeGuardUserAction) -> Void = { _, _ in }
+    var onSpikeGuardCopy: (ProviderID) -> Void = { _ in }
 
     /// Injected by AppEnvironment so the menu-bar Continuity card can open
     /// this page. Tests may pass a plain value via the `selection:` parameter.
@@ -121,7 +126,12 @@ struct DashboardView: View {
              = { _ in nil },
          onEnableActivity: @escaping () -> Void = {},
          onSelectActivityWindow: @escaping (ProviderID, String) -> Void
-             = { _, _ in }) {
+             = { _, _ in },
+         spikeGuardProvider: @escaping (ProviderID) -> SpikeGuardPresentation?
+             = { _ in nil },
+         onSpikeGuardAction: @escaping (ProviderID, SpikeGuardUserAction) -> Void
+             = { _, _ in },
+         onSpikeGuardCopy: @escaping (ProviderID) -> Void = { _ in }) {
         self.presentation = presentation
         self.report = report
         self.subscriptionValue = subscriptionValue
@@ -166,6 +176,9 @@ struct DashboardView: View {
         self.activityProvider = activityProvider
         self.onEnableActivity = onEnableActivity
         self.onSelectActivityWindow = onSelectActivityWindow
+        self.spikeGuardProvider = spikeGuardProvider
+        self.onSpikeGuardAction = onSpikeGuardAction
+        self.onSpikeGuardCopy = onSpikeGuardCopy
         self.externalSelection = external
         _localSelection = State(initialValue: external?.wrappedValue ?? selection)
     }
@@ -477,6 +490,14 @@ struct DashboardView: View {
                                    onEnableActivity: onEnableActivity,
                                    onSelectActivityWindow: {
                                        onSelectActivityWindow(row.provider, $0)
+                                   },
+                                   spikeGuardPresentation:
+                                       spikeGuardProvider(row.provider),
+                                   onSpikeGuardAction: {
+                                       onSpikeGuardAction(row.provider, $0)
+                                   },
+                                   onSpikeGuardCopy: {
+                                       onSpikeGuardCopy(row.provider)
                                    })
             } else {
                 placeholder("No data for this provider yet")

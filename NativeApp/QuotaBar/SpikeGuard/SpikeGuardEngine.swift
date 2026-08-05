@@ -4,7 +4,7 @@ import Foundation
 /// this feature never watches at all (an approximate window, a provider
 /// other than Claude/Codex); every other case can only be reached once the
 /// window is genuinely in scope.
-enum SpikeGuardPhase: String, Codable, Sendable {
+enum SpikeGuardPhase: String, Codable, CaseIterable, Sendable {
     case disabled, warmingUp, normal, watching, active, cooldown, unavailable
 }
 

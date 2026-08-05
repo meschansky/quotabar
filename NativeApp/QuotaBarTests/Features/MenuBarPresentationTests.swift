@@ -602,4 +602,17 @@ final class MenuBarPresentationTests: XCTestCase {
         XCTAssertEqual(presentation.recommendation?.summary,
                        "Use Codex now (≈9h) · fallback Gemini (≈6h) (approx, est.)")
     }
+
+    // MARK: - Spike Guard placement
+
+    /// The popover is a glance. Only a live event earns space there; the quiet
+    /// states are stated on the provider page, where someone went looking.
+    func testOnlyALiveSpikeReachesThePopover() {
+        XCTAssertTrue(MenuBarView.showsInPopover(.active))
+        XCTAssertTrue(MenuBarView.showsInPopover(.cooldown))
+        for state in [SpikeGuardPresentation.State.hidden, .warmingUp, .watching,
+                      .unavailable] {
+            XCTAssertFalse(MenuBarView.showsInPopover(state), "\(state)")
+        }
+    }
 }

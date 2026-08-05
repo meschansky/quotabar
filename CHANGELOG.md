@@ -7,7 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-08-06
+
 ### Added
+
+- Adaptive Spike Guard: warns when Claude or Codex is burning quota much faster
+  than your own normal pace. The baseline is your recorded history — eight rate
+  observations across two separate local days for that provider, window and phase
+  before anything can fire — and a jump must hold at 2.5× your median (or 1.25×
+  your 90th percentile), consume at least 3% of the window, and sustain for five
+  minutes across two evaluations. It closes only after two readings back near
+  normal, notifies once per event, and honours Expected, Remind me in 10 minutes,
+  and Silence until reset. Grok, Gemini and every approximate window are out of
+  scope. Off by default with its own opt-in, independent of Context Ledger
+  evidence, Continuity Mode and Activity Breakdown in both directions.
+  A live card on the provider page and in the popover names the local projects
+  with sessions running, as `likely` or `possible` contributors and never with a
+  percentage QuotaBar cannot measure. Those project names exist in memory only:
+  the stored event is aggregate — rates, a multiple, the phase, your answer —
+  with no column that could hold a project, path, session, prompt or category,
+  kept for the same 14 days as raw usage samples. Notifications carry the
+  percentage, the span, the multiple and a session count, never a project name.
+  QuotaBar still never stops, pauses, kills or launches a CLI. Settings gains the
+  consent and a Clear Spike Guard history action; diagnostics gains consent,
+  refresh health and per-state counts only.
+- Local evidence is now scanned once per refresh and shared by Activity Breakdown
+  and Spike Guard. The sources are incremental readers, so a second scan would
+  have found the records already consumed — this is a behaviour fix for anyone
+  running Activity Breakdown alongside the new feature.
+
+### Fixed
+
+- Reset-time matching compared `Date` values exactly. A reset time that has been
+  through SQLite comes back a fraction of a microsecond off about half the time,
+  which left most real Claude windows silently unmeasured by the new rate
+  engine — visible only as a missing number, never as an error.
 
 - Continuity: copied handoffs are tracked. When a session for the target
   provider turns up in the same project, the page says the handoff was picked

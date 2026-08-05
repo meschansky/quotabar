@@ -9,9 +9,16 @@ struct MenuBarView: View {
     var lastRefresh: Date?
     /// Proactive Continuity suggestion when Continuity Mode is on and at risk.
     var continuitySuggestion: ContinuitySuggestion?
+    /// A live spike worth interrupting the popover for. Only ever set while an
+    /// event is active or cooling: the quiet states belong on the provider
+    /// page, not here.
+    var spikeGuard: SpikeGuardPresentation?
     var onRefresh: () -> Void = {}
     var onOpenDashboard: () -> Void = {}
     var onPrepareContinuity: () -> Void = {}
+    var onSpikeGuardAction: (SpikeGuardUserAction) -> Void = { _ in }
+    var onSpikeGuardViewProvider: () -> Void = {}
+    var onSpikeGuardCopy: () -> Void = {}
     var onQuit: () -> Void = {}
 
     var body: some View {
@@ -23,6 +30,16 @@ struct MenuBarView: View {
                 if let continuitySuggestion {
                     ContinuityCard(suggestion: continuitySuggestion,
                                    onPrepare: onPrepareContinuity)
+                }
+                if let spikeGuard, Self.showsInPopover(spikeGuard.state) {
+                    SpikeGuardView(
+                        presentation: spikeGuard,
+                        style: .compact,
+                        onExpected: { onSpikeGuardAction(.expected) },
+                        onRemind: { onSpikeGuardAction(.remind) },
+                        onSilence: { onSpikeGuardAction(.silenceUntilReset) },
+                        onViewProvider: onSpikeGuardViewProvider,
+                        onCopyGuidance: onSpikeGuardCopy)
                 }
                 providerList
                 fullFooter
@@ -41,6 +58,13 @@ struct MenuBarView: View {
 
     private var hasUsage: Bool {
         presentation.rows.contains { !$0.windows.isEmpty }
+    }
+
+    /// The popover is a glance, not a dashboard: only a live event earns space
+    /// here. Warming up, watching and unavailable are stated on the provider
+    /// page, where someone went looking for them.
+    static func showsInPopover(_ state: SpikeGuardPresentation.State) -> Bool {
+        state == .active || state == .cooldown
     }
 
     // MARK: - Advisor

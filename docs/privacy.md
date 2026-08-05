@@ -284,6 +284,88 @@ Diagnostics exports say only whether the feature is enabled and whether its
 last scan succeeded — never a category, percentage, coverage figure, segment
 count, or file path.
 
+## Adaptive Spike Guard
+
+Adaptive Spike Guard warns you when Claude or Codex is burning quota much faster
+than *your* normal pace. It is **off by default** and has **its own opt-in**,
+separate from Context Ledger evidence, Continuity Mode, and Activity Breakdown:
+enabling any one of the four never enables another.
+
+### What "abnormal" means
+
+The comparison is against your own recorded usage history — never a fixed
+threshold and never anyone else's data. QuotaBar needs at least eight rate
+observations across at least two different local days for the same provider,
+quota window and phase of that window before it will claim a baseline at all;
+until then the card says it is still learning and nothing can fire.
+
+A window is only called a spike when the current burn is at least 2.5× your
+median pace (or 1.25× your 90th-percentile pace), has consumed at least 3% of
+the window, and has *stayed* that way for five minutes across two separate
+evaluations. It closes again only after two consecutive readings back near
+normal. Claude and Codex are the only providers watched — Grok, Gemini, and any
+window whose numbers are approximate are never alerted on.
+
+### What it reads, once you turn it on
+
+The same one scan Activity Breakdown uses, plus your own recorded usage samples.
+The only field added to that scan for this feature is the working-directory name
+of each live session — Claude's top-level `cwd` and Codex's
+`session_meta.payload.cwd` — converted to a display name **inside the decoder**,
+so only the last path component ever exists in memory and the full path never
+does.
+
+**Project names and session identifiers are held in memory only.** They exist to
+answer "which of my projects is doing this?" while the spike is happening, are
+rebuilt from each fresh scan, and die with the process. They are never written to
+SQLite or preferences, never logged, never exported in diagnostics, never put in
+a notification, and never copied to the clipboard.
+
+A project row is a correlation, not a measurement. QuotaBar can see that a
+project has live sessions; it cannot see how much quota any one of them used. So
+a row says a project is a `likely` or `possible` contributor and never assigns it
+a percentage.
+
+### What it stores
+
+One aggregate row per spike event, in the same SQLite file as your usage history:
+the provider, the window label, the reset time, when the event started and was
+last seen, the observed rate, your baseline median and 90th-percentile rates, the
+multiple, the percentage consumed, the phase, your answer (Expected, Remind me,
+Silence until reset), and a reminder time. There is no column for a project,
+path, session, prompt, tool payload, or category — and no way to write one.
+Those rows follow the same **14 days** retention as raw usage samples.
+
+Notifications say the percentage, the span, the multiple of your normal pace, and
+a count of live local sessions. They never name a project, a path, or a category,
+because macOS shows a notification on the lock screen.
+
+### What it will never do
+
+QuotaBar **never stops**, pauses, kills, launches, resumes, or sends work to a
+CLI. Every action on the card is yours: mark the spike Expected, ask to be
+reminded in ten minutes, silence it until the window resets, open the provider
+page, or copy one sentence of guidance ("Pause new Claude work and continue in
+Codex; QuotaBar shows safer capacity there."). Nothing is done to a running tool
+on your behalf.
+
+If the evidence scan fails, or a window has no reset time, or your history cannot
+be read, that one window reports itself unavailable and nothing else changes: no
+alert, no stored event, and no effect on usage refresh, forecasts, Activity
+Breakdown, Continuity, or ordinary notifications.
+
+### Deleting your spike data
+
+1. **Settings → Activity → Clear Spike Guard history** — deletes every stored
+   spike event and clears the guard's in-memory state.
+2. Turning Adaptive Spike Guard **off** does both of those *and* stops watching.
+3. Your usage history, forecasts, activity aggregates, Context Ledger and
+   Continuity data are untouched by either action.
+
+Diagnostics exports say only whether the feature is enabled, whether its last
+refresh succeeded, and how many windows are in each state — never a provider,
+window, rate, multiple, event ID, category, or project.
+
 ## The website
 
 quotabar.app counts page views. This is separate from the app — the app itself

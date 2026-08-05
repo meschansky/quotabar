@@ -16,6 +16,8 @@ struct NotificationPlanning: Sendable {
         case switchProvider
         /// Continuity Mode found a capacity-safe handoff target.
         case continuity
+        /// Burn rate has stayed far above this user's own normal pace.
+        case spike
     }
 
     struct Alert: Equatable, Sendable, Identifiable {

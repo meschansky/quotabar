@@ -135,6 +135,54 @@ final class SettingsViewTests: XCTestCase {
         XCTAssertTrue(copy.contains("Gemini"), copy)
     }
 
+    /// Spike Guard's consent is its own in both directions, and so is its
+    /// delete: clearing spike events must not touch activity rows.
+    func testTheSpikeGuardToggleAndClearReportThroughTheirOwnCallbacks() {
+        var toggled: [Bool] = []
+        var clears = 0
+        var activityToggles: [Bool] = []
+        var activityDeletes = 0
+        let view = SettingsView(
+            settings: store(),
+            onActivityBreakdownToggleChanged: { activityToggles.append($0) },
+            onDeleteActivityHistory: { activityDeletes += 1 },
+            onSpikeGuardToggleChanged: { toggled.append($0) },
+            onClearSpikeGuardHistory: { clears += 1 })
+
+        view.onSpikeGuardToggleChanged(true)
+        view.onSpikeGuardToggleChanged(false)
+        view.onClearSpikeGuardHistory()
+
+        XCTAssertEqual(toggled, [true, false])
+        XCTAssertEqual(clears, 1)
+        XCTAssertTrue(activityToggles.isEmpty,
+                      "Spike Guard consent must not drive Activity Breakdown")
+        XCTAssertEqual(activityDeletes, 0,
+                       "clearing spike events must not delete activity rows")
+    }
+
+    /// The pane has to say the two things a reader cannot verify for
+    /// themselves: project names exist only in memory, and the consent is
+    /// separate from the feature above it.
+    func testSettingsExplainsTransientProjectNamesAndIndependentConsent() {
+        let settings = store()
+        settings.spikeGuardEnabled = true
+        let renderer = ImageRenderer(content:
+            SettingsView(settings: settings, initialPane: .activity)
+                .environment(\.colorScheme, .dark))
+        XCTAssertNotNil(renderer.cgImage)
+
+        let copy = SettingsView.spikeGuardCopy
+        XCTAssertTrue(copy.contains("Project names"), copy)
+        XCTAssertTrue(copy.contains("memory"), copy)
+        XCTAssertTrue(copy.contains("your own history"), copy)
+        XCTAssertNotEqual(copy, SettingsView.activityPaneCopy)
+    }
+
+    func testSpikeGuardIsOffUntilTheUserTurnsItOn() {
+        XCTAssertFalse(store().spikeGuardEnabled)
+    }
+
     func testTheCheckNowButtonReportsThroughItsCallback() {
         var checks = 0
         let view = SettingsView(settings: store(),

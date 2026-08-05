@@ -22,6 +22,18 @@ struct SpikeContributor: Identifiable, Equatable, Sendable {
     let likelihood: Likelihood
 }
 
+/// One window's request for exactly one notification.
+///
+/// `isReminder` exists for the notification identifier alone: a reminder
+/// carries its own ID so it arrives as a new alert rather than silently
+/// replacing the one it is reminding the user about. Nothing here is a
+/// contributor, a project, or a category — the notification body is built from
+/// aggregates only.
+struct SpikeAlertRequest: Equatable, Sendable {
+    let eventID: UUID
+    let isReminder: Bool
+}
+
 /// The aggregate-only persistence Spike Guard is allowed to reach.
 ///
 /// It exists as a protocol for one reason: a test can substitute a recorder and
@@ -75,7 +87,7 @@ final class SpikeGuardCoordinator: ObservableObject {
     /// Windows whose latest refresh asked for a notification, and the event
     /// each alert belongs to. Rebuilt every refresh, so an alert that is not
     /// delivered immediately is not delivered late.
-    @Published private(set) var pendingNotifications: [SpikeWindowKey: UUID] = [:]
+    @Published private(set) var pendingNotifications: [SpikeWindowKey: SpikeAlertRequest] = [:]
 
     private let history: HistoryStore
     private let events: any SpikeEventStoring
@@ -92,6 +104,10 @@ final class SpikeGuardCoordinator: ObservableObject {
     /// The generation at which state was last wiped. A refresh that started
     /// before a wipe must publish nothing and persist nothing.
     private var clearedAt = 0
+    /// Windows the user answered since the running refresh began — the only
+    /// ones whose pre-refresh `action`/`remindAt` may survive its publish.
+    /// Cleared at the top of every refresh.
+    private var answeredDuringRefresh: Set<SpikeWindowKey> = []
 
     init(history: HistoryStore, settings: SettingsStore,
          events: (any SpikeEventStoring)? = nil) {
@@ -108,6 +124,35 @@ final class SpikeGuardCoordinator: ObservableObject {
             .filter { $0.key.provider == provider && $0.key.label == label }
             .max { ($0.key.resetsAt ?? .distantPast) < ($1.key.resetsAt ?? .distantPast) }?
             .value
+    }
+
+    /// The one window worth showing for a provider, with the key it belongs to.
+    ///
+    /// A provider can have two windows judged at once — a five-hour and a weekly
+    /// — so the card picks the liveliest, newest one, and every action the card
+    /// offers is applied to exactly that key. Deriving it here rather than in
+    /// SwiftUI is what stops the card and the button from meaning two different
+    /// windows.
+    func focus(provider: ProviderID)
+        -> (key: SpikeWindowKey, assessment: SpikeGuardAssessment)? {
+        assessments
+            .filter { $0.key.provider == provider }
+            .max {
+                (Self.urgency($0.value.phase), $0.key.resetsAt ?? .distantPast)
+                    < (Self.urgency($1.value.phase), $1.key.resetsAt ?? .distantPast)
+            }
+            .map { (key: $0.key, assessment: $0.value) }
+    }
+
+    private static func urgency(_ phase: SpikeGuardPhase) -> Int {
+        switch phase {
+        case .active: 5
+        case .cooldown: 4
+        case .watching: 3
+        case .warmingUp: 2
+        case .unavailable: 1
+        case .normal, .disabled: 0
+        }
     }
 
     // MARK: - Refresh
@@ -138,13 +183,14 @@ final class SpikeGuardCoordinator: ObservableObject {
         // user actions and must not wait on a refresh. They are covered by the
         // generation stamp checked at the publish below instead.
         let stamp = generation
+        answeredDuringRefresh.removeAll()
 
-        await restoreOpenEventsIfNeeded(matching: liveKeys(in: snapshots))
+        await restoreOpenEventsIfNeeded(matching: liveKeys(in: snapshots), stamp: stamp)
 
         let enabled = settings.enabledProviderIDs
         var nextAssessments: [SpikeWindowKey: SpikeGuardAssessment] = [:]
         var nextContributors: [SpikeWindowKey: [SpikeContributor]] = [:]
-        var nextPending: [SpikeWindowKey: UUID] = [:]
+        var nextPending: [SpikeWindowKey: SpikeAlertRequest] = [:]
         var nextTrackers: [SpikeWindowKey: SpikeGuardTracker] = [:]
 
         var refreshed: Set<ProviderID> = []
@@ -170,7 +216,13 @@ final class SpikeGuardCoordinator: ObservableObject {
                 }
                 nextTrackers[key] = evaluation.tracker
                 if evaluation.shouldNotify, let eventID = evaluation.tracker?.eventID {
-                    nextPending[key] = eventID
+                    // The only way the engine notifies twice for one event is
+                    // the reminder the user asked for, so an event that had
+                    // already fired identifies this alert as that reminder.
+                    nextPending[key] = SpikeAlertRequest(
+                        eventID: eventID,
+                        isReminder: previous?.didNotify == true
+                            && previous?.eventID == eventID)
                 }
                 await persist(evaluation, key: key, previous: previous, now: now,
                               stamp: stamp)
@@ -205,13 +257,19 @@ final class SpikeGuardCoordinator: ObservableObject {
         // so merge instead, and merge only the two fields `perform` owns.
         // Everything else in a tracker was computed by this run and is the
         // fresher value.
-        if generation != stamp {
-            for (key, current) in trackers where nextTrackers[key] != nil {
-                nextTrackers[key]?.action = current.action
-                nextTrackers[key]?.remindAt = current.remindAt
-                // The user just answered this spike; do not then alert them.
-                if current.action != .none { nextPending[key] = nil }
-            }
+        //
+        // Only the windows actually answered, and only while they are still
+        // the same event. Every other tracker in `trackers` holds this run's
+        // stale input, so copying from it would revive an action or a reminder
+        // time the run had just spent or cleared — the user would answer one
+        // window and silence another.
+        for key in answeredDuringRefresh {
+            guard let current = trackers[key], nextTrackers[key] != nil,
+                  nextTrackers[key]?.eventID == current.eventID else { continue }
+            nextTrackers[key]?.action = current.action
+            nextTrackers[key]?.remindAt = current.remindAt
+            // The user just answered this spike; do not then alert them.
+            if current.action != .none { nextPending[key] = nil }
         }
 
         trackers = nextTrackers
@@ -233,6 +291,7 @@ final class SpikeGuardCoordinator: ObservableObject {
                  now: Date) async {
         generation += 1
         guard var tracker = trackers[key] else { return }
+        answeredDuringRefresh.insert(key)
         tracker.action = action
         tracker.remindAt = action == .remind
             ? now.addingTimeInterval(Self.reminderDelay) : nil
@@ -245,9 +304,15 @@ final class SpikeGuardCoordinator: ObservableObject {
 
     /// The user-facing delete action. Usable while the feature is on, so
     /// someone can clear the record without also opting out.
+    ///
+    /// The wipe is stamped *before* the delete is awaited. A refresh suspended
+    /// at the moment the user taps Delete resumes during that await, and a
+    /// stamp bumped afterwards would let it pass its own staleness check and
+    /// write a row behind the DELETE. The one write already inside the store
+    /// when the delete begins is not preventable from here and does land.
     func clearHistory() async {
-        try? await events.clearSpikeEvents()
         clearPublishedState()
+        try? await events.clearSpikeEvents()
     }
 
     /// The opt-out. Identical work: with consent withdrawn there is nothing
@@ -365,12 +430,18 @@ final class SpikeGuardCoordinator: ObservableObject {
     /// routinely comes back a sub-microsecond off (see `evaluate`). An event
     /// with no live window left keeps its stored key, so the sweep at the end
     /// of `refresh` closes it instead of leaving it open forever.
-    private func restoreOpenEventsIfNeeded(matching live: [SpikeWindowKey]) async {
+    private func restoreOpenEventsIfNeeded(matching live: [SpikeWindowKey],
+                                           stamp: Int) async {
         guard !hasRestored else { return }
         // Only after the read succeeds: latching first would forfeit restoration
         // for the whole process on one transient failure, and would let a
         // concurrent refresh skip restoration and then discard it.
         guard let stored = try? await events.activeSpikeEvents() else { return }
+        // A delete or an opt-out landing while that read was in flight makes
+        // this answer a pre-delete one: repopulating `trackers` from it would
+        // resurrect the very events the user just removed. Not latching leaves
+        // the retry to the next refresh, which reads the emptied table.
+        guard !isStale(since: stamp) else { return }
         hasRestored = true
         for event in stored {
             let key = live.first {

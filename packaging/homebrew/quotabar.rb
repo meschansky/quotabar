@@ -9,11 +9,12 @@
 # Once the project is notable enough for homebrew/homebrew-cask, the same file
 # can be submitted there and the tap becomes unnecessary.
 cask "quotabar" do
-  version "1.1.0"
-  # shasum -a 256 of the notarised QuotaBar-1.1.0.dmg published on the v1.1.0
-  # release. Verified to contain QuotaBar.app, signed by Developer ID
-  # Application: Biswajit Bastia (8Z3H6QBCHK) and accepted by Gatekeeper.
-  sha256 "d953322d5372a919afbcb01c85e67270944deb05b8bcdb0f9b2272e1b8f419e8"
+  version "1.2.0"
+  # Filled in by NativeApp/scripts/publish_cask.sh, which downloads the DMG from
+  # the published GitHub release, refuses it unless Gatekeeper accepts the app
+  # inside, and hashes that exact file. Hashing a local build instead would let a
+  # broken upload ship a cask that fails verification on every user's machine.
+  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
 
   url "https://github.com/bbastia/quotabar/releases/download/v#{version}/QuotaBar-#{version}.dmg",
       verified: "github.com/bbastia/quotabar/"

@@ -39,6 +39,20 @@ struct DiagnosticsExporter: Sendable {
         let activityLastScanSucceeded: Bool?
     }
 
+    /// Spike Guard health, and deliberately nothing else. No provider, label,
+    /// rate, multiplier, timestamp, action, event ID, category, or session and
+    /// project count: a support report is the last place a spike's details
+    /// belong, and the shape of this struct is what guarantees they are absent.
+    struct SpikeGuardDiagnostics: Codable, Equatable, Sendable {
+        let enabled: Bool
+        /// Nil while the feature is off, so an absent value is not read as a
+        /// failure.
+        let lastRefreshSucceeded: Bool?
+        /// How many windows sit in each phase, keyed by the phase name only.
+        let stateCounts: [String: Int]
+        let activeEventCount: Int
+    }
+
     struct Report: Codable, Equatable, Sendable {
         let appVersion: String
         let buildNumber: String
@@ -52,6 +66,7 @@ struct DiagnosticsExporter: Sendable {
         let discoveryStates: [String: String]
         let providers: [ProviderDiagnostic]
         let settings: SettingsDiagnostic
+        let spikeGuard: SpikeGuardDiagnostics
     }
 
     /// Anything that looks like a secret, an address or a path is removed
@@ -96,7 +111,9 @@ struct DiagnosticsExporter: Sendable {
                     systemVersion: String = ProcessInfo.processInfo
                         .operatingSystemVersionString,
                     discoveryStates: [ProviderID: ProviderDiscoveryState] = [:],
-                    activityLastScanSucceeded: Bool? = nil)
+                    activityLastScanSucceeded: Bool? = nil,
+                    spikeGuardPhases: [SpikeGuardPhase] = [],
+                    spikeGuardRefreshSucceeded: Bool? = nil)
         -> Report {
         Report(
             appVersion: bundle.infoDictionary?["CFBundleShortVersionString"]
@@ -142,7 +159,19 @@ struct DiagnosticsExporter: Sendable {
                 continuityAlertsEnabled: settings.continuityAlertsEnabled,
                 activityBreakdownEnabled: settings.activityBreakdownEnabled,
                 activityLastScanSucceeded: settings.activityBreakdownEnabled
-                    ? activityLastScanSucceeded : nil))
+                    ? activityLastScanSucceeded : nil),
+            spikeGuard: SpikeGuardDiagnostics(
+                enabled: settings.spikeGuardEnabled,
+                lastRefreshSucceeded: settings.spikeGuardEnabled
+                    ? spikeGuardRefreshSucceeded : nil,
+                stateCounts: settings.spikeGuardEnabled
+                    ? Dictionary(spikeGuardPhases.map { ($0.rawValue, 1) },
+                                 uniquingKeysWith: +)
+                    : [:],
+                activeEventCount: settings.spikeGuardEnabled
+                    ? spikeGuardPhases.filter { $0 == .active || $0 == .cooldown }
+                        .count
+                    : 0))
     }
 
     /// Pretty-printed so the user can read it before deciding to send it.

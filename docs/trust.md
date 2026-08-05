@@ -252,3 +252,72 @@ grep -n -A6 'func setEnabled' \
 What this cannot prove: the categories themselves are an estimate. QuotaBar
 classifies the work you asked for, not the work that happened, and never claims
 a category figure is exact or vendor-reported.
+
+## Adaptive Spike Guard checks
+
+Adaptive Spike Guard claims that a spike's aggregate is stored, that the project
+names behind it are not, that a notification never carries one, and that nothing
+it does touches a running CLI. Each is a command.
+
+**The stored table has no column a project could hide in.** Fifteen aggregate
+columns, and not one of them is a string of yours:
+
+```bash
+sed -n '/CREATE TABLE IF NOT EXISTS spike_events/,/);/p' \
+  NativeApp/QuotaBar/Persistence/HistoryStore.swift
+```
+
+Your own database says the same thing:
+
+```bash
+sqlite3 ~/Library/Application\ Support/app.quotabar.QuotaBar/history.sqlite3 \
+  'PRAGMA table_info(spike_events);'
+```
+
+**The notification planner is not given a project to leak.** Read its whole
+signature — it takes an assessment, an alert request, and three consent flags:
+
+```bash
+sed -n '/static func plan/,/-> NotificationPlanning.Alert?/p' \
+  NativeApp/QuotaBar/Services/SpikeGuardNotificationPlanning.swift
+```
+
+**Diagnostics exports four health fields and nothing else:**
+
+```bash
+sed -n '/struct SpikeGuardDiagnostics/,/^    }/p' \
+  NativeApp/QuotaBar/Services/DiagnosticsExporter.swift
+grep -nE 'projectName|sessionKey|observedRate|multiplier|eventID' \
+  NativeApp/QuotaBar/Services/DiagnosticsExporter.swift
+```
+
+The second search comes back empty.
+
+**The transient values are transient.** The only type carrying a project name is
+built in memory and handed to the view; these searches find no persistence of it:
+
+```bash
+grep -rnE 'projectName|sessionKey|cwd' NativeApp/QuotaBar/Persistence/
+grep -n 'struct SpikeContributor' -A 14 \
+  NativeApp/QuotaBar/SpikeGuard/SpikeGuardCoordinator.swift
+```
+
+**Nothing controls a CLI, and nothing opens a connection.** The feature's whole
+directory contains no process launch and no network call:
+
+```bash
+grep -rnE 'Process\(|URLSession|URLRequest|kill|terminate' \
+  NativeApp/QuotaBar/SpikeGuard/ NativeApp/QuotaBar/Features/SpikeGuard/
+```
+
+**The clipboard action cannot be handed a project.** It accepts two providers:
+
+```bash
+grep -n -A6 'func copySwitchGuidance' \
+  NativeApp/QuotaBar/SpikeGuard/SpikeGuardActionService.swift
+```
+
+What this cannot prove: which project actually spent the quota. QuotaBar can see
+that a project has live local sessions while a spike is happening — a
+correlation, and one it labels `likely` or `possible` rather than dressing up as
+a measured share.

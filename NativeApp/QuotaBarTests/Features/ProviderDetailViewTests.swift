@@ -124,14 +124,62 @@ final class ProviderDetailViewTests: XCTestCase {
                 reconciledDown: false))
     }
 
-    /// Order is part of the contract: History answers *when* usage changed, and
-    /// the breakdown answers *why QuotaBar thinks it changed*.
-    func testActivityBreakdownIsPlacedAfterHistory() {
+    /// Order is part of the contract: the windows say where the quota stands,
+    /// the spike card says what is happening to it right now, History answers
+    /// *when* usage changed, and the breakdown answers *why QuotaBar thinks it
+    /// changed*.
+    func testTheSpikeCardSitsBetweenTheWindowsAndHistory() {
         let order = ProviderDetailView(
             row: row(.claude, windows: [window(label: "5h", used: 10)]),
             now: now, activityPresentation: activityPresentation()).sectionOrder
 
-        XCTAssertEqual(order, [.header, .windows, .history, .activity])
+        XCTAssertEqual(order,
+                       [.header, .windows, .spikeGuard, .history, .activity])
+    }
+
+    /// A live spike renders its card, and each action reaches its own callback
+    /// with the action the button promised.
+    func testTheSpikeCardRendersAndItsActionsReportThemselves() {
+        var actions: [SpikeGuardUserAction] = []
+        var copies = 0
+        let view = ProviderDetailView(
+            row: row(.claude, windows: [window(label: "5h", used: 62)]),
+            now: now, activityPresentation: activityPresentation(),
+            spikeGuardPresentation: spikeGuardPresentation(),
+            onSpikeGuardAction: { actions.append($0) },
+            onSpikeGuardCopy: { copies += 1 })
+
+        XCTAssertNotNil(rendered(view))
+        view.onSpikeGuardAction(.expected)
+        view.onSpikeGuardAction(.remind)
+        view.onSpikeGuardAction(.silenceUntilReset)
+        view.onSpikeGuardCopy()
+
+        XCTAssertEqual(actions, [.expected, .remind, .silenceUntilReset])
+        XCTAssertEqual(copies, 1)
+    }
+
+    private func spikeGuardPresentation() -> SpikeGuardPresentation {
+        SpikeGuardPresentation.make(
+            assessment: SpikeGuardAssessment(
+                key: SpikeWindowKey(provider: .claude, label: "5h",
+                                    resetsAt: now.addingTimeInterval(3_600)),
+                phase: .active, observedRate: 72, baselineMedianRate: 12,
+                baselineP90Rate: 14, multiplier: 6, consumedPercent: 12,
+                observedSpan: 600, projectedPercentIn30Minutes: 98,
+                sessionCount: 2, projectCount: 1, dominantCategory: .buildEdit,
+                recommendation: SpikeGuardRecommendation(
+                    alternative: RankedProvider(provider: .codex,
+                                                capacityHours: 4,
+                                                approximate: false,
+                                                estimated: false),
+                    shouldReviewParallelWork: true)),
+            contributors: [SpikeContributor(
+                id: "alpha", projectName: "alpha", sessionCount: 2,
+                lastActivityAt: now.addingTimeInterval(-60),
+                category: .buildEdit, confidence: .medium,
+                likelihood: .likelyMajor)],
+            globalAlertsEnabled: true, now: now)
     }
 
     /// With two windows the chart has to say which one it draws; with one there

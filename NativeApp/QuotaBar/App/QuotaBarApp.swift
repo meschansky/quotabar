@@ -205,6 +205,7 @@ private struct MenuBarRoot: View {
     // AppEnvironment, so Continuity is observed directly or its updates only
     // land on the next unrelated redraw.
     @ObservedObject private var continuity: ContinuityCoordinator
+    @ObservedObject private var spikeGuard: SpikeGuardCoordinator
     @Environment(\.openWindow) private var openWindow
     @State private var now = Date()
 
@@ -212,6 +213,7 @@ private struct MenuBarRoot: View {
         self.environment = environment
         _settings = ObservedObject(wrappedValue: environment.settings)
         _continuity = ObservedObject(wrappedValue: environment.continuity)
+        _spikeGuard = ObservedObject(wrappedValue: environment.spikeGuard)
     }
 
     var body: some View {
@@ -221,6 +223,7 @@ private struct MenuBarRoot: View {
                     isRefreshing: environment.coordinator.isRefreshing,
                     lastRefresh: environment.coordinator.lastRefresh,
                     continuitySuggestion: continuitySuggestion,
+                    spikeGuard: spike?.presentation,
                     onRefresh: { Task { await environment.coordinator.refresh() } },
                     onOpenDashboard: {
                         openWindow(id: DashboardWindow.id)
@@ -230,6 +233,23 @@ private struct MenuBarRoot: View {
                         environment.dashboardSelection = .continuity
                         openWindow(id: DashboardWindow.id)
                         NSApplication.shared.activate(ignoringOtherApps: true)
+                    },
+                    onSpikeGuardAction: { action in
+                        guard let provider = spike?.provider else { return }
+                        Task {
+                            await environment.performSpikeGuardAction(
+                              action, provider: provider)
+                        }
+                    },
+                    onSpikeGuardViewProvider: {
+                        guard let provider = spike?.provider else { return }
+                        environment.dashboardSelection = .provider(provider)
+                        openWindow(id: DashboardWindow.id)
+                        NSApplication.shared.activate(ignoringOtherApps: true)
+                    },
+                    onSpikeGuardCopy: {
+                        guard let provider = spike?.provider else { return }
+                        environment.copySpikeGuardGuidance(for: provider)
                     },
                     onQuit: { NSApplication.shared.terminate(nil) })
             // Fallback for a macOS where the status-item label's task does not
@@ -256,6 +276,22 @@ private struct MenuBarRoot: View {
         return nil
     }
 
+    /// The one live spike the popover shows, and which provider it belongs to —
+    /// resolved together so an action can never be applied to a different
+    /// provider than the card the user read. Providers are considered in the
+    /// catalogue's order, so two at once is deterministic rather than whichever
+    /// dictionary key came first.
+    private var spike: (provider: ProviderID,
+                        presentation: SpikeGuardPresentation)? {
+        ProviderCatalog.ordered(settings.enabledProviderIDs)
+            .lazy
+            .compactMap { provider in
+                environment.spikeGuardPresentation(for: provider, now: now)
+                    .map { (provider: provider, presentation: $0) }
+            }
+            .first { MenuBarView.showsInPopover($0.presentation.state) }
+    }
+
     private var presentation: MenuBarPresentation {
         MenuBarPresentation(snapshots: environment.coordinator.snapshots,
                             forecasts: environment.coordinator.forecasts,
@@ -277,6 +313,9 @@ private struct DashboardRoot: View {
     /// its changes through AppEnvironment, so a finished scan would otherwise
     /// wait for an unrelated redraw.
     @ObservedObject private var activity: ActivityAttributionCoordinator
+    /// Same reason again: Spike Guard publishes its own state, and without this
+    /// a spike would appear only when something else redrew the page.
+    @ObservedObject private var spikeGuard: SpikeGuardCoordinator
     @State private var now = Date()
     @State private var series: [ProviderID: HistorySeries] = [:]
     /// Which quota window each provider's breakdown is showing. Per provider,
@@ -288,6 +327,7 @@ private struct DashboardRoot: View {
         _settings = ObservedObject(wrappedValue: environment.settings)
         _continuity = ObservedObject(wrappedValue: environment.continuity)
         _activity = ObservedObject(wrappedValue: environment.activity)
+        _spikeGuard = ObservedObject(wrappedValue: environment.spikeGuard)
     }
 
     var body: some View {
@@ -406,6 +446,18 @@ private struct DashboardRoot: View {
                       },
                       onSelectActivityWindow: { provider, label in
                           activityWindow[provider] = label
+                      },
+                      spikeGuardProvider: {
+                          environment.spikeGuardPresentation(for: $0, now: now)
+                      },
+                      onSpikeGuardAction: { provider, action in
+                          Task {
+                              await environment.performSpikeGuardAction(
+                                action, provider: provider)
+                          }
+                      },
+                      onSpikeGuardCopy: { provider in
+                          environment.copySpikeGuardGuidance(for: provider)
                       })
             .task(id: environment.coordinator.lastRefresh) { await loadSeries() }
     }
@@ -526,6 +578,12 @@ private struct SettingsRoot: View {
                      },
                      onDeleteActivityHistory: {
                          Task { await environment.deleteActivityHistory() }
+                     },
+                     onSpikeGuardToggleChanged: { enabled in
+                         Task { await environment.setSpikeGuardEnabled(enabled) }
+                     },
+                     onClearSpikeGuardHistory: {
+                         Task { await environment.clearSpikeGuardHistory() }
                      },
                      connectionStates: environment.connectionStates)
     }

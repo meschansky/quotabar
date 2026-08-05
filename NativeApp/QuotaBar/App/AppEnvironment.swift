@@ -19,6 +19,7 @@ final class AppEnvironment: ObservableObject {
     let handoffActions: HandoffActionService
     let activity: ActivityAttributionCoordinator
     let spikeGuard: SpikeGuardCoordinator
+    let spikeGuardActions = SpikeGuardActionService()
     /// The single owner of the local evidence sources. One scan per refresh
     /// feeds every consumer, because the sources are incremental readers and
     /// the second scanner of a refresh would find nothing left to read.
@@ -189,6 +190,73 @@ final class AppEnvironment: ObservableObject {
         await spikeGuard.refresh(snapshots: coordinator.snapshots,
                                  advisor: coordinator.advisor,
                                  batches: batches, now: now)
+        notifications.deliver(plannedSpikeAlerts())
+    }
+
+    /// The wording for whatever Spike Guard is asking to say right now.
+    ///
+    /// Separate from delivery so the whole chain — which window asked, which
+    /// event it belongs to, which settings gate it, and what the body ends up
+    /// saying — is observable without scheduling a notification.
+    ///
+    /// The coordinator rebuilds `pendingNotifications` on every refresh, so an
+    /// ask that is not spoken here is not spoken later. Contributors are never
+    /// consulted: the planner is handed aggregates and nothing else.
+    func plannedSpikeAlerts() -> [NotificationPlanning.Alert] {
+        guard settings.alertsEnabled, settings.spikeGuardEnabled else { return [] }
+        // Sorted so two providers spiking at once always alert in the same
+        // order rather than in dictionary order.
+        return spikeGuard.pendingNotifications
+            .sorted { ($0.key.provider.rawValue, $0.key.label)
+                        < ($1.key.provider.rawValue, $1.key.label) }
+            .compactMap { key, request in
+                SpikeGuardNotificationPlanning.plan(
+                    assessment: spikeGuard.assessments[key], request: request,
+                    globalAlertsEnabled: settings.alertsEnabled,
+                    providerAlertsEnabled: settings.alertsEnabled(for: key.provider),
+                    spikeGuardEnabled: settings.spikeGuardEnabled)
+            }
+    }
+
+    /// The Spike Guard card's inputs for one provider, or `nil` when there is
+    /// nothing to draw. Every string and number belongs to the presentation;
+    /// this only chooses which window the card is about.
+    func spikeGuardPresentation(for provider: ProviderID, now: Date = Date())
+        -> SpikeGuardPresentation? {
+        guard settings.spikeGuardEnabled,
+              let focus = spikeGuard.focus(provider: provider) else { return nil }
+        let value = SpikeGuardPresentation.make(
+            assessment: focus.assessment,
+            contributors: spikeGuard.contributors[focus.key] ?? [],
+            globalAlertsEnabled: settings.alertsEnabled
+                && settings.alertsEnabled(for: provider),
+            now: now)
+        return value.state == .hidden ? nil : value
+    }
+
+    /// Records the user's answer to the window the card is showing. The key is
+    /// resolved here, from the same `focus` the card was built from, so the
+    /// answer can never land on a different window than the one they read.
+    func performSpikeGuardAction(_ action: SpikeGuardUserAction,
+                                 provider: ProviderID, now: Date = Date()) async {
+        guard let focus = spikeGuard.focus(provider: provider) else { return }
+        await spikeGuard.perform(action, for: focus.key, now: now)
+    }
+
+    /// Copies the aggregate switch guidance for a provider's current spike.
+    /// Nothing about a project or session is available to it.
+    @discardableResult
+    func copySpikeGuardGuidance(for provider: ProviderID) -> Bool {
+        guard let alternative = spikeGuard.focus(provider: provider)?
+                .assessment.recommendation?.alternative else { return false }
+        return spikeGuardActions.copySwitchGuidance(from: provider,
+                                                   to: alternative)
+    }
+
+    /// Deletes stored spike events without revoking consent, the way
+    /// `deleteActivityHistory` does for attribution.
+    func clearSpikeGuardHistory() async {
+        await spikeGuard.clearHistory()
     }
 
     /// Activity Breakdown's own opt-in. Enabling scans immediately; disabling

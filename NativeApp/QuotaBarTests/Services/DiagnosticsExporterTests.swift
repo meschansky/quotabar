@@ -135,6 +135,46 @@ final class DiagnosticsExporterTests: XCTestCase {
         XCTAssertFalse(json.contains("targetProvider"))
     }
 
+    /// Spike Guard exports health and consent only. Everything a spike actually
+    /// knows — the provider, the window, the rate, the multiple, the event, and
+    /// above all the projects — has to be absent from a file the user may email.
+    func testSpikeGuardExportsOnlyAggregateHealth() throws {
+        settings.spikeGuardEnabled = true
+        let report = exporter.makeReport(
+            snapshots: snapshots(), settings: settings, historySampleCount: 10,
+            now: now,
+            spikeGuardPhases: [.active, .watching, .watching],
+            spikeGuardRefreshSucceeded: true)
+        let json = String(decoding: try exporter.json(for: report), as: UTF8.self)
+
+        XCTAssertTrue(json.contains("spikeGuard"))
+        XCTAssertEqual(report.spikeGuard.enabled, true)
+        XCTAssertEqual(report.spikeGuard.lastRefreshSucceeded, true)
+        XCTAssertEqual(report.spikeGuard.stateCounts, ["active": 1, "watching": 2])
+        XCTAssertEqual(report.spikeGuard.activeEventCount, 1)
+
+        for forbidden in ["RepWiser", "project", "session", "observedRate",
+                          "observed_rate", "multiplier", "eventID", "event_id",
+                          "buildEdit", "remindAt"] {
+            XCTAssertFalse(json.localizedCaseInsensitiveContains(forbidden),
+                           "leaked \(forbidden)")
+        }
+    }
+
+    /// With the feature off, the export says so and nothing else — an absent
+    /// refresh result must not read as a failed one.
+    func testSpikeGuardExportsNothingWhileOptedOut() throws {
+        let report = exporter.makeReport(
+            snapshots: snapshots(), settings: settings, historySampleCount: 10,
+            now: now, spikeGuardPhases: [.active],
+            spikeGuardRefreshSucceeded: false)
+
+        XCTAssertFalse(report.spikeGuard.enabled)
+        XCTAssertNil(report.spikeGuard.lastRefreshSucceeded)
+        XCTAssertTrue(report.spikeGuard.stateCounts.isEmpty)
+        XCTAssertEqual(report.spikeGuard.activeEventCount, 0)
+    }
+
     func testTheReportSaysWhatIsWrongWithoutSayingWhy() throws {
         settings.replaceProviderSelection(enabled: [.claude, .codex],
                                           primary: .claude)

@@ -144,6 +144,46 @@ final class AppLaunchTests: XCTestCase {
                        [.claude, .codex, .grok])
     }
 
+    /// The Spike Guard fixture has to show a live card on the first refresh —
+    /// a spike needs two evaluations five minutes apart, which one launch cannot
+    /// do, so the fixture seeds the event it already opened and lets the real
+    /// restore path pick it up.
+    @MainActor
+    func testTheSpikeGuardFixtureShowsALiveCardWithoutReadingAnythingReal()
+        async throws {
+        let fixture = UIFixture.spikeGuard
+        let settings = SettingsStore(defaults: try XCTUnwrap(
+            UserDefaults(suiteName: "uifixture-spike-\(UUID().uuidString)")))
+        fixture.seed(settings)
+        XCTAssertTrue(settings.spikeGuardEnabled)
+        XCTAssertFalse(settings.activityBreakdownEnabled,
+                       "the fixture proves the shared scan needs only one consumer")
+
+        let store = try HistoryStore(path: ":memory:")
+        await fixture.seedHistory(store)
+        // A home that does not exist, the same one a fixture launch uses.
+        let syntheticHome = FileManager.default.temporaryDirectory
+            .appendingPathComponent("quotabar-fixture-test-\(UUID().uuidString)",
+                                    isDirectory: true)
+        let environment = AppEnvironment(
+            settings: settings, history: store, providers: fixture.providers,
+            discoveryService: fixture.discoveryService,
+            homeDirectory: syntheticHome,
+            activitySources: fixture.activitySources)
+
+        await environment.coordinator.refresh()
+
+        let card = try XCTUnwrap(environment.spikeGuardPresentation(for: .claude))
+        XCTAssertEqual(card.state, .active)
+        XCTAssertEqual(card.title, "Claude usage spike")
+        XCTAssertEqual(card.projects.map(\.name), ["RepWiser", "SchemaStruct"])
+        XCTAssertEqual(card.projects.first?.sessionText, "2 sessions")
+        XCTAssertTrue(try XCTUnwrap(card.rateText).hasSuffix("x your usual pace"),
+                      card.rateText ?? "")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: syntheticHome.path),
+                       "a fixture must not create, let alone read, a real home")
+    }
+
     func testOnboardingFixturesRemainPurposeSpecific() {
         XCTAssertEqual(UIFixture.onboardingClaude.enabledProviderIDs, [.claude])
         XCTAssertEqual(UIFixture.noProviders.enabledProviderIDs, [])

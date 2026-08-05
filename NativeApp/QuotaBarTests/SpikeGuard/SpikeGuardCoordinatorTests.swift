@@ -34,6 +34,16 @@ private actor RecordingSpikeStore: SpikeEventStoring {
     private var gate: CheckedContinuation<Void, Never>?
     private var holdNext = false
     private(set) var isHolding = false
+    /// Parks the next `clearSpikeEvents` *after* the rows are gone, so a test
+    /// can prove nothing still writes behind the DELETE.
+    private var clearGate: CheckedContinuation<Void, Never>?
+    private var holdClear = false
+    private(set) var isHoldingClear = false
+    /// Parks the next `activeSpikeEvents` *after* it has read, so a test can
+    /// land a delete while restoration holds a pre-delete answer.
+    private var readGate: CheckedContinuation<Void, Never>?
+    private var holdRead = false
+    private(set) var isHoldingRead = false
 
     func holdNextUpsert() { holdNext = true }
 
@@ -41,6 +51,22 @@ private actor RecordingSpikeStore: SpikeEventStoring {
         isHolding = false
         gate?.resume()
         gate = nil
+    }
+
+    func holdNextClear() { holdClear = true }
+
+    func releaseClear() {
+        isHoldingClear = false
+        clearGate?.resume()
+        clearGate = nil
+    }
+
+    func holdNextRead() { holdRead = true }
+
+    func releaseRead() {
+        isHoldingRead = false
+        readGate?.resume()
+        readGate = nil
     }
 
     func upsertSpikeEvent(_ event: PersistedSpikeEvent) async throws {
@@ -58,7 +84,15 @@ private actor RecordingSpikeStore: SpikeEventStoring {
             failNextRead = false
             throw ReadFailure()
         }
-        return open
+        // Answered from the read, not from `open`: a delete landing while this
+        // is parked is exactly the stale answer restoration must not trust.
+        let answer = open
+        if holdRead {
+            holdRead = false
+            isHoldingRead = true
+            await withCheckedContinuation { readGate = $0 }
+        }
+        return answer
     }
 
     func setSpikeEventAction(eventID: UUID, action: SpikeGuardUserAction,
@@ -74,6 +108,11 @@ private actor RecordingSpikeStore: SpikeEventStoring {
         clearCount += 1
         events.removeAll()
         open.removeAll()
+        if holdClear {
+            holdClear = false
+            isHoldingClear = true
+            await withCheckedContinuation { clearGate = $0 }
+        }
     }
 
     /// Everything persistence has ever been handed, as one string.
@@ -328,7 +367,9 @@ final class SpikeGuardCoordinatorTests: XCTestCase {
 
         let second = await refresh(coordinator, at: now.addingTimeInterval(301))
         XCTAssertEqual(second?.phase, .active)
-        let eventID = try XCTUnwrap(coordinator.pendingNotifications[key])
+        let request = try XCTUnwrap(coordinator.pendingNotifications[key])
+        let eventID = request.eventID
+        XCTAssertFalse(request.isReminder, "the first alert of an event is not a reminder")
 
         let third = await refresh(coordinator, at: now.addingTimeInterval(360))
         XCTAssertEqual(third?.phase, .active)
@@ -443,7 +484,7 @@ final class SpikeGuardCoordinatorTests: XCTestCase {
         // And when it comes back, it is the same event that continues.
         let recovered = await refresh(coordinator, at: now.addingTimeInterval(301))
         XCTAssertEqual(recovered?.phase, .active)
-        XCTAssertEqual(coordinator.pendingNotifications[key], eventID,
+        XCTAssertEqual(coordinator.pendingNotifications[key]?.eventID, eventID,
                        "the same event, notifying once — not a second one")
     }
 
@@ -546,6 +587,144 @@ final class SpikeGuardCoordinatorTests: XCTestCase {
         XCTAssertTrue(coordinator.pendingNotifications.isEmpty)
     }
 
+    /// The delete has to be stamped before it is awaited, not after. A refresh
+    /// suspended when the user taps Delete resumes *during* that await, and a
+    /// stamp bumped afterwards lets it pass its own staleness check and write a
+    /// row behind the DELETE — an event the user asked to be rid of, still in
+    /// the table, with nothing anywhere to say so.
+    func testARefreshResumingDuringTheDeleteWritesNothingBehindIt() async throws {
+        let store = RecordingSpikeStore()
+        // Two spiking providers, so there is a second window still to persist
+        // when the refresh resumes into the middle of the delete.
+        let coordinator = try await coordinator(
+            samples: baselineSamples() + currentSamples()
+                + baselineSamples(provider: .codex) + currentSamples(provider: .codex),
+            events: store)
+
+        let snapshots = [snapshot(.claude), snapshot(.codex)]
+        let summary = advisor()
+        let batches: [ProviderID: ActivityEvidenceBatch] = [
+            .claude: batch(sessions(at: now)),
+            .codex: batch(sessions(at: now, provider: .codex)),
+        ]
+        let moment = now
+
+        await store.holdNextUpsert()
+        async let running: Void = coordinator.refresh(
+            snapshots: snapshots, advisor: summary, batches: batches, now: moment)
+        while await store.isHolding == false { await Task.yield() }
+
+        // The delete runs to completion and stays parked, so everything the
+        // refresh does from here on happens after the rows were removed.
+        await store.holdNextClear()
+        async let clearing: Void = coordinator.clearHistory()
+        while await store.isHoldingClear == false { await Task.yield() }
+        await store.releaseUpsert()
+        await running
+        await store.releaseClear()
+        await clearing
+
+        let written = await store.events
+        XCTAssertEqual(written.count, 1,
+                       "only the write already in flight — the rest is behind the DELETE")
+        XCTAssertEqual(written.map(\.key.provider), [.claude])
+        XCTAssertTrue(coordinator.assessments.isEmpty)
+    }
+
+    /// Restoration reads the open events, then suspends. A delete landing in
+    /// that gap must win: repopulating `trackers` from the pre-delete answer
+    /// resurrects an event the user deleted, and the next refresh keeps writing
+    /// it as though nothing had been asked.
+    func testDeletingDuringRestorationIsNotUndoneByTheRestore() async throws {
+        let existing = PersistedSpikeEvent(
+            eventID: UUID(), key: key, startedAt: now.addingTimeInterval(-900),
+            lastSeenAt: now.addingTimeInterval(-60), endedAt: nil,
+            observedRate: 72, baselineMedianRate: 12, baselineP90Rate: 12,
+            multiplier: 6, consumedPercent: 12, phase: .active,
+            userAction: .none, remindAt: nil)
+        let store = RecordingSpikeStore(open: [existing])
+        let coordinator = try await coordinator(
+            samples: baselineSamples() + currentSamples(), events: store)
+
+        let snapshots = [snapshot()]
+        let summary = advisor()
+        let batches: [ProviderID: ActivityEvidenceBatch] =
+            [.claude: batch(sessions(at: now))]
+        let moment = now
+
+        await store.holdNextRead()
+        async let running: Void = coordinator.refresh(
+            snapshots: snapshots, advisor: summary, batches: batches, now: moment)
+        while await store.isHoldingRead == false { await Task.yield() }
+        await coordinator.disable()
+        await store.releaseRead()
+        await running
+
+        XCTAssertTrue(coordinator.assessments.isEmpty)
+
+        // The next refresh must start from nothing: a brand-new event, not the
+        // deleted one carried forward by a restore that read it too early.
+        await refresh(coordinator, at: now.addingTimeInterval(301))
+        let written = await store.events
+        XCTAssertFalse(written.contains { $0.eventID == existing.eventID },
+                       "a deleted event may not come back through the restore")
+        XCTAssertFalse(written.isEmpty, "the window is still watched, on its own new event")
+    }
+
+    /// The mid-refresh merge exists to keep the answer the user just gave. It
+    /// must apply to the window they answered and to no other: every other
+    /// tracker's `action`/`remindAt` is the pre-refresh value, and copying it
+    /// back over the fresher one revives a reminder the run had just spent.
+    func testAMidRefreshActionIsMergedOnlyIntoTheWindowItAnswered() async throws {
+        let store = RecordingSpikeStore()
+        let coordinator = try await coordinator(
+            samples: baselineSamples() + currentSamples()
+                + baselineSamples(provider: .codex) + currentSamples(provider: .codex),
+            events: store)
+
+        let snapshots = [snapshot(.claude), snapshot(.codex)]
+        let summary = advisor()
+        func batches(at moment: Date) -> [ProviderID: ActivityEvidenceBatch] {
+            [.claude: batch(sessions(at: moment)),
+             .codex: batch(sessions(at: moment, provider: .codex))]
+        }
+        func refresh(at moment: Date) async {
+            await coordinator.refresh(snapshots: snapshots, advisor: summary,
+                                      batches: batches(at: moment), now: moment)
+        }
+        let codexKey = SpikeWindowKey(provider: .codex, label: "5h", resetsAt: reset)
+
+        // Both windows spike, both go active, and both are told to remind.
+        await refresh(at: now)
+        await refresh(at: now.addingTimeInterval(301))
+        XCTAssertNotNil(coordinator.pendingNotifications[key])
+        XCTAssertNotNil(coordinator.pendingNotifications[codexKey])
+        await coordinator.perform(.remind, for: key, now: now.addingTimeInterval(301))
+        await coordinator.perform(.remind, for: codexKey, now: now.addingTimeInterval(301))
+
+        // Ten minutes on: both reminders come due and are spent. The user
+        // answers Claude's while the refresh is parked in Claude's own write.
+        let due = now.addingTimeInterval(950)
+        let dueBatches = batches(at: due)
+        let answered = key
+        await store.holdNextUpsert()
+        async let running: Void = coordinator.refresh(
+            snapshots: snapshots, advisor: summary, batches: dueBatches, now: due)
+        while await store.isHolding == false { await Task.yield() }
+        await coordinator.perform(.expected, for: answered, now: due)
+        await store.releaseUpsert()
+        await running
+
+        XCTAssertNil(coordinator.pendingNotifications[key],
+                     "the window the user answered withdraws its alert")
+        XCTAssertNotNil(coordinator.pendingNotifications[codexKey],
+                        "the other window's reminder fired on this refresh")
+
+        await refresh(at: now.addingTimeInterval(1_000))
+        XCTAssertNil(coordinator.pendingNotifications[codexKey],
+                     "a reminder fires once — answering Claude does not re-arm Codex")
+    }
+
     /// One transient failure of the restore read must not forfeit restoration
     /// for the rest of the process.
     func testRestorationIsRetriedAfterAFailedRead() async throws {
@@ -626,7 +805,8 @@ final class SpikeGuardCoordinatorTests: XCTestCase {
                       "the ten minutes are not up yet")
 
         await refresh(coordinator, at: now.addingTimeInterval(950))
-        XCTAssertNotNil(coordinator.pendingNotifications[key])
+        XCTAssertEqual(coordinator.pendingNotifications[key]?.isReminder, true,
+                       "the second alert of an event carries its own identity")
 
         await refresh(coordinator, at: now.addingTimeInterval(1_000))
         XCTAssertTrue(coordinator.pendingNotifications.isEmpty,

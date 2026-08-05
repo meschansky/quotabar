@@ -126,6 +126,23 @@ everything before you enabled it — stays visibly Unclassified, and Grok and
 Gemini stay entirely Unclassified because QuotaBar will not guess from billing
 data alone. See [docs/privacy.md](docs/privacy.md#activity-breakdown).
 
+### Adaptive Spike Guard
+
+Optional, off by default, with its own opt-in. Warns when Claude or Codex is
+burning quota much faster than **your** normal pace — measured against your own
+history, never a fixed threshold. A jump has to hold to count: at least 2.5× your
+median pace, at least 3% of the window, sustained for five minutes across two
+evaluations. Grok, Gemini and any approximate window are never watched.
+
+While a spike is live the card says how much went in how long, the multiple of
+your usual pace, where there is room instead, and — if you ask — which of your
+local projects have sessions running. Those project names live in memory only:
+the stored event is aggregate numbers and your own answer, notifications never
+name a project, and a project row says `likely` or `possible` rather than
+inventing a percentage QuotaBar cannot measure. QuotaBar never stops, pauses or
+launches a CLI; every action is yours.
+See [docs/privacy.md](docs/privacy.md#adaptive-spike-guard).
+
 ## Privacy
 
 This app reads credentials that other tools own, so it should not get the

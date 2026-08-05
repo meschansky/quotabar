@@ -336,6 +336,72 @@ final class ContextWiringTests: XCTestCase {
             "and must have reached a real verdict, not just counted sessions")
     }
 
+    /// The alert path, end to end: a real sustained spike through the real
+    /// coordinator produces exactly one alert, worded from aggregates only.
+    /// The evidence batch behind it carries project names — none of them may
+    /// reach the one surface macOS shows on a lock screen.
+    func testASustainedSpikeIsAnnouncedOnceAndNamesNothing() async throws {
+        let home = try homeWithTranscript()
+        defer { ContextHomeFixture.remove(home) }
+
+        let now = Date()
+        let reset = now.addingTimeInterval(3_600)
+        let source = CountingEvidenceSource(provider: .claude,
+                                            batch: sharedBatch(now: now))
+        let (environment, settings) = try await bothFeaturesEnvironment(
+            home: home, source: source, now: now, reset: reset)
+        settings.alertsEnabled = true
+
+        // First evaluation only watches; the spike has to sustain.
+        await environment.coordinator.refresh()
+        XCTAssertTrue(environment.plannedSpikeAlerts().isEmpty,
+                      "a first anomalous reading is not an alert")
+
+        await environment.refreshLocalInsights(now: now.addingTimeInterval(301))
+
+        let alerts = environment.plannedSpikeAlerts()
+        XCTAssertEqual(alerts.count, 1)
+        let alert = try XCTUnwrap(alerts.first)
+        XCTAssertEqual(alert.kind, .spike)
+        XCTAssertEqual(alert.title, "Claude usage spike")
+        XCTAssertTrue(alert.body.contains("2 local sessions may be contributing"),
+                      alert.body)
+        XCTAssertTrue(alert.body.contains("x your normal pace"), alert.body)
+        for forbidden in ["alpha", "bravo", "Build & edit", "Debug", home.path] {
+            XCTAssertFalse(alert.body.contains(forbidden), forbidden)
+            XCTAssertFalse(alert.title.contains(forbidden), forbidden)
+            XCTAssertFalse(alert.id.contains(forbidden), forbidden)
+        }
+
+        // The same event does not announce itself twice.
+        await environment.refreshLocalInsights(now: now.addingTimeInterval(360))
+        XCTAssertTrue(environment.plannedSpikeAlerts().isEmpty,
+                      "one event, one alert")
+    }
+
+    /// Turning global alerts off silences the spike alert without touching the
+    /// feature: the card still says what is happening, macOS says nothing.
+    func testGlobalAlertsOffSilencesTheSpikeWithoutDisablingTheFeature() async throws {
+        let home = try homeWithTranscript()
+        defer { ContextHomeFixture.remove(home) }
+
+        let now = Date()
+        let reset = now.addingTimeInterval(3_600)
+        let source = CountingEvidenceSource(provider: .claude,
+                                            batch: sharedBatch(now: now))
+        let (environment, settings) = try await bothFeaturesEnvironment(
+            home: home, source: source, now: now, reset: reset)
+        settings.alertsEnabled = false
+
+        await environment.coordinator.refresh()
+        await environment.refreshLocalInsights(now: now.addingTimeInterval(301))
+
+        XCTAssertTrue(environment.plannedSpikeAlerts().isEmpty)
+        XCTAssertEqual(environment.spikeGuard.assessment(provider: .claude,
+                                                         label: "5h")?.phase,
+                       .active, "the feature itself keeps working")
+    }
+
     /// Each feature's opt-out is its own. Turning Spike Guard off deletes its
     /// events and clears its published state, and leaves Activity Breakdown's
     /// rows exactly where they were.

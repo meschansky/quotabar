@@ -16,6 +16,11 @@ struct SettingsView: View {
     /// Deletes stored activity aggregates without revoking consent. Routed to
     /// the environment: SwiftUI never touches SQL.
     var onDeleteActivityHistory: () -> Void = {}
+    /// Adaptive Spike Guard opt-in — its own consent again, independent of
+    /// Activity Breakdown in both directions.
+    var onSpikeGuardToggleChanged: (Bool) -> Void = { _ in }
+    /// Deletes stored spike events without revoking consent.
+    var onClearSpikeGuardHistory: () -> Void = {}
     /// Detection results, so the Providers pane can say what each CLI is doing.
     var connectionStates: [ProviderID: ConnectionState] = [:]
 
@@ -32,6 +37,7 @@ struct SettingsView: View {
     @State private var automaticUpdates = true
     @State private var evidenceEnabled = false
     @State private var activityBreakdownEnabled = false
+    @State private var spikeGuardEnabled = false
     @State private var continuityEnabled = false
     @State private var continuityAlertsEnabled = true
     @State private var planNames: [ProviderID: String] = [:]
@@ -52,6 +58,8 @@ struct SettingsView: View {
          onContinuityToggleChanged: @escaping (Bool) -> Void = { _ in },
          onActivityBreakdownToggleChanged: @escaping (Bool) -> Void = { _ in },
          onDeleteActivityHistory: @escaping () -> Void = {},
+         onSpikeGuardToggleChanged: @escaping (Bool) -> Void = { _ in },
+         onClearSpikeGuardHistory: @escaping () -> Void = {},
          connectionStates: [ProviderID: ConnectionState] = [:],
          initialPane: SettingsPane = .default) {
         self.settings = settings
@@ -60,6 +68,8 @@ struct SettingsView: View {
         self.onContinuityToggleChanged = onContinuityToggleChanged
         self.onActivityBreakdownToggleChanged = onActivityBreakdownToggleChanged
         self.onDeleteActivityHistory = onDeleteActivityHistory
+        self.onSpikeGuardToggleChanged = onSpikeGuardToggleChanged
+        self.onClearSpikeGuardHistory = onClearSpikeGuardHistory
         self.connectionStates = connectionStates
         _pane = State(initialValue: initialPane)
     }
@@ -525,6 +535,70 @@ struct SettingsView: View {
                     }
                 }
             }
+            spikeGuardGroup
+        }
+    }
+
+    /// Its own consent, in its own group: enabling Activity Breakdown must not
+    /// read as enabling this, and neither one's delete touches the other's rows.
+    static let spikeGuardCopy = """
+        Warn when Claude or Codex uses quota much faster than your normal pace. \
+        The comparison is against your own history, never a fixed threshold. \
+        Project names are used only in memory to explain likely contributors — \
+        only the aggregate event (rates, a multiple, your answer) is stored, for \
+        up to 14 days. Grok and Gemini are never watched.
+        """
+
+    private var spikeGuardGroup: some View {
+        SettingsGroup {
+            SettingsRow(showsDivider: spikeGuardEnabled) {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        label("Adaptive Spike Guard")
+                        Text(Self.spikeGuardCopy)
+                            .font(.system(size: 11))
+                            .lineSpacing(3)
+                            .foregroundStyle(Palette.faint.color)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if spikeGuardEnabled, !alertsEnabled {
+                            Text("Alerts are off, so a spike will only show in "
+                                 + "the app.")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Palette.watch.color)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("settings-spike-alerts-off")
+                        }
+                    }
+                    Toggle("Adaptive Spike Guard", isOn: $spikeGuardEnabled)
+                        .labelsHidden()
+                        .toggleStyle(QuotaToggleStyle())
+                        .fixedSize()
+                        .accessibilityIdentifier("settings-spike-enabled")
+                        .onChange(of: spikeGuardEnabled) { newValue in
+                            onSpikeGuardToggleChanged(newValue)
+                        }
+                }
+            }
+            if spikeGuardEnabled {
+                SettingsRow(showsDivider: false) {
+                    HStack(alignment: .center, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            label("Clear Spike Guard history")
+                            Text("Removes every stored spike event. Usage "
+                                 + "history, forecasts and activity rows are "
+                                 + "untouched.")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Palette.faint.color)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 8)
+                        Button("Clear", action: onClearSpikeGuardHistory)
+                            .controlSize(.small)
+                            .accessibilityIdentifier("settings-spike-clear")
+                            .accessibilityLabel("Clear Spike Guard history")
+                    }
+                }
+            }
         }
     }
 
@@ -632,6 +706,7 @@ struct SettingsView: View {
         automaticUpdates = settings.automaticUpdates
         evidenceEnabled = settings.sessionEvidenceEnabled
         activityBreakdownEnabled = settings.activityBreakdownEnabled
+        spikeGuardEnabled = settings.spikeGuardEnabled
         continuityEnabled = settings.continuityEnabled
         continuityAlertsEnabled = settings.continuityAlertsEnabled
 

@@ -16,16 +16,25 @@ struct ProviderDetailView: View {
     var activityPresentation: ActivityBreakdownPresentation?
     var onEnableActivity: () -> Void = {}
     var onSelectActivityWindow: (String) -> Void = { _ in }
+    /// Nil when Spike Guard is off, or has nothing to say about this provider —
+    /// in which case no card is drawn at all rather than an empty one.
+    var spikeGuardPresentation: SpikeGuardPresentation?
+    var onSpikeGuardAction: (SpikeGuardUserAction) -> Void = { _ in }
+    var onSpikeGuardCopy: () -> Void = {}
 
     @State private var range: HistoryRange = .day
+    @State private var isInspectingSpike = false
 
-    /// The page's fixed vertical order, stated once so the contract "Activity
-    /// Breakdown sits below History" is testable without rendering pixels.
+    /// The page's fixed vertical order, stated once so the contract "the spike
+    /// card sits above History, Activity Breakdown below it" is testable without
+    /// rendering pixels.
     enum Section: Equatable, Sendable {
-        case header, windows, history, activity
+        case header, windows, spikeGuard, history, activity
     }
 
-    var sectionOrder: [Section] { [.header, .windows, .history, .activity] }
+    var sectionOrder: [Section] {
+        [.header, .windows, .spikeGuard, .history, .activity]
+    }
 
     /// Named only when this provider has more than one window; with a single
     /// window the label would be noise.
@@ -41,6 +50,15 @@ struct ProviderDetailView: View {
                     unavailableCard
                 } else {
                     windowCards
+                }
+                if let spikeGuardPresentation {
+                    SpikeGuardView(
+                        presentation: spikeGuardPresentation,
+                        isExpanded: $isInspectingSpike,
+                        onExpected: { onSpikeGuardAction(.expected) },
+                        onRemind: { onSpikeGuardAction(.remind) },
+                        onSilence: { onSpikeGuardAction(.silenceUntilReset) },
+                        onCopyGuidance: onSpikeGuardCopy)
                 }
                 historyCard
                 ActivityBreakdownView(

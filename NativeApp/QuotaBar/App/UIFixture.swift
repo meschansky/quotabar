@@ -21,6 +21,10 @@ enum UIFixture: String, CaseIterable {
     /// canned in-process and its history is seeded, so it never reads the real
     /// home directory or any transcript.
     case activityBreakdown
+    /// A sustained Claude spike with two synthetic local projects behind it.
+    /// Its history and its session evidence are both canned in-process, so a
+    /// fixture launch reads neither the real home directory nor a transcript.
+    case spikeGuard
 
     static func fromLaunchArguments(
         _ arguments: [String] = CommandLine.arguments
@@ -71,6 +75,10 @@ enum UIFixture: String, CaseIterable {
             ]
         case .activityBreakdown:
             settings.activityBreakdownEnabled = true
+        case .spikeGuard:
+            // Spike Guard only; Activity Breakdown stays off, which is also the
+            // proof that the shared scan does not need it.
+            settings.spikeGuardEnabled = true
         case .continuityReady, .continuityAtRisk, .continuityNoSession,
              .continuityRiskWarning:
             settings.continuityEnabled = true
@@ -159,6 +167,10 @@ enum UIFixture: String, CaseIterable {
         case .activityBreakdown:
             [FixtureProvider(id: .claude, percentages: [("5h", 10), ("week", 40)]),
              FixtureProvider(id: .codex, percentages: [("5h", 6)])]
+        case .spikeGuard:
+            // Claude burning hard, Codex roomy enough to be the recommendation.
+            [FixtureProvider(id: .claude, percentages: [("5h", 62), ("week", 44)]),
+             FixtureProvider(id: .codex, percentages: [("5h", 12), ("week", 20)])]
         }
     }
 
@@ -181,7 +193,7 @@ enum UIFixture: String, CaseIterable {
         case .allError, .noProviders:
             []
         case .continuityReady, .continuityAtRisk, .continuityNoSession,
-             .continuityRiskWarning, .activityBreakdown:
+             .continuityRiskWarning, .activityBreakdown, .spikeGuard:
             [.claude, .codex]
         }
         return ProviderDiscoveryService { entry in
@@ -197,22 +209,103 @@ extension UIFixture {
     /// never open the real `~/.claude` or `~/.codex`, whatever the consent flag
     /// in its isolated defaults suite says.
     var activitySources: [any ActivityEvidenceSource] {
-        guard self == .activityBreakdown else { return [] }
-        return [FixtureActivitySource(provider: .claude,
-                                      segments: Self.mockupSegments)]
+        switch self {
+        case .activityBreakdown:
+            [FixtureActivitySource(provider: .claude,
+                                   segments: Self.mockupSegments)]
+        case .spikeGuard:
+            // Sessions only: Spike Guard reads live sessions, and a fixture
+            // that also fed segments would be exercising the wrong consumer.
+            [FixtureActivitySource(provider: .claude,
+                                   sessions: Self.spikeSessions)]
+        default:
+            []
+        }
+    }
+
+    /// Two synthetic projects, one clearly busier, so the card has both a
+    /// likely major contributor and a merely possible one. Names only — a
+    /// fixture cannot produce a path because it never reads one.
+    private static var spikeSessions: [ActivitySessionEvidence] {
+        [("RepWiser", UInt64(1), ActivityCategory.buildEdit),
+         ("RepWiser", 2, .buildEdit),
+         ("SchemaStruct", 3, .debugTest)].map { name, sessionKey, category in
+            ActivitySessionEvidence(provider: .claude, sessionKey: sessionKey,
+                                    projectName: name,
+                                    lastActivityAt: fixtureNow,
+                                    category: category, confidence: .medium)
+        }
     }
 
     /// Usage history that makes the engine produce the approved mockup —
     /// 4.2 / 2.3 / 1.5 / 0.9 / 0.6 / 0.5 of a 10.0% five-hour window — through
     /// the real allocation path rather than by writing category rows directly.
     func seedHistory(_ history: HistoryStore) async {
-        guard self == .activityBreakdown else { return }
-        let resetsAt = Self.fixtureNow.addingTimeInterval(5_400)
-        let samples = Self.mockupLadder.enumerated().map { index, percent in
-            ActivitySample(timestamp: Self.sampleTime(index), provider: .claude,
-                           label: "5h", usedPercent: percent, resetsAt: resetsAt)
+        switch self {
+        case .activityBreakdown:
+            let resetsAt = Self.fixtureNow.addingTimeInterval(5_400)
+            let samples = Self.mockupLadder.enumerated().map { index, percent in
+                ActivitySample(timestamp: Self.sampleTime(index),
+                               provider: .claude, label: "5h",
+                               usedPercent: percent, resetsAt: resetsAt)
+            }
+            try? await history.append(samples: samples)
+        case .spikeGuard:
+            try? await history.append(samples: Self.spikeSamples)
+            // A spike has to sustain across two evaluations five minutes apart,
+            // which no single launch can do. Seeding the event this fixture's
+            // spike already opened is how the card is active immediately — and
+            // it is the real restore path, not a shortcut around it. The event
+            // is recorded as already notified, so a fixture launch also cannot
+            // post a notification.
+            try? await history.upsertSpikeEvent(PersistedSpikeEvent(
+                eventID: Self.spikeEventID,
+                key: SpikeWindowKey(
+                    provider: .claude, label: "5h",
+                    resetsAt: Self.fixtureNow.addingTimeInterval(5_400)),
+                startedAt: Self.fixtureNow.addingTimeInterval(-900),
+                lastSeenAt: Self.fixtureNow.addingTimeInterval(-60), endedAt: nil,
+                observedRate: 72, baselineMedianRate: 12, baselineP90Rate: 14,
+                multiplier: 6, consumedPercent: 12, phase: .active,
+                userAction: .none, remindAt: nil))
+        default:
+            break
         }
-        try? await history.append(samples: samples)
+    }
+
+    /// Fixed so a relaunch of the fixture continues the same event rather than
+    /// leaving a second one open.
+    private static let spikeEventID = UUID(
+        uuidString: "5F1CA9E2-0000-4000-8000-000000000001")!
+
+    /// A personal baseline plus a burn several times faster than it: four past
+    /// days of ordinary late-phase usage (twelve samples, so more than the eight
+    /// rate observations across two days a baseline demands), then three samples
+    /// consuming 12% in ten minutes.
+    ///
+    /// Reset times are derived from `fixtureNow` the same way `FixtureProvider`
+    /// derives the live window's, so the seeded burn and the live window are the
+    /// same reset period.
+    private static var spikeSamples: [ActivitySample] {
+        var samples: [ActivitySample] = []
+        for day in 1...4 {
+            let anchor = fixtureNow.addingTimeInterval(-Double(day) * 86_400)
+            let dayReset = anchor.addingTimeInterval(3_000)
+            for step in 0...2 {
+                samples.append(ActivitySample(
+                    timestamp: anchor.addingTimeInterval(Double(step) * 600),
+                    provider: .claude, label: "5h",
+                    usedPercent: 20 + Double(step) * 2, resetsAt: dayReset))
+            }
+        }
+        let resetsAt = fixtureNow.addingTimeInterval(5_400)
+        for (offset, used) in [(-600.0, 50.0), (-300.0, 56.0), (-1.0, 62.0)] {
+            samples.append(ActivitySample(
+                timestamp: fixtureNow.addingTimeInterval(offset),
+                provider: .claude, label: "5h", usedPercent: used,
+                resetsAt: resetsAt))
+        }
+        return samples
     }
 
     /// A launch-time instant every fixture value is derived from, so the seeded
@@ -245,11 +338,13 @@ extension UIFixture {
 /// launch cannot read a transcript even by accident.
 struct FixtureActivitySource: ActivityEvidenceSource {
     let provider: ProviderID
-    let segments: [ActivitySegmentEvidence]
+    var segments: [ActivitySegmentEvidence] = []
+    var sessions: [ActivitySessionEvidence] = []
 
     func scan(home: URL, since: Date) async -> ActivityEvidenceBatch {
         var batch = ActivityEvidenceBatch()
         batch.segments = segments
+        batch.sessions = sessions
         return batch
     }
 

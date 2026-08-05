@@ -147,6 +147,112 @@ final class DocumentationTests: XCTestCase {
         XCTAssertTrue(support.contains("Unclassified"))
     }
 
+    func testPrivacyDocumentsSpikeGuardStorageAndTransientEvidence() throws {
+        let privacy = try repoFile("docs/privacy.md")
+        let normalized = privacy.replacingOccurrences(of: "\n", with: " ")
+
+        XCTAssertTrue(privacy.contains("Adaptive Spike Guard"))
+        XCTAssertTrue(normalized.contains("off by default"))
+        XCTAssertTrue(normalized.contains("its own opt-in"),
+                      "the consent must be documented as separate")
+        XCTAssertTrue(normalized.contains("Project names"))
+        XCTAssertTrue(normalized.contains("memory"))
+        XCTAssertTrue(normalized.contains("14 days"))
+        XCTAssertTrue(normalized.contains("never stops"),
+                      "privacy.md must say QuotaBar never stops a CLI")
+        // The gates a reader would otherwise have to take on faith.
+        XCTAssertTrue(normalized.contains("2.5×"))
+        XCTAssertTrue(normalized.contains("five minutes"))
+        XCTAssertTrue(normalized.contains("Clear Spike Guard history"))
+    }
+
+    func testProviderSupportLimitsSpikeGuardToClaudeAndCodex() throws {
+        let support = try repoFile("docs/provider-support.md")
+        let normalized = support.replacingOccurrences(of: "\n", with: " ")
+
+        XCTAssertTrue(support.contains("Adaptive Spike Guard support"))
+        XCTAssertTrue(normalized.contains("Claude | Supported"))
+        XCTAssertTrue(normalized.contains("Codex | Supported"))
+        XCTAssertTrue(normalized.contains("Grok | Never watched"))
+        XCTAssertTrue(normalized.contains("Gemini | Never watched"))
+        XCTAssertTrue(normalized.contains("approximate"),
+                      "an approximate window is excluded and must say so")
+    }
+
+    func testTrustPageDocumentsTheSpikeGuardVerificationCommands() throws {
+        let trust = try repoFile("docs/trust.md")
+        XCTAssertTrue(trust.contains("Adaptive Spike Guard checks"))
+        // The commands a sceptical reader can actually run.
+        XCTAssertTrue(trust.contains("PRAGMA table_info(spike_events)"))
+        XCTAssertTrue(trust.contains("SpikeGuardNotificationPlanning"))
+        XCTAssertTrue(trust.contains("SpikeGuardDiagnostics"))
+        XCTAssertTrue(trust.contains("copySwitchGuidance"))
+        XCTAssertTrue(trust.contains("URLSession"),
+                      "trust.md must show the feature adds no network call")
+    }
+
+    func testSupportPageExplainsTheSpikeCardAndItsActions() throws {
+        let support = try repoFile("docs/support.md")
+        XCTAssertTrue(support.contains("Adaptive Spike Guard"))
+        XCTAssertTrue(support.contains("Clear Spike Guard history"))
+        XCTAssertTrue(support.contains("Silence until reset"))
+        XCTAssertTrue(support.contains("possible contributor"))
+    }
+
+    /// The same rule the activity docs are held to: the prose cannot promise
+    /// what the code does not keep.
+    func testSpikeGuardSourceCodeKeepsThePromisesTheDocumentationMakes() throws {
+        // Code only, so the comments naming these exclusions are not read as
+        // violations of them.
+        func code(_ name: String) throws -> String {
+            try repoFile(name)
+                .split(separator: "\n", omittingEmptySubsequences: false)
+                .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+                .joined(separator: "\n")
+        }
+
+        // The persisted row: no field that could carry a project, path, session
+        // or category.
+        let models = try code(
+            "NativeApp/QuotaBar/SpikeGuard/SpikeGuardPersistenceModels.swift")
+        for forbidden in ["projectName", "sessionKey", "path", "category",
+                          "prompt", "contributor"] {
+            XCTAssertFalse(models.lowercased().contains(forbidden.lowercased()),
+                           "PersistedSpikeEvent must not carry \(forbidden)")
+        }
+
+        let diagnostics = try code(
+            "NativeApp/QuotaBar/Services/DiagnosticsExporter.swift")
+        for forbidden in ["projectName", "sessionKey", "observedRate",
+                          "multiplier", "eventID", "SpikeContributor"] {
+            XCTAssertFalse(diagnostics.contains(forbidden),
+                           "diagnostics must not export \(forbidden)")
+        }
+
+        // The notification body is built from aggregates: the planner is not
+        // even given a contributor to leak.
+        let planner = try code(
+            "NativeApp/QuotaBar/Services/SpikeGuardNotificationPlanning.swift")
+        for forbidden in ["SpikeContributor", "projectName", "sessionKey",
+                          "ActivityCategory"] {
+            XCTAssertFalse(planner.contains(forbidden),
+                           "the notification planner must not see \(forbidden)")
+        }
+
+        // Nothing in the feature controls a CLI or opens a connection.
+        for name in ["NativeApp/QuotaBar/SpikeGuard/SpikeGuardCoordinator.swift",
+                     "NativeApp/QuotaBar/SpikeGuard/SpikeGuardEngine.swift",
+                     "NativeApp/QuotaBar/SpikeGuard/SpikeGuardActionService.swift",
+                     "NativeApp/QuotaBar/Features/SpikeGuard/SpikeGuardView.swift"] {
+            let source = try code(name)
+            for forbidden in ["Process(", "URLSession", "URLRequest",
+                              "terminate(", "kill("] {
+                XCTAssertFalse(source.contains(forbidden),
+                               "\(name) must not contain \(forbidden)")
+            }
+        }
+    }
+
     /// The source-level guarantees the documentation claims. Written against
     /// the code rather than the prose so a future edit cannot make the docs
     /// true by weakening the implementation.

@@ -105,6 +105,29 @@ Grok and Gemini still render the card, with their entire total shown as
 provider gains support only with its own adapter, sanitized fixtures, privacy
 documentation, and live-format verification.
 
+## Adaptive Spike Guard support
+
+Which providers can be watched for an abnormal burn rate, once the separate
+Adaptive Spike Guard consent is on.
+
+| Provider | Spike watching | Why |
+|---|---|---|
+| Claude | Supported | Measured windows with reset times, plus `~/.claude/projects/**/*.jsonl` sessions whose `cwd` names a live project |
+| Codex | Supported | Measured windows with reset times, plus `~/.codex/sessions/**/rollout-*.jsonl` sessions whose `session_meta.payload.cwd` names a live project |
+| Grok | Never watched | The verified local source is a billing percentage; there is no session evidence and no reliable window pace |
+| Gemini | Never watched | The quota total is already approximate, so a "rate" would be an inference on top of an inference |
+
+Grok and Gemini are out of scope rather than quiet: no card, no event, no alert.
+Any window a provider reports as approximate is excluded for the same reason,
+even on a supported provider. A spike is measured against your own history, so a
+supported provider still says nothing until it has eight rate observations across
+two separate days for that window and phase.
+
+The project names in a spike card come from the working-directory name of a live
+session and exist in memory only. They are a correlation — `likely` or `possible`
+— never a measured share of the quota, because local session evidence cannot
+support one.
+
 Codex format note (verified 2026-08-05 against sanitized fixtures): only
 `response_item` user `message` records with `input_text`, `response_item`
 function/tool-call `name` values, and `event_msg` `token_count`

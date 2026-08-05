@@ -98,3 +98,38 @@ Common questions:
   stops scanning.
 - **Does it judge my work?** No. It classifies what you asked for, never
   whether it succeeded, and never ranks providers or changes forecasts.
+
+## Adaptive Spike Guard
+
+Adaptive Spike Guard sits between the window gauges and History on the Claude and
+Codex pages, and appears in the menu-bar popover only while a spike is live. It
+tells you that the current burn is much faster than your own normal pace, how
+much of the window has gone in how long, where there is room instead, and which
+of your local projects might be behind it.
+
+It is off until you turn it on in **Settings → Activity → Adaptive Spike Guard**.
+
+Common questions:
+
+- **Why does it say it is still learning?** A spike is measured against your own
+  history. QuotaBar needs eight rate observations across two separate days for
+  that provider, window and phase of the window before it will call anything
+  abnormal.
+- **Why did nothing fire when usage jumped?** A jump has to hold: at least 2.5×
+  your median pace, at least 3% of the window consumed, sustained for five
+  minutes across two evaluations. A brief burst is not a spike.
+- **Why do Grok and Gemini never appear?** There is no session evidence for them
+  and their totals are billing figures or approximations. They are out of scope,
+  not quiet.
+- **Why does a project say "possible contributor" instead of a percentage?**
+  QuotaBar can see that a project has live sessions during the spike; it cannot
+  see how much quota any one of them used. A number there would be invented.
+- **Will it pause or stop my CLI?** No. QuotaBar never stops, pauses, kills, or
+  launches a tool. Every action is yours: Expected, Remind me in 10 minutes,
+  Silence until reset, view the provider, or copy one sentence of guidance.
+- **Where do the project names live?** In memory, for as long as the spike is on
+  screen. Nothing about a project or session is stored, exported, notified, or
+  copied — the stored event is aggregate only, kept for up to 14 days.
+- **How do I remove it?** Settings → Activity → **Clear Spike Guard history**
+  deletes every stored spike event. Turning the feature off does the same and
+  stops watching.
