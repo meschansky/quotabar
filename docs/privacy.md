@@ -202,8 +202,9 @@ still has no analytics and still talks to nothing but the provider endpoints
 listed above.
 
 The counting happens on the server, not in your browser. There is no analytics
-script, no cookie, no local storage, and no request to any third party; the page
-remains one HTML file and one stylesheet. When you load the page, the Worker
+script, no cookie, no local storage, and no request to any third party. The only
+JavaScript on the page is one first-party file that copies the install command to
+your clipboard when you click the button. When you load the page, the Worker
 serving it records:
 
 - the path requested and the response status;
