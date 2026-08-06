@@ -5,7 +5,17 @@ set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_common.sh"
 
 require_var VERSION
-require_var NOTARY_PROFILE
+require_var NOTARY_PROFILE "\
+  This project already has a stored notarytool credential. Source the release
+  variables instead of creating one:
+
+      set -a && source ~/.config/quotabar/release.env && set +a
+
+  The profile is named 'QuotaBar' (case-sensitive). Do NOT run
+  'notarytool store-credentials' and do NOT ask the user for an app-specific
+  password — Apple shows one only at creation, so it cannot be retyped, and a
+  replacement revokes the working credential. Run
+  NativeApp/scripts/preflight.sh to see what actually exists."
 require_semver "$VERSION"
 
 DMG_PATH="$BUILD_DIR/QuotaBar-$VERSION.dmg"

@@ -11,9 +11,19 @@ die() {
   exit 1
 }
 
+# The optional second argument is a hint printed on failure. Use it wherever a
+# bare "variable is unset" would invite someone to improvise — a missing
+# credential variable should send the reader to the file that defines it, not
+# to creating a replacement credential.
 require_var() {
   local name="$1"
+  local hint="${2:-}"
   if [[ -z "${!name:-}" ]]; then
+    if [[ -n "$hint" ]]; then
+      echo "error: required environment variable is unset or empty: $name" >&2
+      echo "$hint" >&2
+      exit 1
+    fi
     die "required environment variable is unset or empty: $name"
   fi
 }
