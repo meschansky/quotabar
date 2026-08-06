@@ -607,6 +607,13 @@ final class MenuBarPresentationTests: XCTestCase {
 
     /// The popover is a glance. Only a live event earns space there; the quiet
     /// states are stated on the provider page, where someone went looking.
+    ///
+    /// `@MainActor` because `showsInPopover` is a static on a SwiftUI `View`,
+    /// so it inherits that view's main-actor isolation. Xcode 26 allows the
+    /// call from a nonisolated test; the macOS 15 toolchain CI runs rejects it,
+    /// which is why this compiled locally and broke the build.
+    /// `DashboardNavigationTests` annotates its equivalent test the same way.
+    @MainActor
     func testOnlyALiveSpikeReachesThePopover() {
         XCTAssertTrue(MenuBarView.showsInPopover(.active))
         XCTAssertTrue(MenuBarView.showsInPopover(.cooldown))
