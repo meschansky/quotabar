@@ -21,6 +21,22 @@ fi
 ZIP_PATH="$BUILD_DIR/QuotaBar-$VERSION.zip"
 PUBLISH_DIR="$BUILD_DIR/publish"
 
+# Refuse to ship an update the recipient cannot validate.
+#
+# This zip is what Sparkle downloads, so the ticket has to be stapled to the app
+# itself — the DMG's ticket does nothing for an in-app update. `spctl` is no help
+# as a check here: it accepts an unstapled app by asking Apple over the network,
+# so the build machine sees success while an offline user sees a failed update.
+# `stapler validate` is the only check that reads the ticket from the bundle.
+#
+# Verified at the point of use rather than trusting notarize.sh, because the app
+# can be rebuilt after notarization and silently lose its ticket. Two releases
+# shipped unstapled before this guard existed.
+echo "==> Verifying the app carries its own notarization ticket"
+if ! xcrun stapler validate "$BUILD_DIR/QuotaBar.app" >/dev/null 2>&1; then
+  die "$BUILD_DIR/QuotaBar.app has no stapled ticket, so every offline Sparkle update would fail validation. Run notarize.sh (which staples both the DMG and the app), or staple by hand with: xcrun stapler staple '$BUILD_DIR/QuotaBar.app'"
+fi
+
 echo "==> Creating zip of app"
 ditto -c -k --keepParent "$BUILD_DIR/QuotaBar.app" "$ZIP_PATH"
 

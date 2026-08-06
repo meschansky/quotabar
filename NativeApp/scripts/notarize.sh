@@ -18,13 +18,30 @@ if [[ "$NOTARY_OUTPUT" == *Invalid* ]] || [[ "$NOTARY_OUTPUT" == *Rejected* ]]; 
   die "notarization failed: output contains Invalid or Rejected"
 fi
 
-echo "==> Stapling notarization ticket"
+echo "==> Stapling notarization ticket to the DMG"
 xcrun stapler staple "$DMG_PATH"
 
-echo "==> Validating staple"
+echo "==> Validating DMG staple"
 xcrun stapler validate "$DMG_PATH"
+
+# The app bundle needs its own ticket, not just the DMG's.
+#
+# Sparkle ships a zip of this bundle and never the DMG, so an in-app update
+# delivers whatever is stapled here. An unstapled app still passes every local
+# check, because `spctl` accepts it after asking Apple over the network — so the
+# failure surfaces only for someone updating offline, who is also the person
+# least able to diagnose it. Two releases shipped this way before it was caught
+# by hand, which is why it is scripted rather than remembered.
+APP_PATH="$BUILD_DIR/QuotaBar.app"
+require_file "$APP_PATH"
+
+echo "==> Stapling notarization ticket to the app bundle"
+xcrun stapler staple "$APP_PATH"
+
+echo "==> Validating app staple"
+xcrun stapler validate "$APP_PATH"
 
 echo "==> Assessing Gatekeeper signature"
 spctl --assess --type open --context context:primary-signature --verbose=4 "$DMG_PATH"
 
-echo "==> Notarization succeeded: $DMG_PATH"
+echo "==> Notarization succeeded: $DMG_PATH (DMG and app bundle both stapled)"
