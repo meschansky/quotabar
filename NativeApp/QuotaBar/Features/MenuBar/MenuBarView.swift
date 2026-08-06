@@ -42,7 +42,7 @@ struct MenuBarView: View {
                         onCopyGuidance: onSpikeGuardCopy)
                 }
                 providerList
-                fullFooter
+                footer(prefix: "Updated")
             } else {
                 emptyState
             }
@@ -213,13 +213,17 @@ struct MenuBarView: View {
             Text("QuotaBar reads what your CLIs already keep — nothing to paste.")
                 .font(.system(size: 11))
                 .foregroundStyle(Palette.tertiary.color)
+                // Wrap rather than truncate: this sentence is the reassurance
+                // that the app needs no credentials pasted into it, and it read
+                // "nothing to pas…" in a user's screenshot.
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, -6)
             hairline
             ForEach(presentation.emptyRows(connectionStates: connectionStates)) { row in
                 emptyProviderRow(row)
             }
             hairline
-            emptyFooter
+            footer(prefix: "Checked")
         }
     }
 
@@ -269,27 +273,26 @@ struct MenuBarView: View {
 
     // MARK: - Footer
 
-    private var fullFooter: some View {
+    /// One footer for both states, differing only in the word before the
+    /// timestamp.
+    ///
+    /// The empty state previously offered Refresh and Quit alone, on the
+    /// reasoning that a dashboard with no data is not worth opening. That is
+    /// backwards: someone with no data is exactly the person who needs the
+    /// setup instructions, and hiding Dashboard and Settings left a new user
+    /// with nowhere to go but Quit. A real user reported precisely that.
+    ///
+    /// Kept as a single function rather than two that happen to match, because
+    /// two footers is what allowed them to drift apart in the first place.
+    private func footer(prefix: String) -> some View {
         HStack(spacing: 14) {
-            refreshStatus(prefix: "Updated")
+            refreshStatus(prefix: prefix)
             Spacer(minLength: 0)
             refreshButton
             Button("Dashboard", action: onOpenDashboard)
                 .accessibilityLabel("Open dashboard")
             SettingsOpener { Text("Settings") }
                 .accessibilityLabel("Open settings")
-            quitButton
-        }
-        .buttonStyle(.plain)
-        .font(.system(size: 11, weight: .medium))
-        .foregroundStyle(Palette.secondary.color)
-    }
-
-    private var emptyFooter: some View {
-        HStack(spacing: 14) {
-            refreshStatus(prefix: "Checked")
-            Spacer(minLength: 0)
-            refreshButton
             quitButton
         }
         .buttonStyle(.plain)
