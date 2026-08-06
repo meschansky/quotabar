@@ -9,7 +9,7 @@
 # Once the project is notable enough for homebrew/homebrew-cask, the same file
 # can be submitted there and the tap becomes unnecessary.
 cask "quotabar" do
-  version "1.2.0"
+  version "1.2.1"
   # Filled in by NativeApp/scripts/publish_cask.sh, which downloads the DMG from
   # the published GitHub release, refuses it unless Gatekeeper accepts the app
   # inside, and hashes that exact file. Hashing a local build instead would let a

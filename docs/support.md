@@ -24,6 +24,22 @@ provider to switch to.
 
 ## Common questions
 
+**`brew upgrade` says the latest version is already installed, but it isn't.**
+Homebrew compares against its cached copy of the tap, and `brew upgrade` does
+not refresh it. If that cached cask predates the release you are after, it
+correctly concludes there is nothing to do — from a stale view. Run
+`brew update` first:
+
+```bash
+brew update && brew upgrade --cask quotabar
+```
+
+`brew info --cask bbastia/tap/quotabar` prints the available version on its
+first line and the installed one below. If those match but the app still looks
+old, it was replaced on disk while the previous copy kept running: quit
+QuotaBar from the popover and open it again. macOS keeps a running executable
+in memory, so no upgrade changes what is already on screen.
+
 **The menu bar shows an em dash.**
 No provider could be read. Open the popover — each row states its own reason.
 

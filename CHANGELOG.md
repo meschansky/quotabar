@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] — 2026-08-06
+
+### Fixed
+
+- The popover's no-data state offers Dashboard and Settings again. It had its
+  own footer carrying only Refresh and Quit, on the reasoning that a dashboard
+  with no data is not worth opening — which is backwards, because someone with
+  no data is exactly the person who needs the setup instructions. A user
+  installed QuotaBar with no CLI logged in and found Quit was their only
+  working action. There is now one footer shared by both states.
+- The "nothing to paste" line in that same state wraps instead of truncating
+  to "nothing to pas…".
+
 ## [1.2.0] — 2026-08-06
 
 ### Added

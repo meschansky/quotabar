@@ -34,6 +34,11 @@ brew install --cask bbastia/tap/quotabar
 Or download the notarised build from [quotabar.app](https://quotabar.app).
 Requires macOS 13 or later. Universal — Apple Silicon and Intel.
 
+Upgrading with `brew upgrade --cask quotabar` alone can report that you are
+already current when you are not — Homebrew checks its cached copy of the tap.
+Run `brew update` first, then quit and reopen QuotaBar so the new build is the
+one actually running. See [docs/support.md](docs/support.md#common-questions).
+
 
 ## What it does
 
