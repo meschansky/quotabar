@@ -171,6 +171,12 @@ struct ProviderDetailView: View {
                             verticalInset: 4,
                             threshold: window.threshold)
 
+                if row.provider == .opendesign, let resetsAt = window.resetsAt {
+                    Text("Resets \(resetsAt.formatted(date: .abbreviated, time: .shortened))")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Palette.tertiary.color)
+                }
+
                 Text(window.noteText)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(window.noteTint.color)

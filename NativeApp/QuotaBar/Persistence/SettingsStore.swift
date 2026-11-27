@@ -229,7 +229,7 @@ final class SettingsStore: ObservableObject, @unchecked Sendable {
         retainedProviders: Set<ProviderID>
     ) {
         guard !hasInitializedProviderSelection, isExistingUser else { return }
-        let legacyProviders = Set(ProviderCatalog.usageSupportedIDs)
+        let legacyProviders: Set<ProviderID> = [.claude, .codex, .grok, .gemini]
         let enabled = legacyProviders.union(
             retainedProviders.filter(ProviderCatalog.isUsageSupported))
         replaceProviderSelection(enabled: enabled,

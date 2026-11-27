@@ -107,6 +107,7 @@ enum ProviderStyle {
         case .codex: RGB(0x10A37F)
         case .grok: RGB(0x63636D)
         case .gemini: RGB(0x4C8DF6)
+        case .opendesign: RGB(0x4D78CB)
         case .kimi: RGB(0x6B5CF6)
         case .kiro: RGB(0x8B5CF6)
         case .qwen: RGB(0x615CED)
@@ -124,6 +125,7 @@ enum ProviderStyle {
         case .codex: "X"
         case .grok: "Gr"
         case .gemini: "Ge"
+        case .opendesign: "OD"
         case .kimi: "K"
         case .kiro: "Ki"
         case .qwen: "Q"

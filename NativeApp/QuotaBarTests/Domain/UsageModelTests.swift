@@ -29,7 +29,7 @@ final class UsageModelTests: XCTestCase {
 
     func testProviderIDRawValuesAreStable() {
         XCTAssertEqual(ProviderID.allCases.map(\.rawValue),
-                       ["claude", "codex", "grok", "gemini",
+                       ["claude", "codex", "grok", "gemini", "opendesign",
                         "kimi", "kiro", "qwen", "copilot"])
         XCTAssertEqual(ProviderID.claude.displayName, "Claude")
         XCTAssertEqual(ProviderID.codex.displayName, "Codex")
@@ -41,7 +41,7 @@ final class UsageModelTests: XCTestCase {
 
     func testProviderUsageProvenanceNamesHowEachNumberWasObtained() {
         XCTAssertEqual(ProviderID.allCases.map(\.usageProvenance),
-                       ["measured", "measured", "from logs", "estimated",
+                       ["measured", "measured", "from logs", "estimated", "measured",
                         "unavailable", "unavailable", "unavailable", "unavailable"])
     }
 

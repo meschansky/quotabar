@@ -186,8 +186,9 @@ final class OverviewPresentationTests: XCTestCase {
         ], now: now)
         XCTAssertEqual(presentation.providerRows.map(\.provider),
                        ProviderCatalog.usageSupportedIDs)
+        let unavailable = "\u{2014}"
         XCTAssertEqual(presentation.providerRows.map(\.percentText),
-                       ["95%", "—", "34%", "—"])
+                       ["95%", unavailable, "34%", unavailable, unavailable])
         XCTAssertTrue(presentation.providerRows[1].isUnavailable)
         XCTAssertEqual(presentation.providerRows[1].burnText, "—")
         XCTAssertFalse(presentation.providerRows[1].shortNote.isEmpty)

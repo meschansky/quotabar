@@ -82,6 +82,18 @@ Known limitations:
   to, and never raises an alert.
 - Requests made outside the CLI are not counted.
 
+## OpenDesign
+
+Install the [official Vela CLI](https://github.com/nexu-io/open-design/blob/main/deploy/README.md)
+and run `vela login` in Terminal. Enable OpenDesign in QuotaBar's Providers
+settings. The workspace needs an active Coding Plan.
+
+QuotaBar gets the workspace ID from `vela team-projects list`, then reads
+`codingPlan.windows` from `vela billing preflight --workspace-id <id> --format json`.
+The five-hour and seven-day percentages come from used credits divided by the
+limit, capped at 100% for display. Reset times come from the corresponding
+windows. Vela handles credentials using its existing local session.
+
 ## Cursor
 
 Not supported. There is no local source we can read, and no endpoint we are

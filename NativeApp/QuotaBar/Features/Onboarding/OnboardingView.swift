@@ -175,8 +175,8 @@ struct OnboardingView: View {
                        + "no analytics, no account.")
                 bullet("Your prompts and code are never read — only quota "
                        + "numbers and timestamps.")
-                bullet("One outbound host: api.anthropic.com, for your own "
-                       + "Claude usage. The rest is local.")
+                bullet("Claude connects to Anthropic for quota. OpenDesign uses "
+                       + "your signed-in Vela CLI to fetch its quota.")
             }
             footnote("Every claim is verifiable — see docs/trust.md for the "
                      + "commands.")

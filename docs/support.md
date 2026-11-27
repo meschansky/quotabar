@@ -12,6 +12,7 @@
 | Claude | Exact | Anthropic's usage endpoint | Open Claude Code and log in again |
 | Codex | Exact, as of your last Codex session | The CLI's own session logs | Run Codex once |
 | Grok | Exact, as of your last Grok session | The CLI's own billing log | Run Grok once |
+| OpenDesign | **Live** | Coding Plan windows via Vela CLI | Install Vela and run `vela login` |
 | Gemini | **Approximate** | Counted from local logs against a cap you set | Install or run Gemini CLI |
 
 Codex and Grok publish no live endpoint, so their figures are as fresh as your

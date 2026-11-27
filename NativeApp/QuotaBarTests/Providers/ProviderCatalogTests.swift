@@ -6,10 +6,10 @@ final class ProviderCatalogTests: XCTestCase {
 
     func testCatalogSeparatesQuotaIntegrationsFromInformationalProviders() throws {
         XCTAssertEqual(ProviderCatalog.entries.map(\.id),
-                       [.claude, .codex, .grok, .gemini,
+                       [.claude, .codex, .grok, .gemini, .opendesign,
                         .kimi, .kiro, .qwen, .copilot])
         XCTAssertEqual(ProviderCatalog.usageSupportedIDs,
-                       [.claude, .codex, .grok, .gemini])
+                       [.claude, .codex, .grok, .gemini, .opendesign])
 
         for provider in [ProviderID.kimi, .kiro, .qwen, .copilot] {
             let entry = try XCTUnwrap(ProviderCatalog.entry(for: provider))

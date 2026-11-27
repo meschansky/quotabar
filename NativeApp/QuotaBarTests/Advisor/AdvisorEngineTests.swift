@@ -112,7 +112,7 @@ final class AdvisorEngineTests: XCTestCase {
         let equal = ProviderCapacity(capacityHours: 4, approximate: false,
                                      estimated: false)
         let ranked = engine.rank([.gemini: equal, .claude: equal,
-                                  .grok: equal, .codex: equal])
+                                  .grok: equal, .codex: equal, .opendesign: equal])
         XCTAssertEqual(ranked.map(\.provider), ProviderCatalog.usageSupportedIDs)
     }
 

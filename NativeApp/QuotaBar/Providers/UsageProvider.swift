@@ -75,7 +75,8 @@ enum RecoveryAction {
         case (.gemini, _):
             "In Terminal, run: gemini — and sign in there. Its figures stay "
                 + "approximate either way."
-        case (.kimi, _), (.kiro, _), (.qwen, _), (.copilot, _):
+        case (.opendesign, _), (.kimi, _), (.kiro, _),
+             (.qwen, _), (.copilot, _):
             ProviderCatalog.entry(for: provider)?.setupInstructions
         }
     }

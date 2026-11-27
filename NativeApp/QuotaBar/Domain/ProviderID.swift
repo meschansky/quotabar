@@ -7,11 +7,12 @@ import Foundation
 /// capitalised display name into `state.json` and `history.jsonl`, so decoding
 /// accepts either spelling.
 enum ProviderID: String, Codable, CaseIterable, Sendable {
-    case claude, codex, grok, gemini
+    case claude, codex, grok, gemini, opendesign
     case kimi, kiro, qwen, copilot
 
     var displayName: String {
         switch self {
+        case .opendesign: "OpenDesign"
         case .qwen: "Qwen Coding Plan"
         case .copilot: "GitHub Copilot"
         default: rawValue.prefix(1).uppercased() + rawValue.dropFirst()
@@ -22,7 +23,7 @@ enum ProviderID: String, Codable, CaseIterable, Sendable {
     /// described as measured.
     var usageProvenance: String {
         switch self {
-        case .claude, .codex: "measured"
+        case .claude, .codex, .opendesign: "measured"
         case .grok: "from logs"
         case .gemini: "estimated"
         case .kimi, .kiro, .qwen, .copilot: "unavailable"

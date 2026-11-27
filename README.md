@@ -9,9 +9,9 @@ much of each quota is left, forecasts whether you will run dry before it resets,
 tells you which provider to use next, and reports whether each subscription is
 actually earning its price.
 
-Works with **Claude Code**, **Codex**, **Grok** and **Gemini CLI**. It reads the
-credentials and logs those tools already keep — there is nothing to paste, and
-nothing leaves your Mac except Claude's own usage endpoint.
+Works with **Claude Code**, **Codex**, **Grok**, **Gemini CLI**, and
+**OpenDesign Coding Plan**. Claude fetches usage from Anthropic. OpenDesign
+uses the signed-in Vela CLI. The other providers read local logs.
 
 [![CI](https://github.com/bbastia/quotabar/actions/workflows/ci.yml/badge.svg)](https://github.com/bbastia/quotabar/actions/workflows/ci.yml)
 [![Licence](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
@@ -128,7 +128,7 @@ Claude and Codex activity classification runs locally after you opt in.
 Conversation text is never stored or sent; only aggregate category percentages
 are retained, for up to 14 days. Usage QuotaBar cannot attribute — including
 everything before you enabled it — stays visibly Unclassified, and Grok and
-Gemini stay entirely Unclassified because QuotaBar will not guess from billing
+Gemini and OpenDesign stay entirely Unclassified because QuotaBar will not guess from billing
 data alone. See [docs/privacy.md](docs/privacy.md#activity-breakdown).
 
 ### Adaptive Spike Guard
@@ -137,15 +137,14 @@ Optional, off by default, with its own opt-in. Warns when Claude or Codex is
 burning quota much faster than **your** normal pace — measured against your own
 history, never a fixed threshold. A jump has to hold to count: at least 2.5× your
 median pace, at least 3% of the window, sustained for five minutes across two
-evaluations. Grok, Gemini and any approximate window are never watched.
+evaluations. Spike Guard watches only Claude and Codex.
 
 While a spike is live the card says how much went in how long, the multiple of
 your usual pace, where there is room instead, and — if you ask — which of your
 local projects have sessions running. Those project names live in memory only:
 the stored event is aggregate numbers and your own answer, notifications never
 name a project, and a project row says `likely` or `possible` rather than
-inventing a percentage QuotaBar cannot measure. QuotaBar never stops, pauses or
-launches a CLI; every action is yours.
+inventing a percentage QuotaBar cannot measure. QuotaBar never starts, stops, or pauses coding sessions.
 See [docs/privacy.md](docs/privacy.md#adaptive-spike-guard).
 
 ## Privacy
@@ -155,8 +154,8 @@ benefit of the doubt. Every claim below is one you can check yourself — see
 **[docs/trust.md](docs/trust.md)** for the commands.
 
 - It never asks you to paste a token.
-- Exactly one outbound host: `api.anthropic.com`, for Claude only. The other
-  three involve no network request at all.
+- Claude uses `api.anthropic.com` for usage. OpenDesign uses the Vela CLI to
+  contact OpenDesign Cloud. Codex, Grok, and Gemini usage is read locally.
 - The token is read at request time and never stored, logged or exported.
 - No telemetry, no analytics, no account.
 - Other tools' files are opened read-only and never modified.

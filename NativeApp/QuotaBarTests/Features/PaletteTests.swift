@@ -44,10 +44,9 @@ final class PaletteTests: XCTestCase {
 
     func testBrandColoursMatchTheControlPanel() throws {
         let expected = try cases().brandColors
-        for provider in ProviderCatalog.usageSupportedIDs {
-            XCTAssertEqual(ProviderStyle.brand(provider).hex,
-                           expected[provider.displayName],
-                           provider.displayName)
+        for (name, color) in expected {
+            let provider = try XCTUnwrap(ProviderID(caseInsensitive: name))
+            XCTAssertEqual(ProviderStyle.brand(provider).hex, color, name)
         }
     }
 

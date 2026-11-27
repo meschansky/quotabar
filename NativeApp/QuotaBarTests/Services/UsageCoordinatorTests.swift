@@ -82,9 +82,8 @@ final class UsageCoordinatorTests: XCTestCase {
         await coordinator.refresh()
         let elapsed = ContinuousClock.now - started
 
-        XCTAssertEqual(coordinator.snapshots.count, 4)
-        // Four 300 ms providers run together in well under the 1.2 s they would
-        // take in sequence.
+        XCTAssertEqual(coordinator.snapshots.count, providers.count)
+        // The 300 ms fetches run in parallel.
         XCTAssertLessThan(elapsed, .milliseconds(900))
     }
 
@@ -180,6 +179,7 @@ final class UsageCoordinatorTests: XCTestCase {
             FakeProvider.healthy(.grok, delay: .milliseconds(120)),
             FakeProvider.healthy(.claude, delay: .milliseconds(60)),
             FakeProvider.healthy(.codex),
+            FakeProvider.healthy(.opendesign, delay: .milliseconds(20)),
         ]
         let (coordinator, _) = try makeCoordinator(providers: providers)
         await coordinator.refresh()

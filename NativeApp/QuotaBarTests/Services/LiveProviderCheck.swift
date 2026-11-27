@@ -50,4 +50,8 @@ final class LiveProviderCheck: XCTestCase {
     func testLiveGrok() async throws { try await check(GrokProvider()) }
     func testLiveGemini() async throws { try await check(GeminiProvider()) }
     func testLiveClaude() async throws { try await check(ClaudeProvider()) }
+
+    func testLiveOpenDesign() async throws {
+        try await check(OpenDesignProvider())
+    }
 }

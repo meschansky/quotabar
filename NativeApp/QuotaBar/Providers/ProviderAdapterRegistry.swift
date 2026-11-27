@@ -26,6 +26,8 @@ enum ProviderAdapterRegistry {
             GrokProvider()
         case .gemini:
             configuredGemini(settings: settings)
+        case .opendesign:
+            OpenDesignProvider()
         case .kimi, .kiro, .qwen, .copilot:
             nil
         }

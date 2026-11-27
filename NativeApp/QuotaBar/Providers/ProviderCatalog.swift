@@ -7,6 +7,7 @@ enum ProviderSupportStatus: String, Codable, Equatable, Sendable {
 
 enum ProviderUsageSource: String, Codable, Equatable, Sendable {
     case networkAPI
+    case authenticatedCLI
     case localSessionLog
     case localBillingLog
     case localEstimate
@@ -51,6 +52,12 @@ enum ProviderCatalog {
               source: .localEstimate, authoritative: false,
               setup: "Install Gemini CLI, then in Terminal run: gemini — and sign in. QuotaBar labels its usage as estimated.",
               docs: "https://github.com/google-gemini/gemini-cli", priority: 40),
+        entry(.opendesign, description: "OpenDesign Coding Plan via Vela",
+              executables: ["vela"], hints: ["~/.amr/config.json"],
+              source: .authenticatedCLI, authoritative: true,
+              setup: "Install Vela CLI and run vela login in Terminal.",
+              docs: "https://github.com/nexu-io/open-design/blob/main/deploy/README.md",
+              priority: 45),
         unsupported(.kimi, description: "Kimi Code CLI",
                     executables: ["kimi"], hints: ["~/.kimi-code"],
                     setup: "Install Kimi Code and sign in there. Quota monitoring is coming soon.",
@@ -96,7 +103,7 @@ enum ProviderCatalog {
     ) -> ProviderCatalogEntry {
         ProviderCatalogEntry(
             id: id, displayName: id.displayName, activeModelName: nil,
-            logoAssetName: id.rawValue, brandMonogram: monogram(for: id),
+            logoAssetName: id == .opendesign ? nil : id.rawValue, brandMonogram: monogram(for: id),
             shortDescription: description, executableNames: executables,
             detectionHints: hints, supportStatus: .usageSupported,
             usageSource: source, supportsAuthoritativeQuota: authoritative,

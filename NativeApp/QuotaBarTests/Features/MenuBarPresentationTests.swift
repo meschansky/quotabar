@@ -121,12 +121,12 @@ final class MenuBarPresentationTests: XCTestCase {
     func testRowsKeepAStableOrderRegardlessOfInputOrder() {
         let presentation = MenuBarPresentation(snapshots: [
             snapshot(.gemini, 5), snapshot(.grok, 5),
-            snapshot(.codex, 5), snapshot(.claude, 5),
+            snapshot(.codex, 5), snapshot(.claude, 5), snapshot(.opendesign, 5),
         ], now: now)
         XCTAssertEqual(presentation.rows.map(\.provider),
                        ProviderCatalog.usageSupportedIDs)
         XCTAssertEqual(presentation.rows.map(\.name),
-                       ["Claude", "Codex", "Grok", "Gemini"])
+                       ["Claude", "Codex", "Grok", "Gemini", "OpenDesign"])
     }
 
     func testDisabledProvidersAreExcludedFromRowsAndRecommendationsImmediately() {

@@ -133,6 +133,9 @@ struct MenuBarPresentation: Equatable, Sendable {
             if let countdown = countdown(at: now, style: .popover) {
                 parts.append(countdown)
             }
+            if provider == .opendesign, let resetsAt {
+                parts.append("resets \(resetsAt.formatted(date: .abbreviated, time: .shortened))")
+            }
             return parts.joined(separator: ", ")
         }
     }

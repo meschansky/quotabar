@@ -52,6 +52,11 @@ actor ProviderDiscoveryService {
     ) -> ProviderDiscoveryService {
         let searchDirectories = path.split(separator: ":").map(String.init)
         return ProviderDiscoveryService { entry in
+            if entry.id == .opendesign {
+                return ProviderDiscoveryEvidence(
+                    executableFound: VelaCLI.executable(home: homeDirectory, path: path) != nil,
+                    configurationFound: VelaCLI.hasLocalSession(home: homeDirectory))
+            }
             let fileManager = FileManager.default
             let executableFound = entry.executableNames.contains { executable in
                 searchDirectories.contains { directory in

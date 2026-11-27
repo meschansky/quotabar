@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- OpenDesign Coding Plan quota and reset times for the five-hour and weekly
+  windows through a locally signed-in Vela CLI.
+
 ## [1.2.1] — 2026-08-06
 
 ### Fixed

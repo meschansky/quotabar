@@ -7,11 +7,12 @@ described under [The website](#the-website); the app does not.
 
 ## What leaves your Mac
 
-One thing, and only when a refresh runs:
+Usage requests run during refresh.
 
 | Request | Destination | Contains |
 |---|---|---|
 | Claude usage | `api.anthropic.com` | Your Claude Code access token, so Anthropic can tell us your usage |
+| OpenDesign usage | OpenDesign Cloud, via Vela CLI | The Vela session and current workspace ID |
 | Update check | Your configured update host | The app version, when you have automatic updates on |
 
 That is the complete list. Codex, Grok and Gemini figures are read from files
@@ -31,6 +32,7 @@ separate, explicit opt-in described below.
 | Codex | `~/.codex/sessions/**/rollout-*.jsonl` | For quota: only rate-limit records are parsed. Conversation content is skipped unless Continuity Mode is enabled (see below). |
 | Grok | `~/.grok/logs/unified.jsonl` | Only the billing lines. The last 1 MB is read, not the whole file. |
 | Gemini | `~/.gemini/tmp/*/logs.json` | Only entry types and timestamps are counted, never message text. |
+| OpenDesign | Signed-in Vela CLI | QuotaBar checks for the local config file and lets Vela handle credentials. It reads the workspace ID and quota windows from command output. Project records returned by workspace discovery are discarded. |
 
 Nothing in that list is ever modified, moved or deleted.
 

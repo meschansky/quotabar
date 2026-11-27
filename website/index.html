@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QuotaBar — see your AI quota before you hit it</title>
-<meta name="description" content="A macOS menu-bar app that tracks Claude Code, Codex, Grok and Gemini CLI limits, forecasts when you will run out, and tells you which provider to use next. Free and open source.">
+<meta name="description" content="A macOS menu-bar app that tracks Claude Code, Codex, Grok, Gemini CLI and OpenDesign limits, forecasts when you will run out, and tells you which provider to use next. Free and open source.">
 <meta name="color-scheme" content="dark">
 
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://quotabar.app/">
 <meta property="og:title" content="QuotaBar — see your AI quota before you hit it">
-<meta property="og:description" content="Tracks Claude, Codex, Grok and Gemini CLI limits, forecasts when you will run out, and tells you where to go next. Free and open source.">
+<meta property="og:description" content="Tracks Claude, Codex, Grok, Gemini CLI and OpenDesign limits, forecasts when you will run out, and tells you where to go next. Free and open source.">
 <meta property="og:image" content="https://quotabar.app/social-512.png">
 <meta name="twitter:card" content="summary">
 
@@ -45,9 +45,8 @@
         <p class="label">macOS menu bar · free &amp; open source</p>
         <h1>See the wall <em>before</em> you hit it.</h1>
         <p class="lead">
-            QuotaBar watches your Claude Code, Codex, Grok and Gemini limits, learns how
-            fast you actually work, and warns you while you can still do something
-            about it.
+            QuotaBar tracks Claude Code, Codex, Grok, Gemini CLI and OpenDesign quotas.
+            It learns your usage pace and warns you when a limit is close.
         </p>
 
         <div class="actions">
@@ -64,8 +63,8 @@
         <p class="fineprint">macOS 13+ · universal · signed &amp; notarised · no account</p>
 
         <dl class="stats">
-            <div><dt>4</dt><dd>providers tracked</dd></div>
-            <div><dt>1</dt><dd>outbound host</dd></div>
+            <div><dt>5</dt><dd>providers tracked</dd></div>
+            <div><dt>2</dt><dd>network usage sources</dd></div>
             <div><dt>0</dt><dd>tokens pasted</dd></div>
             <div><dt>219</dt><dd>tests</dd></div>
         </dl>
@@ -250,9 +249,9 @@ quick fix <span class="g">✓</span>  feature <span class="g">✓</span>  long r
         <div class="claim">
             <div class="n">02</div>
             <div>
-                <h3>Exactly one outbound host</h3>
-                <p>Only Claude has a usage endpoint. Codex, Grok and Gemini are read from
-                   local files and make no network request at all.</p>
+                <h3>Provider usage requests</h3>
+                <p>Claude uses Anthropic's usage endpoint. Vela fetches OpenDesign quota.
+                   Codex, Grok and Gemini quota comes from local files.</p>
                 <code>sudo lsof -i -a -c QuotaBar</code>
             </div>
         </div>
@@ -260,8 +259,8 @@ quick fix <span class="g">✓</span>  feature <span class="g">✓</span>  long r
             <div class="n">03</div>
             <div>
                 <h3>The token is never stored, logged or exported</h3>
-                <p>Read at request time, then discarded. The entire credential path is one
-                   file of about 175 lines.</p>
+                <p>QuotaBar reads Claude's token at request time. Vela handles OpenDesign
+                   credentials within its existing session.</p>
                 <code>git grep -n "accessToken"</code>
             </div>
         </div>

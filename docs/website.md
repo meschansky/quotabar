@@ -48,7 +48,7 @@ the certificate automatically, and `_headers` sets HSTS with `preload`.
 The page makes verifiable claims. If any of these change in the app, change them
 here too:
 
-- one outbound host (`api.anthropic.com`), and only for Claude
+- provider usage traffic goes to Anthropic for Claude and OpenDesign Cloud via Vela
 - the token is never stored, logged or exported
 - diagnostics are redacted by inclusion
 - the app is signed and notarised

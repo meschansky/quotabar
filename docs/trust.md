@@ -21,14 +21,13 @@ here are four claims you can test.
 
 ## Claim 1 — it never asks you for a token
 
-There is no field anywhere in the app to paste a secret into. It reads what
-Claude Code, Codex, Grok and Gemini have already stored on your Mac. Open the
-app and look; that one takes ten seconds.
+QuotaBar uses existing local CLI sessions and logs. OpenDesign sign-in and
+credential handling stay in Vela.
 
-## Claim 2 — exactly one outbound host
+## Claim 2
 
-Only Claude has a usage endpoint. Codex, Grok and Gemini figures come from local
-files and involve **no network request at all**.
+Usage requests go to Anthropic for Claude and to OpenDesign Cloud through the
+Vela CLI for OpenDesign. Codex, Grok, and Gemini usage comes from local files.
 
 Verify with Little Snitch, LuLu, or the built-in:
 
@@ -37,16 +36,17 @@ sudo lsof -i -a -c QuotaBar     # sockets held by the app
 nettop -p "$(pgrep -x QuotaBar)"  # live connections
 ```
 
-You should see `api.anthropic.com` and nothing else. If you have automatic
-updates enabled you will also see the update host — that request carries no
-credentials and no identifiers.
+Look for `api.anthropic.com` in QuotaBar and the OpenDesign Cloud API in
+Vela while those providers refresh. Automatic updates contact the configured
+update host with the app version.
 
 ## Claim 3 — the token is never stored, logged, or exported
 
-It is read at the moment of the request and discarded. Nothing writes it
-anywhere. The whole of the credential handling is in one file,
-`QuotaBar/Providers/ClaudeProvider.swift` — about 175 lines. The part that
-matters:
+QuotaBar uses Claude's token at request time. For OpenDesign, Vela manages the
+credential and QuotaBar reads the CLI's workspace ID and quota windows.
+
+The Claude usage request in `QuotaBar/Providers/ClaudeProvider.swift` sets the
+authorization header with the existing access token.
 
 ```swift
 var request = URLRequest(url: usageURL)

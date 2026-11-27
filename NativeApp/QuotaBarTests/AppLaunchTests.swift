@@ -137,9 +137,9 @@ final class AppLaunchTests: XCTestCase {
 
     func testProductFixturesKeepEveryIntendedProviderEnabled() {
         XCTAssertEqual(UIFixture.healthy.enabledProviderIDs,
-                       Set(ProviderCatalog.usageSupportedIDs))
+                       [.claude, .codex, .grok, .gemini])
         XCTAssertEqual(UIFixture.plannerReady.enabledProviderIDs,
-                       Set(ProviderCatalog.usageSupportedIDs))
+                       [.claude, .codex, .grok, .gemini])
         XCTAssertEqual(UIFixture.strongCancellation.enabledProviderIDs,
                        [.claude, .codex, .grok])
     }
