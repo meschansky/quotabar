@@ -251,7 +251,8 @@ final class UsageModelTests: XCTestCase {
         XCTAssertEqual(advisor.readiness[.claude]?[.feature], .ready)
         XCTAssertEqual(advisor.readiness[.codex]?[.longRun], .ready)
         XCTAssertEqual(Set(advisor.subscriptions.map(\.provider)),
-                       Set(ProviderCatalog.usageSupportedIDs))
+                       [.claude, .codex, .grok, .gemini],
+                       "the Python reference fixtures cover the original providers")
     }
 
     func testTaskSizesCoverEveryPercentile() {

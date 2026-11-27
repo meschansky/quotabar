@@ -14,7 +14,7 @@ final class ProviderManagerPresentationTests: XCTestCase {
 
         XCTAssertEqual(presentation.foundRows.map(\.id), [.claude, .kimi])
         XCTAssertEqual(presentation.otherRows.map(\.id),
-                       [.codex, .grok, .gemini, .kiro, .qwen, .copilot])
+                       [.codex, .grok, .gemini, .opendesign, .kiro, .qwen, .copilot])
         XCTAssertTrue(presentation.foundRows[0].isEnabled)
         XCTAssertTrue(presentation.foundRows[0].isPrimary)
         XCTAssertTrue(presentation.foundRows[0].isRecommended)
